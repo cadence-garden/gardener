@@ -9,11 +9,16 @@ Gardener is part of [Cadence](https://github.com/cadence-garden).
 ## Install
 
 ```
-npm init -y
-npm install @cadence-garden/gardener @cadence-garden/agentic-scrum
+npx -y @cadence-garden/gardener@0.1.6 prepare --dest my-garden --create --plant 0.1.6 --plant-package @cadence-garden/agentic-scrum --install
+cd my-garden
+npx cadence-gardener bootstrap
 npx cadence-gardener doctor
-npx cadence-gardener conduct --profile contextual
+npx cadence-gardener role product-owner
 ```
+
+`prepare` creates the `my-garden` folder with its `package.json` and `AGENTS.md`, and
+installs the packages. `bootstrap` sets the project up for Gardener, and `doctor` checks it.
+Then open the folder with your AI coding assistant and talk to Gardener.
 
 No registry token or private package is needed.
 
