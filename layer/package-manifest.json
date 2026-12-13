@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 2,
+  "name": "@cadence-garden/gardener",
+  "version": "0.1.6",
+  "entrypoints": {},
+  "baseline": [],
+  "ordinaryContext": [],
+  "roles": [
+    {
+      "id": "gardener",
+      "entry": "agents/gardener/core.md",
+      "domain": "assistant",
+      "context": [],
+      "delegation": [],
+      "interface": [
+        "agents/gardener/interface.md"
+      ],
+      "contextMap": "layers/gardener.context-map.json",
+      "extends": {
+        "id": "base-assistant",
+        "revision": "sha256:ac1da916338811ae8293352c7dfd416ec396820d67826f9c389e1b1bc05b31a8",
+        "patterns": "installed"
+      },
+      "mindset": "senior",
+      "internal": true
+    },
+    {
+      "id": "interpreter",
+      "entry": "agents/interpreter/core.md",
+      "domain": "assistant",
+      "context": [],
+      "delegation": [],
+      "interface": [
+        "agents/interpreter/interface.md"
+      ],
+      "contextMap": "layers/interpreter.context-map.json",
+      "extends": {
+        "id": "base-assistant",
+        "revision": "sha256:ac1da916338811ae8293352c7dfd416ec396820d67826f9c389e1b1bc05b31a8",
+        "patterns": "installed"
+      },
+      "internal": true
+    }
+  ],
+  "roleExtensions": [],
+  "capabilities": [],
+  "capabilityExtensions": [],
+  "discoveryLinks": [],
+  "files": [
+    {
+      "path": "agents/gardener/context-map.json",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "8e8032166d22bbccbff37972c2ae948beb126bc05867aa9e903dcbb660a87fb0"
+    },
+    {
+      "path": "agents/gardener/core.md",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "f7fe0df9737a110509e9fa6f33deb997760fe516d04185be0a7d0a84f52d6515"
+    },
+    {
+      "path": "agents/gardener/interface.md",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "2c2cc9bfa290d7148852bd4ed425482cc86492ee4ae5c4ebb568ccdccdde91b6"
+    },
+    {
+      "path": "agents/gardener/modules/delegate-task.md",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "b087724db2b884be04cd1764594d7f37cdb8296a268597c1852a123d4295bdd9"
+    },
+    {
+      "path": "agents/gardener/modules/operating-modes.md",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "84f90c1b7ca67173aed43b6fa0562f37be0f932fac4bb3364d2e6ec213628b0f"
+    },
+    {
+      "path": "agents/gardener/modules/orient-and-report.md",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "1b6bd862533b97884790199957cfc7e449012897933a943f5dd844f2f496d7d0"
+    },
+    {
+      "path": "agents/gardener/modules/plant.md",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "d892c00b22e8f8962c13233c0083c6e0f02e651e21fdc5aae7d45042bf3cafd7"
+    },
+    {
+      "path": "agents/gardener/modules/question-card.md",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "69fbfc8e4886483555ce0344b82cd912acb3b3c32d880977327b75d6172d2599"
+    },
+    {
+      "path": "agents/gardener/modules/track-delegated-task.md",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "1f0030ccce150f2bb55c70dea6c9ded220a205fff26009160691a12b4bfa9e28"
+    },
+    {
+      "path": "agents/gardener/modules/usage-guard.md",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "74b70830aac484234dc2bfbee9b10aed16ee085916790611f9f25dba4321fb1b"
+    },
+    {
+      "path": "agents/gardener/modules/verify-and-accept.md",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "3e5572229832a6ffb8552ce2eedd2a5358b204abf27d5327f017f3ff7b0866f3"
+    },
+    {
+      "path": "agents/interpreter/context-map.json",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "57d1677ee7d8ab0a1e5f9aded00d9d6016de787c072a74d7cb50cd2882d50e90"
+    },
+    {
+      "path": "agents/interpreter/core.md",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "0d0ff209c1f0510626527e4386a9f52086dc9660079ec72201e79550da6c5671"
+    },
+    {
+      "path": "agents/interpreter/interface.md",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "06c7ebdea3c97d47923a6035b55e5123d1d51aac072b2cdfea1445023d65b7b0"
+    },
+    {
+      "path": "agents/interpreter/modules/request-interpret.md",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "782f2dacb0327b81caac8a24c700b9dc338461e718889a8efb00826ed779db41"
+    },
+    {
+      "path": "layers/gardener.context-map.json",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "5f863f465be393cb56bffb43368676ad563d383b1b9eeba130663bf8bc5e9cc6"
+    },
+    {
+      "path": "layers/interpreter.context-map.json",
+      "owner": "@cadence-garden/gardener",
+      "sha256": "eb22c6d1f67028984bc2650c55784220a83afe87fbcd7fab510006c236a5b456"
+    }
+  ]
+}

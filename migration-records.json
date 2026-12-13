@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "description": "Records are history: migrate never plans or applies edits to them. A garden adds rules in .cadence/migration-records.json with the same keys; it cannot remove these.",
+  "globs": [
+    ".local/**",
+    ".cadence/work-plan.md",
+    ".cadence/local/**",
+    "**/adr/**",
+    "**/adrs/**",
+    "**/ADR-*",
+    "**/adr-*"
+  ],
+  "roots": [".cadence/", ".local/"],
+  "extensions": [".log", ".lock", ".jsonl", ".ndjson"],
+  "segments": [
+    "evidence", "history", "histories", "journal", "journals", "run", "runs", "receipt", "receipts",
+    "telemetry", "log", "logs", "trace", "traces", "lock", "locks", "callbacks", "checkpoint", "checkpoints",
+    "snapshot", "snapshots", "temp", "tmp"
+  ],
+  "directorySegments": [
+    "preimage", "preimages", "stage", "staging", "review", "reviews"
+  ],
+  "datedDirectories": true
+}

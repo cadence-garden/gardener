@@ -1,0 +1,216 @@
+#!/usr/bin/env node
+process.stdout.on('error',error=>{if(error.code==='EPIPE')process.exit(0);throw error;});
+import {plantPackage} from '../lib/plant-package.mjs';
+// Installed project Gardener. Commands emit receipts, never imply provider or role activation.
+import fs from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {prepare,suggestDest} from '../lib/prepare.mjs';
+import {createGarden,spawnNpm} from '../lib/garden.mjs';
+import {bootstrap,discover,children,delegate,modeReceipt} from '../lib/project.mjs';
+import {projectMode} from '../lib/plant-package.mjs';
+import {loadSkills,loadTaskContext,loadInstalledContext,loadDelegateContext} from '../lib/registry.mjs';
+import {route} from '../lib/route.mjs';
+import {outputPreflight} from '../lib/output-preflight.mjs';
+import {previewWorkspaceImport,applyWorkspaceImport} from '../lib/workspace-import.mjs';
+import {preflightJournalMirror} from '../lib/journal-mirror.mjs';
+import {projectRoot,output} from '../lib/files.mjs';
+import {checkDaily,approveUpdate,approveMajorUpgrade} from '../lib/daily-updates.mjs';
+import {planMigration,applyMigration} from '../lib/migration-map.mjs';
+import {extensionCommand,extensionSummary} from '../lib/extensions.mjs';
+import {installedExtensions,CORE_COMMANDS} from '../lib/registry.mjs';
+import {doctor} from '../lib/doctor.mjs';
+import {bridgeStatus,preflight,runBridge,PENDING_ACTION,PENDING_FILE,OLD_GARDENER,NEW_GARDENER} from '../lib/bridge.mjs';
+import {plantState,plantDrift} from '../lib/plant-state.mjs';
+import {effectivePreferences,gardenCopy,receivePreferences} from '../lib/preferences.mjs';
+import {delegateTask,confirmQueued,recordEvent,relayAnswer,trackedState,rebuildState,forwardAreaHop,resumeOnStub,escalateToHuman,listOpenQuestionCards,clearHumanMark,closeQuestionCard,getQuestionCard,recordBreach,replacementTicket} from '../lib/assignment.mjs';
+import {verifyResult,recordCommentLink,requestRevision,answerAcceptanceQuestion} from '../lib/acceptance.mjs';
+import {ownRoleIds,resolveGardenerRole,assistantBaseInstall} from '../lib/role.mjs';
+import {loadInstalledPlant} from '../lib/plant-package.mjs';
+import {interpretCheckCli} from '../lib/interpret-check.mjs';
+import {showMode,listModes,createMode,editMode,switchMode,resetMode} from '../lib/modes.mjs';
+import {showUsageGuard,configureUsageGuard,checkUsage,parseRemaining} from '../lib/usage-guard.mjs';
+function extensionList(dir){try{return installedExtensions(projectRoot(dir)).extensions.flatMap(e=>e.commands).join(', ')||'none installed';}catch{return 'none installed';}}
+const [command,...rest]=process.argv.slice(2),flags={},positional=[];
+for(let i=0;i<rest.length;i++){const a=rest[i];if(a.startsWith('--')){const key=a.slice(2),next=rest[i+1];if(next===undefined||next.startsWith('--'))flags[key]=true;else{flags[key]=next;i++;}}else positional.push(a);}
+const out=(value,code=0)=>{process.stdout.write(JSON.stringify(value)+'\n');process.exitCode=code;};
+const requested=typeof flags.project==='string'?flags.project:process.cwd();
+const contextFlags=()=>({...(flags.profile!==undefined?{profile:flags.profile}:{}),...(flags.contexts!==undefined?{contexts:typeof flags.contexts==='string'?flags.contexts.split(','):null}:{})});
+const roleFlags=()=>({...contextFlags(),capabilityId:typeof flags.skill==='string'?flags.skill:undefined,...(flags.flow!==undefined?{flowId:flags.flow}:{})});
+function selectedJson(root,relative){
+ if(typeof relative!=='string'||!relative.endsWith('.json'))throw Error('Select a consumer-relative JSON specification or reviewed plan.');
+ const file=output(root,relative),s=fs.lstatSync(file);
+ if(!s.isFile()||s.nlink!==1||s.size>1024*1024)throw Error('Specification must be an exclusively owned regular JSON file under 1 MiB.');
+ try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{throw Error('Specification is not valid JSON; content was not included in this diagnostic.');}
+}
+function setup(root){
+ const deployments=output(root,'.cadence/deployments');
+ const configured=fs.existsSync(deployments)&&fs.readdirSync(deployments).some(f=>f.endsWith('.yaml')&&!f.includes('example'));
+ let plant=null,ui=null;
+ try{plant=JSON.parse(fs.readFileSync(path.join(root,'node_modules',plantPackage(root),'package.json'),'utf8')).version;}catch{}
+ try{ui=JSON.parse(fs.readFileSync(output(root,'.cadence/live-runs-view.json'),'utf8')).enabled;}catch{}
+ return {configured,plantInstalled:plant,uiEnabled:ui,knowledge:fs.existsSync(output(root,'docs/project-knowledge/index.md'))};
+}
+const MODE_USAGE='mode [show|list] | mode create (--extend|--duplicate) --spec <mode.json> | mode edit --spec <mode.json> | mode switch <id> | mode reset (flag forms: --create, --edit, --set <id>, --reset)';
+// The active operating mode for this turn; an unresolvable one reports the fallback note.
+function operatingMode(root){try{const s=showMode(root);return {active:s.active,rules:s.rules.map(r=>r.id),...(s.fallback?{fallback:true,selected:s.selected,note:s.note}:{})};}catch(error){return {active:'accountable',fallback:true,note:'Operating modes could not be read ('+error.message+'); running accountable.'};}}
+function modeCommand(root){
+ const verb=flags.create?'create':flags.edit?'edit':flags.set!==undefined?'switch':flags.reset?'reset':positional[0]??'show';
+ const usage=error=>out({ok:false,usage:MODE_USAGE,...(error?{error}:{})},2);
+ if(verb==='show'){if(positional.length>1)return usage('show takes no argument');return out(showMode(root));}
+ if(verb==='list')return out(listModes(root));
+ if(verb==='create'||verb==='edit'){
+  if(flags.extend&&flags.duplicate)return usage('choose --extend or --duplicate, not both');
+  if(typeof flags.spec!=='string')return usage('--spec <mode.json> is required');
+  let spec;try{spec=selectedJson(root,flags.spec);}catch(error){return usage(error.message);}
+  const r=verb==='create'?createMode(root,spec,{how:flags.extend?'extend':flags.duplicate?'duplicate':undefined}):editMode(root,spec);
+  return out(r,r.ok?0:1);
+ }
+ if(verb==='switch'){const id=typeof flags.set==='string'?flags.set:positional[1];if(typeof id!=='string'||!id)return usage('switch needs a mode ID');const r=switchMode(root,id);return out(r,r.ok?0:1);}
+ if(verb==='reset')return out(resetMode(root));
+ return usage('unknown mode subcommand: '+verb);
+}
+const USAGE_GUARD_USAGE='usage-guard [show] | usage-guard [check] --check [--remaining <window>=<percent> ...] | usage-guard [configure] --set threshold_percent=<n> | --set resume=offer|scheduled | --configured';
+// Usage-limit guard: the setting usage_guard sits next to the mode in
+// .cadence/custom/gardener/settings.json. --remaining and --set repeat, so they are
+// read from the raw arguments.
+function usageGuardCommand(root){
+ const usage=error=>out({ok:false,usage:USAGE_GUARD_USAGE,...(error?{error}:{})},2);
+ const remaining=[],set=[],words=[];let check=false,configured=false;
+ for(let i=0;i<rest.length;i++){
+  const a=rest[i];
+  if(a==='--remaining'||a==='--set'){const v=rest[i+1];if(v===undefined||v.startsWith('--'))return usage(a+' needs a value');(a==='--set'?set:remaining).push(v);i++;}
+  else if(a==='--check')check=true;
+  else if(a==='--configured')configured=true;
+  else if(a==='--project')i++;
+  else if(a.startsWith('--'))return usage('unknown flag '+a);
+  else words.push(a);
+ }
+ if(words.length>1)return usage('one subcommand only');
+ const verb=words[0]??(check?'check':set.length||configured?'configure':'show');
+ if(verb==='check'){
+  if(set.length||configured)return usage('--check takes only --remaining');
+  const r=parseRemaining(remaining);if(r.errors.length)return usage(r.errors.join('; '));
+  return out(checkUsage(root,r.reading));
+ }
+ if(check||remaining.length)return usage('--check and --remaining belong to the check');
+ if(verb==='show'){if(set.length||configured)return usage('show takes no change');return out(showUsageGuard(root));}
+ if(verb==='configure'){
+  const changes={};
+  for(const item of set){const at=item.indexOf('=');if(at<=0)return usage('--set takes <key>=<value>');changes[item.slice(0,at)]=item.slice(at+1);}
+  const r=configureUsageGuard(root,{set:changes,configured});return out(r,r.ok?0:1);
+ }
+ return usage('unknown usage-guard subcommand: '+verb);
+}
+try{
+ const external=!CORE_COMMANDS.includes(command)&&command?extensionCommand(installedExtensions(projectRoot(requested)),command):null;
+ if(external){
+  // Extension command: run the extension's own entry with the same arguments.
+  const result=spawnSync(process.execPath,[external.bin,command,...rest],{stdio:'inherit',windowsHide:true});
+  if(result.error)throw Error('Extension command failed to start: '+(result.error.code||result.error.message));
+  process.exitCode=result.status??1;
+ }else if(command==='create-garden'){
+  out(createGarden({dest:flags.dest,repository:flags.repo,name:flags.name,plantSpec:flags.plant,plantName:flags['plant-package'],gardenerSpec:flags.gardener,caller:requested,runtimes:typeof flags.runtimes==='string'?flags.runtimes.split(','):[],dryRun:Boolean(flags['dry-run'])}));
+ }else if(command==='prepare'){
+  const result=prepare({from:flags.from,dest:flags.dest,plantSpec:flags.plant,plantName:flags['plant-package'],gardenerSpec:flags.gardener,uiSpec:flags.ui,project:typeof flags.name==='string'?flags.name:undefined,create:Boolean(flags.create),dryRun:Boolean(flags['dry-run'])});
+  if(flags.install&&!flags['dry-run']){
+   const npm=spawnNpm(['install','--ignore-scripts','--no-audit','--no-fund'],{cwd:result.dest,encoding:'utf8'});
+   result.install=npm.status===0?'installed':{failed:'Dependency installation failed.',fix:'Check package-read authentication and pinned versions, then retry npm install in the project. No token was copied or displayed.'};
+   out(result,npm.status===0?0:1);
+  }else out(result);
+ }else if(command==='suggest')out(suggestDest({parent:flags.parent,name:flags.name,from:flags.from}));
+ else if(command==='plant-state'){const r=flags.drift?plantDrift({project:requested}):plantState({project:requested});out(r,r.ok?0:1);}
+ else if(command==='doctor'){const r=doctor({project:requested});out(r,r.ok?0:1);}
+ // Reads the named files only: no project root, no writes (request-interpret).
+ else if(command==='interpret-check'){const r=interpretCheckCli(rest);out(r.result,r.code);}
+ else{
+  const root=projectRoot(requested);
+  if(command==='output-preflight')out(outputPreflight(selectedJson(root,flags.spec)));
+  else if(command==='mirror-preflight')out(preflightJournalMirror(selectedJson(root,flags.spec)));
+  else if(command==='import-workspace'){
+   if(flags.apply){
+    if(flags.spec)throw Error('Apply uses the reviewed --plan, not a new --spec.');
+    out(await applyWorkspaceImport(selectedJson(root,flags.plan)));
+   }else{
+    if(flags.plan)throw Error('Preview requires --spec; --plan is only for reviewed apply.');
+    out(await previewWorkspaceImport(selectedJson(root,flags.spec)));
+   }
+  }
+  else if(command==='bootstrap')out(bootstrap({project:root,runtimes:typeof flags.runtimes==='string'?flags.runtimes.split(','):[],check:Boolean(flags.check),dryRun:Boolean(flags['dry-run'])}));
+  else if(command==='conduct')out({ok:true,mode:modeReceipt(root,projectMode(root)),...loadInstalledContext(root,contextFlags()),operatingMode:operatingMode(root),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)});
+  // Migration: move this garden to @cadence-garden/gardener (lib/bridge.mjs).
+  else if(command==='bridge'&&OLD_GARDENER===NEW_GARDENER)out({ok:true,state:'not-needed',message:'This garden already runs '+NEW_GARDENER+'; there is nothing to migrate. The migration runs from an earlier Gardener.'});
+  else if(command==='bridge'){if(flags.run){const r=runBridge(root);out(r,r.ok?0:1);}else if(flags.preflight){const {inventory,...r}=preflight(root);out({...r,summary:{customAssistants:inventory.customAssistants.map(a=>a.id),skills:inventory.skills.length,files:inventory.files.length,dependents:inventory.dependents.map(d=>({name:d.name,declared:Boolean(d.declared),bridgeData:d.source,successor:d.bridge?.successor??null})),assistantBase:inventory.assistantBase,unauthoredRoles:inventory.unauthoredRoles.map(r=>({id:r.id,decision:r.decision})),followUps:inventory.unauthoredRoles.filter(r=>r.decision==='migrate').map(r=>({id:r.id,path:r.from+'/',action:PENDING_ACTION,record:PENDING_FILE})),unfinished:inventory.work.open.length}},r.ok?0:1);}else out(bridgeStatus(root));}
+  // Operating modes: the built-in mode is read-only; custom modes and the setting live in .cadence/custom/gardener.
+  else if(command==='mode')modeCommand(root);
+  // Usage-limit guard: show, check a host reading, or change the setting (the user only).
+  else if(command==='usage-guard')usageGuardCommand(root);
+  else if(command==='updates'){
+   if(typeof flags.approve==='string')out(approveUpdate(root,flags.approve));
+   else if(typeof flags['approve-major']==='string')out(approveMajorUpgrade(root,flags['approve-major']));
+   else out(checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined,force:Boolean(flags.check)}));
+  }
+  else if(command==='migrate'){
+   // Default is a reviewable plan; only --apply PLAN_ID writes, after explicit approval.
+   if(flags.apply!==undefined){
+    if(typeof flags.apply!=='string')throw Error('migrate --apply requires the reviewed plan ID.');
+    const r=applyMigration(root,flags.apply,typeof flags.files==='string'?{files:flags.files.split(',')}:{});out({ok:r.state==='applied',...r},r.state==='applied'?0:1);
+   }else{
+    let from;
+    if(typeof flags.from==='string')from=Object.fromEntries(flags.from.split(',').map(item=>{const at=item.lastIndexOf('@');if(at<=0)throw Error('--from takes package@version items, comma separated.');return [item.slice(0,at),item.slice(at+1)];}));
+    out({ok:true,...planMigration(root,from===undefined?{}:{from})});
+   }
+  }
+  else if(command==='helper'){if(positional.length!==1)throw Error('helper requires gardener, plant or create-garden.');out({ok:true,...loadInstalledContext(root,{helperId:positional[0],...contextFlags()})});}
+  else if(command==='role'){
+   if(positional.length!==1)throw Error('role requires one installed role ID.');
+   // Gardener-owned roles (agents/<id>) resolve with their Base layer from the installed Assistant Base.
+   if(ownRoleIds().includes(positional[0])){let plant=null,plantError=null;try{plant=loadInstalledPlant(root);}catch(error){plantError=error.message;}out({ok:true,...resolveGardenerRole(root,{roleId:positional[0],contexts:contextFlags().contexts??[],plant,plantError,assistantBase:assistantBaseInstall(root)})});}
+   else out({ok:true,...loadInstalledContext(root,{roleId:positional[0],...roleFlags()})});
+  }
+  else if(command==='interface'){if(positional.length!==1)throw Error('interface requires one installed role ID.');out({ok:true,...loadInstalledContext(root,{roleId:positional[0],...roleFlags(),profile:'contextual',interfaceOnly:true})});}
+  else if(command==='delegate-context'){if(positional.length!==1)throw Error('delegate-context requires one installed role ID.');out({ok:true,...loadDelegateContext(root,{roleId:positional[0],...roleFlags()})});}
+  else if(command==='preferences'){
+   // With --spec, the incoming ticket's preferences refresh a missing/stale garden copy and apply to this request.
+   if(flags.spec===undefined)out({ok:true,...effectivePreferences(root)});
+   else{const ticket=selectedJson(root,flags.spec);const r=ticket?.preferences===undefined?{ok:true,...effectivePreferences(root),gardenCopy:{status:'not-in-ticket'}}:receivePreferences(root,ticket.preferences);out(r,r.ok?0:1);}
+  }
+  else if(command==='garden-preferences'){const ticket=selectedJson(root,flags.spec);const r=ticket?.preferences===undefined?{ok:false,status:'returned-unexecuted',missing:['preferences'],writes:[]}:gardenCopy(root,ticket.preferences,{check:Boolean(flags.check)});out(r,r.ok?0:1);}
+  else if(command==='delegate-task'){const r=delegateTask({project:root,ticket:selectedJson(root,flags.spec),...(typeof flags.parent==='string'?{parent:selectedJson(root,flags.parent)}:{})});out(r,r.ok?0:1);}
+  else if(command==='delegate-confirm'){const r=confirmQueued({project:root,requestId:flags['request-id'],receiver:flags.receiver,assignment:flags.assignment,confirmedAt:flags['confirmed-at'],evidence:typeof flags.evidence==='string'?flags.evidence:undefined});out(r,r.ok?0:1);}
+  else if(command==='assignment-event'){const spec=selectedJson(root,flags.spec),r=recordEvent({project:root,requestId:spec.requestId,event:spec.event});out(r,r.ok?0:1);}
+  else if(command==='assignment-answer'){const r=relayAnswer({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
+  else if(command==='assignment-area-hop'){const r=forwardAreaHop({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
+  else if(command==='assignment-stub'){const r=resumeOnStub({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
+  else if(command==='assignment-escalate'){const r=escalateToHuman({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
+  // Chain of command: record a delegate addressing the user; after a second breach, the successor ticket.
+  else if(command==='assignment-breach'){const spec=selectedJson(root,flags.spec),r=recordBreach({project:root,requestId:spec.requestId,breach:spec.breach});out(r,r.ok?0:1);}
+  else if(command==='assignment-replace'){const r=replacementTicket({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
+  else if(command==='assignment-close'){const r=closeQuestionCard({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
+  else if(command==='assignment-clear'){const r=clearHumanMark({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
+  else if(command==='question-card'){const r=getQuestionCard({project:root,request_id:flags['request-id']});out(r,r.ok?0:1);}
+  else if(command==='question-cards'){const r=listOpenQuestionCards({project:root,escalatedItem:flags['escalated-item']});out(r,r.ok?0:1);}
+  else if(command==='assignment-state'){const r=flags.history?{ok:true,...rebuildState(selectedJson(root,flags.history))}:trackedState({project:root,requestId:flags['request-id']});out(r,r.ok?0:1);}
+  else if(command==='accept-result'){const r=verifyResult({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
+  else if(command==='request-revision'){const r=requestRevision({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
+  else if(command==='accept-answer'){const r=answerAcceptanceQuestion({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
+  else if(command==='accept-comment'){const r=recordCommentLink({project:root,requestId:flags['request-id'],revision:flags.revision,link:flags.link});out(r,r.ok?0:1);}
+  else if(command==='discover')out(discover({project:root}));
+  else if(command==='children')out(children({project:root}));
+  else if(command==='delegate')out(delegate({project:root,child:flags.child,request:typeof flags.request==='string'?flags.request:positional.join(' ')}));
+  else if(command==='route'){
+   const request=positional.join(' ');
+   if(!request)out({ok:false,error:'Give the request to route, in quotes.'},2);
+   else out({ok:true,request,...route(request,loadSkills(root)),setup:setup(root)});
+  }else if(command==='context'){
+   if(positional.length!==1)throw Error('context requires one selected capability ID.');
+   out({ok:true,...loadTaskContext(root,positional[0],{...contextFlags(),...(flags.flow!==undefined?{flowId:flags.flow}:{})})});
+  }else if(command==='skills'){
+   const s=setup(root);out({ok:true,setup:s,skills:loadSkills(root).map(k=>({name:k.name,entry:k.entry,path:k.path,source:k.source,routable:k.routable,owner:k.owner,run_by:k.run_by,ready:k.routable?(k.readiness?.status || 'check the skill own prerequisites'):'gardener',description:k.description,status:k.status,prerequisites:k.prerequisites||[],readiness:k.readiness||null,task_context:k.task_context||null}))});
+  }else if(command==='status'){
+   let state=null;try{state=JSON.parse(fs.readFileSync(output(root,'.cadence/bootstrap.json'),'utf8'));}catch{}
+   out({ok:true,project:root,mode:modeReceipt(root,projectMode(root)),bootstrap:state,setup:setup(root),skills:loadSkills(root).length,gardeners:children({project:root}),orientation:discover({project:root}),extensions:extensionSummary(installedExtensions(root)),activated:false});
+  }else out({ok:false,error:'Commands: bridge, create-garden, prepare, suggest, doctor, interpret-check, plant-state, bootstrap, discover, children, delegate, delegate-task, preferences, garden-preferences, delegate-confirm, assignment-event, assignment-answer, assignment-area-hop, assignment-stub, assignment-escalate, assignment-breach, assignment-replace, assignment-close, assignment-clear, question-card, question-cards, assignment-state, accept-result, accept-answer, accept-comment, request-revision, route, skills, status, conduct, updates, migrate, helper, role, import-workspace, output-preflight, mirror-preflight, mode, usage-guard; extension commands: '+extensionList(requested)+'.'},2);
+ }
+}catch(error){out({ok:false,error:error.message,...(error.phase?{phase:error.phase,partial:error.partial}:{}),...(error.conflicts?{conflicts:error.conflicts}: {})},1);}

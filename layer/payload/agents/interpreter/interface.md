@@ -1,0 +1,13 @@
+# Interpreter delegate interface
+
+- Responsibility: Turn one raw request to the Gardener into an Intent card (request card v2) or a delta of the active card, with a fidelity report. Restate; never decide.
+- Inputs: one filled request-interpret ticket from the Gardener: raw turn reference and text, active card or null, recorded authority with sources, owner preferences, Request ID and return route; a missing field returns the Request ID and field names.
+- Output: `DONE` with the Intent card or delta and the fidelity report, only when the card passes `ticket-check` and `interpret-check`; `OBJECTIVE_UNCLEAR` with the ambiguities and no card (the Gardener asks the person and does not dispatch); `CHECK_FAILED` naming the failing checks, with no card (the Gardener dispatches no card, records the failure and handles the turn as before request-interpret); or `BYPASSED` with the reason (greeting, pure question, reply to an open question card). Each is correlated to the Request ID and is a reply outcome of the request-interpret ticket, not a delegation status. An incomplete ticket is input validation, not a question: it returns the Request ID and the missing field names.
+- Behavior: core `agents/interpreter/core.md`; modules `interpreter.request-interpret`.
+- Execution: inline in the Gardener's session (option A) unless the deployment binds a fresh-context child (option B).
+- Compute: requested `standard` model class, `medium` effort, `drafting` work class (the Assistant standard baseline for templated synthesis within explicit rules); no automatic upgrade. Escalation conditions: a missing input or an `interpret-check` failure returns the result and evidence to the Gardener; no higher class applies (missing authority is not solved by compute); budget unresolved, attempts unresolved.
+- Escalation: none. Leaf that asks no one: open points become Ambiguities rows on the card returned to the Gardener, which decides; an incomplete ticket returns the Request ID and field names. It sends no question card and no `NEEDS_CONTEXT` (narrowed by the Base question-card rules to an unreachable question-card route).
+- Boundaries: allowed effects `return the card and report to the Gardener`; urgency grants no authority.
+- Unresolved runtime bindings: role budget (operation_input.role_limits.budget) is not set; role attempt ceiling (operation_input.role_limits.attempts) is not set; runtime binding (host, model and dispatch) is project-owned and not bound; option B (fresh-context child) dispatch binding is not bound.
+
+This is a contract, not runtime registration or a claim of enforcement.

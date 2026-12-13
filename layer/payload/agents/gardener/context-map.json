@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "core": [
+    "agents/gardener/core.md"
+  ],
+  "modules": [
+    {
+      "id": "gardener.delegate-task",
+      "triggers": [
+        "task.delegate"
+      ],
+      "resources": [
+        "agents/gardener/modules/delegate-task.md"
+      ],
+      "requires": []
+    },
+    {
+      "id": "gardener.operating-modes",
+      "triggers": [
+        "mode.manage"
+      ],
+      "resources": [
+        "agents/gardener/modules/operating-modes.md"
+      ],
+      "requires": []
+    },
+    {
+      "id": "gardener.orient-and-report",
+      "triggers": [
+        "request.receive",
+        "report.summary"
+      ],
+      "resources": [
+        "agents/gardener/modules/orient-and-report.md"
+      ],
+      "requires": []
+    },
+    {
+      "id": "gardener.plant",
+      "triggers": [
+        "plant.setup"
+      ],
+      "resources": [
+        "agents/gardener/modules/plant.md"
+      ],
+      "requires": []
+    },
+    {
+      "id": "gardener.question-card",
+      "triggers": [
+        "question.answer",
+        "question.escalate"
+      ],
+      "resources": [
+        "agents/gardener/modules/question-card.md"
+      ],
+      "requires": []
+    },
+    {
+      "id": "gardener.track-delegated-task",
+      "triggers": [
+        "task.track"
+      ],
+      "resources": [
+        "agents/gardener/modules/track-delegated-task.md"
+      ],
+      "requires": []
+    },
+    {
+      "id": "gardener.usage-guard",
+      "triggers": [
+        "request.receive",
+        "task.delegate",
+        "usage.manage"
+      ],
+      "resources": [
+        "agents/gardener/modules/usage-guard.md"
+      ],
+      "requires": []
+    },
+    {
+      "id": "gardener.verify-and-accept",
+      "triggers": [
+        "work.accept"
+      ],
+      "resources": [
+        "agents/gardener/modules/verify-and-accept.md"
+      ],
+      "requires": []
+    }
+  ],
+  "budget": {
+    "maxCoreBytes": 4608,
+    "maxCoreResources": 1,
+    "maxModuleBytes": 4096
+  },
+  "authored": {
+    "role": "gardener",
+    "extends": {
+      "id": "base-assistant",
+      "revision": "sha256:ac1da916338811ae8293352c7dfd416ec396820d67826f9c389e1b1bc05b31a8",
+      "patterns": "installed"
+    },
+    "authority": {
+      "source": "cadence-garden/gardener"
+    },
+    "sources": []
+  }
+}

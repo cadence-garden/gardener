@@ -1,0 +1,39 @@
+{
+  "name": "@cadence-garden/gardener",
+  "version": "0.1.6",
+  "description": "Gardener: your project's AI assistant, part of Cadence.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "author": "Cadence",
+  "homepage": "https://github.com/cadence-garden",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cadence-garden/gardener.git"
+  },
+  "type": "module",
+  "bin": {
+    "cadence-gardener": "bin/cadence-gardener.mjs"
+  },
+  "files": [
+    "agents",
+    "bin",
+    "lib",
+    "bootstrap",
+    "layer",
+    "custom",
+    "migration-records.json",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "dependencies": {
+    "@cadence-garden/assistant-base": "0.1.6",
+    "semver": "7.8.5"
+  },
+  "scripts": {
+    "build": "node scripts/build-layer.mjs && node scripts/rehash.cjs",
+    "test": "node --test \"tests/*.test.cjs\""
+  }
+}

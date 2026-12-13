@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "core": [
+    "agents/interpreter/core.md"
+  ],
+  "modules": [
+    {
+      "id": "interpreter.request-interpret",
+      "triggers": [
+        "request.interpret"
+      ],
+      "resources": [
+        "agents/interpreter/modules/request-interpret.md"
+      ],
+      "requires": []
+    }
+  ],
+  "budget": {
+    "maxCoreBytes": 2048,
+    "maxCoreResources": 1,
+    "maxModuleBytes": 4096
+  },
+  "layer": {
+    "id": "interpreter",
+    "definition": {
+      "source": "cadence-garden/gardener",
+      "revision": "sha256:c45e9abee4b20c6d60bba10f7ae3fb808bf052d28336ff7492e05dd53694cbc4"
+    },
+    "priorRevisions": []
+  }
+}
