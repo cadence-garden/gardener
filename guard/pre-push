@@ -1,0 +1,4 @@
+#!/bin/sh
+# Cadence outflow guard: installed by `cadence-gardener guard install` (global core.hooksPath).
+# Fails closed: if node or the guard cannot run, the push is blocked (a blocked push is retryable).
+exec node "$(dirname "$0")/pre-push.cjs" "$@"

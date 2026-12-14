@@ -21,6 +21,8 @@ import {planMigration,applyMigration} from '../lib/migration-map.mjs';
 import {extensionCommand,extensionSummary} from '../lib/extensions.mjs';
 import {installedExtensions,CORE_COMMANDS,gardenerLayer,isGardenerOnlyGarden} from '../lib/registry.mjs';
 import {doctor} from '../lib/doctor.mjs';
+import {gardenerHooks} from '../lib/gardener-hooks.mjs';
+import {guardCommand} from '../lib/guard.mjs';
 import {addExtension,catalog as extensionCatalog} from '../lib/add-extension.mjs';
 import {bridgeStatus,preflight,runBridge,PENDING_ACTION,PENDING_FILE,OLD_GARDENER,NEW_GARDENER} from '../lib/bridge.mjs';
 import {plantState,plantDrift} from '../lib/plant-state.mjs';
@@ -37,7 +39,7 @@ import {showUsageGuard,configureUsageGuard,checkUsage,parseRemaining} from '../l
 function extensionList(dir){try{return installedExtensions(projectRoot(dir)).extensions.flatMap(e=>e.commands).join(', ')||'none installed';}catch{return 'none installed';}}
 const [command,...rest]=process.argv.slice(2),flags={},positional=[];
 // Flags that never take a value, so `route --unattended "plan the sprint"` keeps the request.
-const BOOLEAN_FLAGS=new Set(['unattended']);
+const BOOLEAN_FLAGS=new Set(['unattended','yes','replace']);
 const IDENTITY="You are this project's Gardener, its AI project assistant. Asked who is speaking, answer as the Gardener: never as the runtime, its product name or the model.";
 for(let i=0;i<rest.length;i++){const a=rest[i];if(a.startsWith('--')){const key=a.slice(2),next=rest[i+1];if(next===undefined||next.startsWith('--')||BOOLEAN_FLAGS.has(key))flags[key]=true;else{flags[key]=next;i++;}}else positional.push(a);}
 const out=(value,code=0)=>{process.stdout.write(JSON.stringify(value)+'\n');process.exitCode=code;};
@@ -149,7 +151,18 @@ try{
    // Unattended: the consent question is parked, never asked; nothing is installed.
    if(u.active&&r.state==='consent-required'){const p=park(root,u,{question:r.message,item:r.package+'@'+r.version,owner:'user',options:['install','do not install'],source:'add'});out({...r,state:'consent-parked',asked:false,parked:p.entry,report:u.report,writes:p.writes},0);}
    else out(r,r.ok?0:1);}
-  else if(command==='bootstrap')out(bootstrap({project:root,runtimes:typeof flags.runtimes==='string'?flags.runtimes.split(','):[],check:Boolean(flags.check),dryRun:Boolean(flags['dry-run'])}));
+  else if(command==='bootstrap'){
+   const runtimes=typeof flags.runtimes==='string'?flags.runtimes.split(','):[],check=Boolean(flags.check),dryRun=Boolean(flags['dry-run']);
+   const r=bootstrap({project:root,runtimes,check,dryRun});
+   // Claude Code hooks of this layer's packages: registered only with the owner's consent (--yes);
+   // otherwise the exact plan is shown, or parked in an unattended run.
+   if(runtimes.includes('claude')){const u=unattended();r.hooks=check||dryRun?gardenerHooks(root,{action:'plan'}):gardenerHooks(root,{action:'install',yes:flags.yes===true,unattended:u,park:spec=>park(root,u,spec)});}
+   out(r);}
+  else if(command==='hooks'){
+   // hooks [status|plan|install|remove] [--yes]: this layer's Claude Code hook sets.
+   const action=positional[0]||'status';if(!['status','plan','install','remove'].includes(action))throw Error('hooks takes status, plan, install or remove');
+   const u=unattended();out(gardenerHooks(root,{action,yes:flags.yes===true,unattended:u,park:spec=>park(root,u,spec)}));}
+  else if(command==='guard'){const r=guardCommand(root,{action:positional[0]||'status',yes:flags.yes===true,replace:flags.replace===true});out(r,r.ok?0:1);}
   // Identity first, then an active unattended rule: the assistant reads both before any module or status.
   else if(command==='conduct')(()=>{const u=unattended();return out({identity:IDENTITY,...(u.active?{unattended:u}:{}),ok:true,mode:modeReceipt(root,projectMode(root)),...loadInstalledContext(root,contextFlags()),operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)});})();
   // Migration: move this garden to @cadence-garden/gardener (lib/bridge.mjs).
@@ -249,6 +262,6 @@ try{
   }else if(command==='status'){
    let state=null;try{state=JSON.parse(fs.readFileSync(output(root,'.cadence/bootstrap.json'),'utf8'));}catch{}
    out({ok:true,project:root,mode:modeReceipt(root,projectMode(root)),bootstrap:state,setup:setup(root),skills:loadSkills(root).length,gardeners:children({project:root}),orientation:discover({project:root}),extensions:extensionSummary(installedExtensions(root)),activated:false});
-  }else out({ok:false,error:'Commands: bridge, create-garden, prepare, suggest, doctor, interpret-check, plant-state, bootstrap, discover, children, delegate, delegate-task, preferences, garden-preferences, delegate-confirm, assignment-event, assignment-answer, assignment-area-hop, assignment-stub, assignment-escalate, assignment-breach, assignment-replace, assignment-close, assignment-clear, question-card, question-cards, question-resolve, findings, assignment-state, accept-result, accept-answer, accept-comment, request-revision, route, skills, status, conduct, park, parked, updates, migrate, helper, role, import-workspace, output-preflight, mirror-preflight, mode, usage-guard; extension commands: '+extensionList(requested)+'.'},2);
+  }else out({ok:false,error:'Commands: bridge, create-garden, prepare, suggest, doctor, hooks, guard, interpret-check, plant-state, bootstrap, discover, children, delegate, delegate-task, preferences, garden-preferences, delegate-confirm, assignment-event, assignment-answer, assignment-area-hop, assignment-stub, assignment-escalate, assignment-breach, assignment-replace, assignment-close, assignment-clear, question-card, question-cards, question-resolve, findings, assignment-state, accept-result, accept-answer, accept-comment, request-revision, route, skills, status, conduct, park, parked, updates, migrate, helper, role, import-workspace, output-preflight, mirror-preflight, mode, usage-guard; extension commands: '+extensionList(requested)+'.'},2);
  }
 }catch(error){out({ok:false,error:error.message,...(error.phase?{phase:error.phase,partial:error.partial}:{}),...(error.conflicts?{conflicts:error.conflicts}: {})},1);}

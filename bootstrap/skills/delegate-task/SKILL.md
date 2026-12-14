@@ -49,10 +49,26 @@ no waiting on the user). Fill both from this Gardener; a ticket missing either r
 own address in the child ticket, never the upstream parent's, and carry the rule
 unchanged (pass `--parent <upstream.json>`; a copied upstream address is `invalid`). A
 delegate that addresses the user anyway is handled by Track a delegated task.
-Start a new delegate session's first prompt with the `delegateMarker` line that
-`delegate-task` returns (`Cadence delegate: role=<role> parent=<gardener>`), as its own first
-line. The garden's delegate-ask guard reads it and turns any attempt to ask the person into a
-question card to you.
+### Message form
+
+Every message to a delegate is a card (Assistant Base communication contract,
+`docs/process/standards/agent-communication.md`):
+
+1. **The brief.** Its first line is the `delegateMarker` that `delegate-task` returns
+   (`Cadence delegate: role=<role> parent=<gardener>`). Then comes a `## Request card` table
+   with From → to, Request, Reply required and Callback.
+2. **The Callback.** When a reply is required, attach the Callback
+   (`# Callback: resume <you>`, from the Assistant Base `cadence-patterns/templates/callback-ticket.md`)
+   with Return to, On arrival run and With this context filled. The delegate fills Result,
+   Outcome and limitations, and Useful context, and sends it back as its reply.
+3. **Questions.** A delegate's question comes to you as a Request card or question card with
+   `sources_checked`. You answer it with a card, too.
+
+The Assistant Base hooks, which `cadence-gardener hooks install` registers with the owner's
+consent, enforce this:
+- they read the marker;
+- they turn an attempt to ask the person into a Request card to you;
+- they redirect any message that is not a card.
 
 ### Intent (v2)
 

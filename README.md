@@ -102,26 +102,74 @@ This is enforced by code, before any model turn:
   evidence, open questions, next step), never the predecessor's transcript. Its ticket
   carries one rule line in `intakeRule`.
 
-**Delegates cannot ask you at the tool level.** In Claude Code, add the delegate guard to the
-garden's `.claude/settings.json`:
+**Delegates talk only in cards, and cannot ask you at the tool level.** Assistant Base ships
+Claude Code hooks that enforce this:
+- a delegate's question to the person becomes a Request card to its parent;
+- a message between assistants that is not a card is redirected to the right card;
+- a delegate gets its rules in front of it at every turn.
 
-```json
-{"hooks": {"PreToolUse": [{"matcher": "AskUserQuestion", "hooks": [{"type": "command",
-  "command": "node node_modules/@cadence-garden/gardener/bootstrap/hooks/delegate-ask-guard.cjs"}]}]}}
+A delegate session is marked by the first line of its brief, `Cadence delegate: role=<role>
+parent=<gardener>` (`delegate-task` and `assignment-replace` return it as `delegateMarker`),
+or by `CADENCE_DELEGATE=1`. Your own sessions are the top assistant and can ask you as before.
+
+## Hooks
+
+The Gardener registers the Claude Code hooks of its own packages (Assistant Base and the
+Gardener) in the garden's `.claude/settings.json`, only with your consent:
+
+```
+npx cadence-gardener hooks install          # shows exactly what it would register
+npx cadence-gardener hooks install --yes    # registers it
+npx cadence-gardener hooks status           # present, intact and current?
+npx cadence-gardener hooks remove --yes
 ```
 
-The guard knows a delegate session in two ways, in this order:
+- **Bootstrap.** `bootstrap --runtimes claude` shows the same plan. With `--yes` it registers
+  the hooks; in an unattended run it parks the question.
+- **Your settings.** Your own entries in `.claude/settings.json` are kept.
+- **Doctor.** `doctor --project .` reports each layer's hook sets under that layer, with a
+  warning when one is missing, changed or registered for an older version.
+- **Log.** Each hook decision is a line in `.cadence/hooks/events.jsonl`.
+- **Plants.** A plant's own Gardener layer registers its own hooks the same way.
 
-1. The first line of the session's first prompt is the marker the Gardener puts at the top of
-   every delegate brief, `Cadence delegate: role=<role> parent=<gardener>`. `delegate-task` and
-   `assignment-replace` return it as `delegateMarker`.
-2. Otherwise, `CADENCE_ROLE` (any role but `gardener`) or `CADENCE_DELEGATE=1` is set.
+The 0.1.9 path `bootstrap/hooks/delegate-ask-guard.cjs` still works in 0.1.10 and runs the
+Assistant Base hook. It goes away in 0.1.11.
 
-In a delegate session it denies `AskUserQuestion` with a redirect: "Send this question to the
-Gardener as a question card with sources_checked; never ask the person." In any other session
-it allows everything, so your own sessions behave as before. If the guard itself fails, for
-example on an unreadable transcript, it allows the call and logs the error in
-`.local/gardener/delegate-ask-guard.log`. It never blocks on its own failure.
+## Outflow guard (optional, machine-local)
+
+A git `pre-push` hook that stops a push carrying something that must not leave. It checks
+exactly the outgoing commits.
+
+- **never-anywhere** terms block in every repository. Secret-shaped values (GitHub, npm,
+  Anthropic and AWS tokens, private keys) are always in this class.
+- **not-public** terms block only on a public remote. Public means GitHub visibility through
+  `gh`, cached; when the visibility is unknown, the remote counts as public.
+- **Identity and trailers.** Optionally, a fixed commit identity, and no trailers.
+
+The package ships no terms. They come from your garden's `.cadence/guard/config.json`:
+
+```json
+{"terms": [{"id": "employer", "pattern": "..."}], "termsFile": null,
+ "classes": {"never-anywhere": ["employer"], "not-public": [], "default": "not-public"},
+ "identity": null, "noTrailers": false, "allowlist": {"path/suffix": ["exact line"]}}
+```
+
+How it behaves:
+- A block message names `file:line` and the category, never the term, and says how to fix it.
+- On its own failure the guard blocks the push (a blocked push can be retried) and logs why.
+- It then runs the repository's own `.git/hooks/pre-push`.
+
+`guard install` sets the global `core.hooksPath`, so it asks first:
+
+```
+npx cadence-gardener guard install          # shows the plan
+npx cadence-gardener guard install --yes    # copies the hook to .cadence/guard/hooks and sets core.hooksPath
+npx cadence-gardener guard status
+npx cadence-gardener guard remove --yes
+```
+
+If `core.hooksPath` already points somewhere else, the guard does not replace it without
+`--replace`. Git's `--no-verify` skips the guard.
 
 ## Your own assistants and skills
 
@@ -155,6 +203,8 @@ version.
   private-terms list format.
 - **Command line:** the `cadence-gardener` commands and their options, and the
   unattended-run switches `CADENCE_UNATTENDED` and `CADENCE_RUN_ID`.
+- **Hooks and guard files (from 0.1.10):** `.cadence/hooks/events.jsonl`,
+  `.cadence/hooks/installed.json` and `.cadence/guard/config.json`.
 
 Everything else, including the wording of assistant instructions and internal file
 layout, may change in any release.

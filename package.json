@@ -1,6 +1,6 @@
 {
   "name": "@cadence-garden/gardener",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "Gardener: your project's AI assistant, part of Cadence.",
   "license": "Apache-2.0",
   "engines": {
@@ -22,6 +22,7 @@
     "lib",
     "catalog",
     "bootstrap",
+    "guard",
     "layer",
     "custom",
     "migration-records.json",
@@ -30,7 +31,7 @@
     "NOTICE"
   ],
   "dependencies": {
-    "@cadence-garden/assistant-base": "0.1.9",
+    "@cadence-garden/assistant-base": "0.1.10",
     "semver": "7.8.5"
   },
   "scripts": {

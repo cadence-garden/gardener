@@ -1,0 +1,93 @@
+'use strict';
+// Outflow guard: the guard command (consent, hooksPath) and the pre-push hook in local repos with
+// bare remotes. Synthetic terms only; the global git config is a temporary file; no network.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {spawnSync} = require('node:child_process');
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'guard-'));
+const garden = path.join(root, 'garden');
+fs.mkdirSync(garden); fs.writeFileSync(path.join(garden, 'package.json'), '{"name":"g","private":true}');
+const gitEnv = {GIT_CONFIG_GLOBAL: path.join(root, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1'};
+fs.writeFileSync(gitEnv.GIT_CONFIG_GLOBAL, '');
+const ID = ['someone-bot', 'bot@example.com'];
+const idEnv = {GIT_AUTHOR_NAME: ID[0], GIT_AUTHOR_EMAIL: ID[1], GIT_COMMITTER_NAME: ID[0], GIT_COMMITTER_EMAIL: ID[1]};
+const cli = args => { const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cadence-gardener.mjs'), ...args], {cwd: garden, encoding: 'utf8', env: {...process.env, ...gitEnv}}); return JSON.parse(r.stdout); };
+const git = (cwd, args, env = {}) => spawnSync('git', args, {cwd, encoding: 'utf8', env: {...process.env, ...gitEnv, ...idEnv, ...env}});
+const cfgFile = path.join(garden, '.cadence', 'guard', 'config.json');
+const setVisibility = (url, visibility) => {
+  const f = path.join(garden, '.cadence', 'guard', 'visibility-cache.json');
+  let c = {}; try { c = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { /* new */ }
+  c[url] = {visibility, checked: new Date().toISOString(), pinned: true}; fs.writeFileSync(f, JSON.stringify(c));
+};
+const repo = (name, visibility) => {
+  const bare = path.join(root, name + '.git'), work = path.join(root, name);
+  git(root, ['init', '-q', '--bare', bare]); git(root, ['init', '-q', '-b', 'main', work]); git(work, ['remote', 'add', 'origin', bare]);
+  setVisibility(bare, visibility); return work;
+};
+const commit = (work, file, text, msg = 'change', env = {}) => { fs.mkdirSync(path.dirname(path.join(work, file)), {recursive: true}); fs.writeFileSync(path.join(work, file), text); git(work, ['add', '-A']); return git(work, ['commit', '-q', '-m', msg], env); };
+const push = (work, env = {}) => git(work, ['push', '-q', 'origin', 'main'], env);
+const lastLog = () => JSON.parse(fs.readFileSync(path.join(garden, '.cadence', 'hooks', 'events.jsonl'), 'utf8').trim().split('\n').pop());
+
+test('guard install asks first, then sets core.hooksPath; refuses another path without --replace', () => {
+  assert.strictEqual(cli(['guard', 'status']).active, false);
+  const p = cli(['guard', 'install']);
+  assert.strictEqual(p.state, 'consent-required'); assert.match(p.plan.gitConfig, /core\.hooksPath/);
+  assert.strictEqual(git(root, ['config', '--global', '--get', 'core.hooksPath']).stdout, '');
+  git(root, ['config', '--global', 'core.hooksPath', '/elsewhere']);
+  assert.strictEqual(cli(['guard', 'install', '--yes']).state, 'conflict');
+  assert.strictEqual(cli(['guard', 'install', '--yes', '--replace']).state, 'installed');
+  const s = cli(['guard', 'status']);
+  assert.ok(s.active && s.current);
+  fs.mkdirSync(path.dirname(cfgFile), {recursive: true});
+  fs.writeFileSync(cfgFile, JSON.stringify({terms: [{id: 'employer', pattern: 'acmecorp'}, {id: 'scope', pattern: '@secretscope/'}],
+    classes: {'never-anywhere': ['employer'], 'not-public': ['scope']}, identity: `${ID[0]} <${ID[1]}>`, noTrailers: true, allowlist: {'docs/allowed.md': ['see acmecorp history']}}));
+});
+
+test('never-anywhere and secrets block everywhere; message names file:line, not the term', () => {
+  const w = repo('priv', 'private');
+  commit(w, 'docs/a.md', 'one\nworks at acmecorp\n');
+  const r = push(w);
+  assert.notStrictEqual(r.status, 0);
+  assert.match(r.stderr, /docs\/a\.md:2 {2}term never-anywhere\/employer/); assert.doesNotMatch(r.stderr, /acmecorp/);
+  assert.strictEqual(lastLog().decision, 'block');
+  const a = repo('allow', 'private');
+  commit(a, 'docs/allowed.md', 'see acmecorp history\n');
+  assert.strictEqual(push(a).status, 0, 'allowlisted exact line passes');
+  commit(a, 'docs/allowed.md', 'see acmecorp history\nacmecorp again\n');
+  assert.match(push(a).stderr, /docs\/allowed\.md:2 /, 'only the exact line is allowed');
+  git(w, ['reset', '-q', '--soft', 'HEAD']); fs.writeFileSync(path.join(w, 'docs/a.md'), 'one\n'); git(w, ['add', '-A']); git(w, ['commit', '-q', '--amend', '-m', 'clean']);
+  assert.strictEqual(push(w).status, 0, 'the fixed commit passes');
+  commit(w, 'leak.txt', 'token=' + 'ghp_' + 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8\n');
+  assert.match(push(w).stderr, /leak\.txt:1 {2}term never-anywhere\/secret\/github-token/);
+});
+
+test('not-public blocks only on public or unknown remotes; identity and trailers when configured', () => {
+  const w = repo('pub', 'private');
+  commit(w, 'package.json', '{"name": "@secretscope/x"}\n');
+  assert.strictEqual(push(w).status, 0);
+  setVisibility(path.join(root, 'pub.git'), 'public');
+  commit(w, 'b.txt', 'uses @secretscope/y\n');
+  const r = push(w);
+  assert.match(r.stderr, /b\.txt:1 {2}term not-public\/scope/); assert.doesNotMatch(r.stderr, /package\.json/, 'pushed commits are exempt');
+  const v = repo('ident', 'private');
+  commit(v, 'a.txt', 'x\n', 'm', {GIT_AUTHOR_NAME: 'other', GIT_AUTHOR_EMAIL: 'o@example.com'});
+  assert.match(push(v).stderr, /author {2}identity/);
+  git(v, ['commit', '-q', '--amend', '--reset-author', '-m', 'm\n\nCo-Authored-By: X <x@example.com>']);
+  assert.match(push(v).stderr, /trailer: 1 trailer line/);
+});
+
+test('the guard fails closed on its own error and chains a repo-local hook', () => {
+  const w = repo('misc', 'private');
+  commit(w, 'a.txt', 'fine\n');
+  const e = push(w, {CADENCE_HOOK_FORCE_ERROR: 'outflow-guard'});
+  assert.notStrictEqual(e.status, 0); assert.match(e.stderr, /fails closed/);
+  assert.strictEqual(lastLog().decision, 'error-closed');
+  fs.writeFileSync(path.join(w, '.git', 'hooks', 'pre-push'), '#!/bin/sh\necho local-hook-ran >&2\nexit 0\n');
+  const ok = push(w);
+  assert.strictEqual(ok.status, 0); assert.match(ok.stderr, /local-hook-ran/);
+  assert.strictEqual(cli(['guard', 'remove', '--yes']).state, 'removed');
+});
