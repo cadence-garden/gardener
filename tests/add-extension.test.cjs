@@ -15,7 +15,7 @@ const snapshot = root => fs.readdirSync(root).sort().map(f => f + ':' + fs.readF
 // A fake npm: `view` answers from a table, `install` records the call.
 const fakeNpm = (versions, calls = []) => (args) => {
   calls.push(args);
-  if (args[0] === 'view') { const v = versions[args[1]]; return v ? {status: 0, stdout: v + '\n', stderr: ''} : {status: 1, stdout: '', stderr: 'npm error code E404'}; }
+  if (args[0] === 'view') { const v = versions[args[1]]; return v ? {status: 0, stdout: v + '\n', stderr: ''} : {status: 1, stdout: '', stderr: versions.__err || 'npm error code E404'}; }
   if (args[0] === 'install') return {status: 0, stdout: '', stderr: ''};
   return {status: 1, stdout: '', stderr: 'unexpected'};
 };
@@ -86,4 +86,27 @@ test('private install after a successful check writes only the scope line', asyn
   assert.strictEqual(r.state, 'installed');
   assert.strictEqual(fs.readFileSync(path.join(root, '.npmrc'), 'utf8'), '@ufleming:registry=https://npm.pkg.github.com\n');
   assert.ok(!/_authToken|token/i.test(JSON.stringify(r)));
+});
+
+test('a version that is not exact or a dist-tag never reaches npm', async () => {
+  const {addExtension} = await load();
+  const root = garden(), before = snapshot(root), calls = [];
+  for (const v of ['0.1.8&calc', '0.1.8 | x', '^0.1.8', '"x"']) {
+    const r = addExtension({root, name: 'agentic-scrum', version: v, yes: true, npm: fakeNpm({}, calls)});
+    assert.strictEqual(r.state, 'invalid-version');
+  }
+  assert.deepStrictEqual(calls, []); assert.strictEqual(snapshot(root), before);
+});
+test('a network or registry error is not reported as no access', async () => {
+  const {addExtension} = await load();
+  const root = garden(), before = snapshot(root);
+  const r = addExtension({root, name: 'headless', yes: true, npm: fakeNpm({__err: 'npm error code ECONNRESET'})});
+  assert.strictEqual(r.state, 'check-failed'); assert.match(r.error, /ECONNRESET/);
+  assert.strictEqual(snapshot(root), before);
+});
+test('npm output that is not a version is never installed', async () => {
+  const {addExtension} = await load();
+  const root = garden(), calls = [];
+  const r = addExtension({root, name: 'agentic-scrum', yes: true, npm: fakeNpm({'@cadence-garden/agentic-scrum@latest': '0.1.8&calc'}, calls)});
+  assert.notStrictEqual(r.state, 'installed'); assert.ok(!calls.some(c => c[0] === 'install'));
 });

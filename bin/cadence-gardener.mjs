@@ -138,7 +138,7 @@ try{
     out(await previewWorkspaceImport(selectedJson(root,flags.spec)));
    }
   }
-  else if(command==='add'){if(positional.length!==1)throw Error('add requires one extension name, for example: add agentic-scrum');const r=addExtension({root,name:positional[0],version:typeof flags.version==='string'?flags.version:undefined,yes:Boolean(flags.yes)});out(r,r.ok?0:1);}
+  else if(command==='add'){if(positional.length!==1)throw Error('add requires one extension name, for example: add agentic-scrum');const r=addExtension({root,name:positional[0],version:typeof flags.version==='string'?flags.version:undefined,yes:flags.yes===true});out(r,r.ok?0:1);}
   else if(command==='bootstrap')out(bootstrap({project:root,runtimes:typeof flags.runtimes==='string'?flags.runtimes.split(','):[],check:Boolean(flags.check),dryRun:Boolean(flags['dry-run'])}));
   else if(command==='conduct')out({ok:true,mode:modeReceipt(root,projectMode(root)),...loadInstalledContext(root,contextFlags()),operatingMode:operatingMode(root),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)});
   // Migration: move this garden to @cadence-garden/gardener (lib/bridge.mjs).

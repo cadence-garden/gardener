@@ -1,11 +1,15 @@
 {
-  "note": "Exact strings exempt from the packed leak class (scripts/packed-leak-check.cjs). Add only reviewed, exact strings.",
-  "exact": [
-    "\"package\": \"@ufleming/cadence-plant-headless\"",
-    "\"scope\": \"@ufleming\"",
-    "\"repository\": \"https://github.com/ufleming/cadence-plant-headless\"",
-    "\"github\": \"pathfinder-404\"",
-    "\"profile\": \"https://github.com/pathfinder-404\"",
-    "@example-public/process-plant"
-  ]
+  "note": "Exact strings exempt from the packed leak class (scripts/packed-leak-check.cjs), per packed file, with the exact number of occurrences. Add only reviewed, exact strings.",
+  "files": {
+    "bootstrap/references/bridge.md": {
+      "@example-public/process-plant": 1
+    },
+    "catalog/extensions.json": {
+      "\"package\": \"@ufleming/cadence-plant-headless\"": 1,
+      "\"scope\": \"@ufleming\"": 1,
+      "\"repository\": \"https://github.com/ufleming/cadence-plant-headless\"": 1,
+      "\"github\": \"pathfinder-404\"": 1,
+      "\"profile\": \"https://github.com/pathfinder-404\"": 1
+    }
+  }
 }
