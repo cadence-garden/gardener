@@ -29,6 +29,7 @@ test('the catalog has exactly the two agreed entries', async () => {
   ]);
   const h = list[1];
   assert.strictEqual(h.registry, 'https://npm.pkg.github.com');
+  assert.strictEqual(h.repository, undefined, 'the private repo is not linked from the public catalog');
   assert.deepStrictEqual(h.owner, {role: 'Headless owner', github: 'pathfinder-404', profile: 'https://github.com/pathfinder-404'});
 });
 

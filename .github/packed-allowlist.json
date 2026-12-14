@@ -7,7 +7,6 @@
     "catalog/extensions.json": {
       "\"package\": \"@ufleming/cadence-plant-headless\"": 1,
       "\"scope\": \"@ufleming\"": 1,
-      "\"repository\": \"https://github.com/ufleming/cadence-plant-headless\"": 1,
       "\"github\": \"pathfinder-404\"": 1,
       "\"profile\": \"https://github.com/pathfinder-404\"": 1
     }
