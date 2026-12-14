@@ -12,4 +12,5 @@ test('npm pack ships the package and only the package', () => {
   for (const f of ['package.json', 'LICENSE', 'NOTICE']) assert.ok(files.includes(f), f);
   assert.ok(files.some(f => f.endsWith('package-manifest.json')));
   assert.ok(!files.some(f => /^(tests|\.github|scripts)\//.test(f)), 'dev files shipped');
+  assert.ok(!files.some(f => /(^|\/)tests\/(smoke|behavioral)\/|(^|\/)(shim|support)\.cjs$/.test(f)), 'smoke or behavioral test fixtures shipped');
 });

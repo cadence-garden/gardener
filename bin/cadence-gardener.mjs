@@ -30,11 +30,14 @@ import {verifyResult,recordCommentLink,requestRevision,answerAcceptanceQuestion}
 import {ownRoleIds,resolveGardenerRole,assistantBaseInstall} from '../lib/role.mjs';
 import {loadInstalledPlant} from '../lib/plant-package.mjs';
 import {interpretCheckCli} from '../lib/interpret-check.mjs';
+import {unattendedState,park,parkedReport} from '../lib/unattended.mjs';
 import {showMode,listModes,createMode,editMode,switchMode,resetMode} from '../lib/modes.mjs';
 import {showUsageGuard,configureUsageGuard,checkUsage,parseRemaining} from '../lib/usage-guard.mjs';
 function extensionList(dir){try{return installedExtensions(projectRoot(dir)).extensions.flatMap(e=>e.commands).join(', ')||'none installed';}catch{return 'none installed';}}
 const [command,...rest]=process.argv.slice(2),flags={},positional=[];
-for(let i=0;i<rest.length;i++){const a=rest[i];if(a.startsWith('--')){const key=a.slice(2),next=rest[i+1];if(next===undefined||next.startsWith('--'))flags[key]=true;else{flags[key]=next;i++;}}else positional.push(a);}
+// Flags that never take a value, so `route --unattended "plan the sprint"` keeps the request.
+const BOOLEAN_FLAGS=new Set(['unattended']);
+for(let i=0;i<rest.length;i++){const a=rest[i];if(a.startsWith('--')){const key=a.slice(2),next=rest[i+1];if(next===undefined||next.startsWith('--')||BOOLEAN_FLAGS.has(key))flags[key]=true;else{flags[key]=next;i++;}}else positional.push(a);}
 const out=(value,code=0)=>{process.stdout.write(JSON.stringify(value)+'\n');process.exitCode=code;};
 const requested=typeof flags.project==='string'?flags.project:process.cwd();
 const contextFlags=()=>({...(flags.profile!==undefined?{profile:flags.profile}:{}),...(flags.contexts!==undefined?{contexts:typeof flags.contexts==='string'?flags.contexts.split(','):null}:{})});
@@ -53,6 +56,8 @@ function setup(root){
  try{ui=JSON.parse(fs.readFileSync(output(root,'.cadence/live-runs-view.json'),'utf8')).enabled;}catch{}
  return {configured,plantInstalled:plant,uiEnabled:ui,knowledge:fs.existsSync(output(root,'docs/project-knowledge/index.md'))};
 }
+// Unattended run (lib/unattended.mjs): --unattended or CADENCE_UNATTENDED=1; --run-id or CADENCE_RUN_ID names the report.
+const unattended=()=>unattendedState({flag:flags.unattended===true,runId:typeof flags['run-id']==='string'?flags['run-id']:undefined});
 const MODE_USAGE='mode [show|list] | mode create (--extend|--duplicate) --spec <mode.json> | mode edit --spec <mode.json> | mode switch <id> | mode reset (flag forms: --create, --edit, --set <id>, --reset)';
 // The active operating mode for this turn; an unresolvable one reports the fallback note.
 function operatingMode(root){try{const s=showMode(root);return {active:s.active,rules:s.rules.map(r=>r.id),...(s.fallback?{fallback:true,selected:s.selected,note:s.note}:{})};}catch(error){return {active:'accountable',fallback:true,note:'Operating modes could not be read ('+error.message+'); running accountable.'};}}
@@ -138,9 +143,12 @@ try{
     out(await previewWorkspaceImport(selectedJson(root,flags.spec)));
    }
   }
-  else if(command==='add'){if(positional.length!==1)throw Error('add requires one extension name, for example: add agentic-scrum');const r=addExtension({root,name:positional[0],version:typeof flags.version==='string'?flags.version:undefined,yes:flags.yes===true});out(r,r.ok?0:1);}
+  else if(command==='add'){if(positional.length!==1)throw Error('add requires one extension name, for example: add agentic-scrum');const r=addExtension({root,name:positional[0],version:typeof flags.version==='string'?flags.version:undefined,yes:flags.yes===true});const u=unattended();
+   // Unattended: the consent question is parked, never asked; nothing is installed.
+   if(u.active&&r.state==='consent-required'){const p=park(root,u,{question:r.message,item:r.package+'@'+r.version,owner:'user',options:['install','do not install'],source:'add'});out({...r,state:'consent-parked',asked:false,parked:p.entry,report:u.report,writes:p.writes},0);}
+   else out(r,r.ok?0:1);}
   else if(command==='bootstrap')out(bootstrap({project:root,runtimes:typeof flags.runtimes==='string'?flags.runtimes.split(','):[],check:Boolean(flags.check),dryRun:Boolean(flags['dry-run'])}));
-  else if(command==='conduct')out({ok:true,mode:modeReceipt(root,projectMode(root)),...loadInstalledContext(root,contextFlags()),operatingMode:operatingMode(root),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)});
+  else if(command==='conduct')out({ok:true,mode:modeReceipt(root,projectMode(root)),...loadInstalledContext(root,contextFlags()),operatingMode:operatingMode(root),unattended:unattended(),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)});
   // Migration: move this garden to @cadence-garden/gardener (lib/bridge.mjs).
   else if(command==='bridge'&&OLD_GARDENER===NEW_GARDENER)out({ok:true,state:'not-needed',message:'This garden already runs '+NEW_GARDENER+'; there is nothing to migrate. The migration runs from an earlier Gardener.'});
   else if(command==='bridge'){if(flags.run){const r=runBridge(root);out(r,r.ok?0:1);}else if(flags.preflight){const {inventory,...r}=preflight(root);out({...r,summary:{customAssistants:inventory.customAssistants.map(a=>a.id),skills:inventory.skills.length,files:inventory.files.length,dependents:inventory.dependents.map(d=>({name:d.name,declared:Boolean(d.declared),bridgeData:d.source,successor:d.bridge?.successor??null})),assistantBase:inventory.assistantBase,unauthoredRoles:inventory.unauthoredRoles.map(r=>({id:r.id,decision:r.decision})),followUps:inventory.unauthoredRoles.filter(r=>r.decision==='migrate').map(r=>({id:r.id,path:r.from+'/',action:PENDING_ACTION,record:PENDING_FILE})),unfinished:inventory.work.open.length}},r.ok?0:1);}else out(bridgeStatus(root));}
@@ -198,13 +206,21 @@ try{
   else if(command==='request-revision'){const r=requestRevision({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
   else if(command==='accept-answer'){const r=answerAcceptanceQuestion({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
   else if(command==='accept-comment'){const r=recordCommentLink({project:root,requestId:flags['request-id'],revision:flags.revision,link:flags.link});out(r,r.ok?0:1);}
+  // Unattended runs park questions instead of asking; `parked` is the end-of-run report.
+  else if(command==='park'){const r=park(root,unattended(),selectedJson(root,flags.spec));out(r,r.ok?0:1);}
+  else if(command==='parked'){const r=parkedReport(root,unattended());out(r,r.ok?0:1);}
   else if(command==='discover')out(discover({project:root}));
   else if(command==='children')out(children({project:root}));
   else if(command==='delegate')out(delegate({project:root,child:flags.child,request:typeof flags.request==='string'?flags.request:positional.join(' ')}));
   else if(command==='route'){
    const request=positional.join(' ');
    if(!request)out({ok:false,error:'Give the request to route, in quotes.'},2);
-   else out({ok:true,request,...route(request,loadSkills(root)),setup:setup(root)});
+   else{
+    const r=route(request,loadSkills(root)),u=unattended();
+    // Unattended: the router's question is parked in the run report; the run goes on without it.
+    if(u.active&&r.action==='ask'){const question=r.meta?.question||'Which flow should handle this request: '+JSON.stringify(request)+'?';const p=park(root,u,{question,item:r.refs?.map(x=>x.key||x.item||'#'+x.number).join(', ')||null,owner:'user',options:(r.candidates||[]).map(c=>c.skill),source:'route'});out({ok:true,request,...r,action:'park',asked:false,parked:p.entry,report:u.report,writes:p.writes,setup:setup(root)});}
+    else out({ok:true,request,...r,setup:setup(root)});
+   }
   }else if(command==='context'){
    if(positional.length!==1)throw Error('context requires one selected capability ID.');
    out({ok:true,...loadTaskContext(root,positional[0],{...contextFlags(),...(flags.flow!==undefined?{flowId:flags.flow}:{})})});
@@ -213,6 +229,6 @@ try{
   }else if(command==='status'){
    let state=null;try{state=JSON.parse(fs.readFileSync(output(root,'.cadence/bootstrap.json'),'utf8'));}catch{}
    out({ok:true,project:root,mode:modeReceipt(root,projectMode(root)),bootstrap:state,setup:setup(root),skills:loadSkills(root).length,gardeners:children({project:root}),orientation:discover({project:root}),extensions:extensionSummary(installedExtensions(root)),activated:false});
-  }else out({ok:false,error:'Commands: bridge, create-garden, prepare, suggest, doctor, interpret-check, plant-state, bootstrap, discover, children, delegate, delegate-task, preferences, garden-preferences, delegate-confirm, assignment-event, assignment-answer, assignment-area-hop, assignment-stub, assignment-escalate, assignment-breach, assignment-replace, assignment-close, assignment-clear, question-card, question-cards, assignment-state, accept-result, accept-answer, accept-comment, request-revision, route, skills, status, conduct, updates, migrate, helper, role, import-workspace, output-preflight, mirror-preflight, mode, usage-guard; extension commands: '+extensionList(requested)+'.'},2);
+  }else out({ok:false,error:'Commands: bridge, create-garden, prepare, suggest, doctor, interpret-check, plant-state, bootstrap, discover, children, delegate, delegate-task, preferences, garden-preferences, delegate-confirm, assignment-event, assignment-answer, assignment-area-hop, assignment-stub, assignment-escalate, assignment-breach, assignment-replace, assignment-close, assignment-clear, question-card, question-cards, assignment-state, accept-result, accept-answer, accept-comment, request-revision, route, skills, status, conduct, park, parked, updates, migrate, helper, role, import-workspace, output-preflight, mirror-preflight, mode, usage-guard; extension commands: '+extensionList(requested)+'.'},2);
  }
 }catch(error){out({ok:false,error:error.message,...(error.phase?{phase:error.phase,partial:error.partial}:{}),...(error.conflicts?{conflicts:error.conflicts}: {})},1);}

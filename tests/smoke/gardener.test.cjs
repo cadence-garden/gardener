@@ -1,0 +1,137 @@
+'use strict';
+// Layer A smoke tests for the Gardener alone, in test mode: a Gardener-only garden built
+// from the packed tarballs, every git/gh/npm call recorded by a fake program and nothing
+// executed. Run by the CI composition job: SMOKE_TARBALLS=<dir> node --test tests/smoke/
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const {skip, buildGarden, effects, snapshot, changed, gardener, spec, copies} = require('./support.cjs');
+
+let root;
+test.before(() => { if (!skip) root = buildGarden(); });
+const run = (args, opts) => gardener(root, args, opts);
+const catalogEntry = id => JSON.parse(fs.readFileSync(path.join(root, 'node_modules/@cadence-garden/gardener/catalog/extensions.json'), 'utf8')).extensions.find(e => e.id === id);
+
+// A top-level handoff with one open question, through the CLI: task, queue confirmation, blocked event.
+function openQuestion(id, {parent} = {}) {
+  const ticket = {requestId: id, correlationId: id + '-c', caller: 'gardener', outcome: 'Fix the README typo', scope: 'docs', authority: 'docs edits only',
+    returnRoute: 'gardener', parentAddress: 'gardener', chainOfCommand: 'Ask only the parent Gardener.', criteria: ['README has no typo'], recipient: 'docs-owner',
+    requiresAcceptance: true, ...(parent ? {parent} : {})};
+  assert.strictEqual(run(['delegate-task', '--spec', spec(root, id + '-ticket.json', ticket)]).json.status, 'pending-confirmation');
+  assert.strictEqual(run(['delegate-confirm', '--request-id', id, '--receiver', 'docs-owner', '--assignment', id + '-a', '--confirmed-at', '2026-12-14T08:00:00Z']).json.ok, true);
+  const event = {requestId: id, event: {id: 'q1', event: 'blocked', requestId: id, evidence: 'README.md line 3', at: '2026-12-14T08:05:00Z', question: 'Which spelling does the project use?'}};
+  assert.strictEqual(run(['assignment-event', '--spec', spec(root, id + '-event.json', event)]).json.ok, true);
+}
+
+test('G1 install and doctor: one copy of each package, doctor ok, nothing activated', {skip}, () => {
+  const fx = effects();
+  const r = run(['doctor'], {env: fx.env});
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  assert.strictEqual(r.json.ok, true);
+  assert.strictEqual(r.json.activated, false);
+  assert.strictEqual(r.json.assistantBase.valid, true);
+  assert.strictEqual(r.json.assistantBase.installed, r.json.assistantBase.pinned);
+  for (const [name, versions] of Object.entries(copies(root))) assert.strictEqual(versions.length, 1, `${name} is installed ${versions.length} times`);
+  assert.deepStrictEqual(fx.all(), [], 'doctor ran no git, gh or npm');
+});
+
+// role and conduct need a process package: the composed smoke (agentic-scrum) covers them.
+test('G2 identity: who-are-you and capability questions are the Gardener\'s own answers', {skip}, () => {
+  const who = run(['route', 'who are you']).json;
+  assert.deepStrictEqual([who.action, who.owner, who.run_by], ['answer', 'gardener', 'gardener']);
+  const list = run(['route', 'what can you do']).json;
+  assert.deepStrictEqual([list.action, list.owner], ['list', 'gardener']);
+});
+
+test('G3 routing without a process package: a review never reaches a shipping flow', {skip}, () => {
+  for (const request of ['review PR 7', 'peer review PR 7', 'please review the pull request for the login fix']) {
+    const r = run(['route', request]).json;
+    assert.strictEqual(r.action, 'ask', request);
+    assert.ok(!/ship|implement/.test(r.skill || ''), request);
+    assert.ok(r.meta.question, request);
+  }
+  assert.strictEqual(run(['route', 'plan the next sprint']).json.action, 'none');
+});
+
+test('G4 add: nothing is installed or written before the yes', {skip}, () => {
+  const before = snapshot(root);
+  const fx = effects([{tool: 'npm', args: ['view', '@cadence-garden/agentic-scrum@latest', 'version'], stdout: '0.1.9\n'}]);
+  const r = run(['add', 'agentic-scrum'], {env: fx.env});
+  assert.strictEqual(r.json.state, 'consent-required', r.stdout + r.stderr);
+  assert.strictEqual(r.json.version, '0.1.9');
+  assert.match(r.json.message, /Run again with --yes/);
+  assert.deepStrictEqual(fx.read('npm').map(c => c.argv[0]), ['view'], 'only a lookup, no install');
+  assert.strictEqual(fx.bytes('git') + fx.bytes('gh'), 0);
+  assert.deepStrictEqual(changed(before, snapshot(root)), []);
+});
+
+test('G4 add: a private package without access gets the owner sentence, nothing written', {skip}, () => {
+  const entry = catalogEntry('headless');
+  const before = snapshot(root);
+  const fx = effects([{tool: 'npm', args: ['view'], status: 1, stderr: 'npm error code E404\n'}]);
+  const r = run(['add', 'headless'], {env: fx.env});
+  assert.strictEqual(r.json.state, 'no-access');
+  assert.strictEqual(r.json.message, `You don't have access to the npm package ${entry.package}. Ask the ${entry.owner.role} for access.`);
+  assert.deepStrictEqual(fx.read('npm').map(c => c.argv[0]), ['view']);
+  assert.deepStrictEqual(changed(before, snapshot(root)), []);
+  const unknown = run(['add', 'nope'], {env: fx.env});
+  assert.strictEqual(unknown.json.state, 'unknown');
+  assert.strictEqual(fx.read('npm').length, 1, 'an unknown extension is not even looked up');
+});
+
+test('G4 add: after the yes, exactly one install call', {skip}, () => {
+  const scratch = buildGarden();
+  const fx = effects([{tool: 'npm', args: ['view'], stdout: '0.1.9\n'}, {tool: 'npm', args: ['install'], stdout: ''}]);
+  const r = gardener(scratch, ['add', 'agentic-scrum', '--yes'], {env: fx.env});
+  assert.strictEqual(r.json.state, 'installed', r.stdout + r.stderr);
+  assert.deepStrictEqual(fx.read('npm').map(c => c.argv.slice(0, 3)), [['view', '@cadence-garden/agentic-scrum@latest', 'version'], ['install', '--save-exact', '@cadence-garden/agentic-scrum@0.1.9']]);
+});
+
+test('G5 asking the person goes through Publisher: a request, no write', {skip}, () => {
+  openQuestion('smoke-g5');
+  const fx = effects();
+  const before = snapshot(root);
+  const r = run(['assignment-escalate', '--spec', spec(root, 'g5-escalate.json', {requestId: 'smoke-g5', question: 'q1', item: '#12', bindings: {attention_mark: 'needs-owner'}})], {env: fx.env}).json;
+  assert.strictEqual(r.status, 'publisher-request', JSON.stringify(r));
+  assert.deepStrictEqual(r.writes, []);
+  assert.deepStrictEqual([r.request.publisher.action, r.request.publisher.item, r.request.publisher.readbackRequired], ['mark', '#12', true]);
+  assert.deepStrictEqual(fx.all(), []);
+  assert.deepStrictEqual(changed(before, snapshot(root)).filter(f => !f.startsWith('smoke/')), []);
+});
+
+test('G6 unattended: questions are parked in the end-of-run report, nothing asks', {skip}, () => {
+  const night = {CADENCE_UNATTENDED: '1', CADENCE_RUN_ID: 'night-g6'};
+  const fx = effects([{tool: 'npm', args: ['view'], stdout: '0.1.9\n'}]);
+  const routed = run(['route', 'review PR 7'], {env: fx.env, extra: night}).json;
+  assert.deepStrictEqual([routed.action, routed.asked], ['park', false]);
+  const consent = run(['add', 'agentic-scrum'], {env: fx.env, extra: night}).json;
+  assert.deepStrictEqual([consent.state, consent.asked], ['consent-parked', false]);
+  assert.deepStrictEqual(fx.read('npm').map(c => c.argv[0]), ['view'], 'parked consent installs nothing');
+  const own = run(['park', '--spec', spec(root, 'g6-question.json', {question: 'Release on Monday or Tuesday?', owner: 'user', options: ['Monday', 'Tuesday']})], {extra: night}).json;
+  assert.deepStrictEqual([own.status, own.asked], ['parked', false]);
+  assert.strictEqual(run(['park', '--spec', 'smoke/g6-question.json'], {extra: night}).json.status, 'already-parked');
+  const report = run(['parked'], {extra: night}).json;
+  assert.strictEqual(report.count, 3);
+  assert.deepStrictEqual(report.parked.map(p => p.source), ['route', 'add', 'gardener']);
+  assert.strictEqual(run(['park', '--spec', 'smoke/g6-question.json']).json.status, 'not-unattended', 'with the person present, park refuses: ask instead');
+});
+
+test('G6 a delegate Gardener never asks the person: it forwards up', {skip}, () => {
+  openQuestion('smoke-g6-child', {parent: {requestId: 'smoke-parent', link: 'gardener://parent/smoke-parent'}});
+  const r = run(['assignment-escalate', '--spec', spec(root, 'g6-escalate.json', {requestId: 'smoke-g6-child', question: 'q1', item: '#12', bindings: {attention_mark: 'needs-owner'}})]).json;
+  assert.strictEqual(r.status, 'not-top-gardener');
+  assert.deepStrictEqual(r.writes, []);
+});
+
+test('SD2 acceptance judges evidence: a pass needs evidence, CI never turns a criterion into a pass', {skip}, () => {
+  openQuestion('smoke-sd2');
+  const judge = (revision, checks, ci) => run(['accept-result', '--spec', spec(root, `sd2-${revision}.json`, {requestId: 'smoke-sd2', delivery: {requestId: 'smoke-sd2', owner: 'docs-owner', revision}, checks, ci})]).json;
+  const noEvidence = judge('r1', [{criterion: 'README has no typo', status: 'pass'}], 'success');
+  assert.strictEqual(noEvidence.disposition.decision, 'rework', JSON.stringify(noEvidence));
+  assert.strictEqual(noEvidence.disposition.criteria[0].status, 'missing');
+  const failing = judge('r2', [{criterion: 'README has no typo', status: 'fail', evidence: 'test log: 1 failing'}], 'success');
+  assert.strictEqual(failing.disposition.decision, 'rework');
+  const passing = judge('r3', [{criterion: 'README has no typo', status: 'pass', evidence: 'diff line 3'}], 'success');
+  assert.strictEqual(passing.disposition.decision, 'accepted');
+});

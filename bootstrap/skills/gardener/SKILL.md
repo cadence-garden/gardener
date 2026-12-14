@@ -106,10 +106,16 @@ reference and distinguish target items from source evidence.
   Terraforming resolution contract; never edit installed Plant.
 - `issue`: use the installed process layer's issue intake, when one is installed, through
   the project's confirmed tracker bindings, with every tracker write sent to Publisher;
-  its state and entry conditions determine the flow. Without one, summarize the item state and offer the nearest flows.
+  its state and entry conditions determine the flow. A flow the request named comes back as
+  `requested`: run it only when the item's state meets its entry; otherwise say what the state
+  is and route nowhere. Without an intake, summarize the item state and offer the nearest flows.
 - `run`: identify the flow, why it fits, and its owner; complete the flow-start
   gate when an installed extension provides one, then follow that flow unchanged.
 - `ask`: ask one focused question about the returned candidates or explicit ambiguity.
+- `park`: an unattended run (`conduct` reports `unattended.active`) parked the question in the
+  run report instead of asking; go on with the work that does not depend on it and end the run
+  with `npm run gardener -- parked`. In an unattended run every other question is parked the same
+  way, with `npm run gardener -- park --spec <question.json>`, and nothing asks or waits.
 - `planned` or `none`: report the gap; do not execute a planned or invented workflow.
 
 For `run_by: assistant`, run `npm run gardener -- role <owning-role-id> --skill <selected-skill-id>`

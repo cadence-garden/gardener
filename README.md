@@ -59,6 +59,20 @@ and the Assistant Base as peers, so the garden keeps one copy of each. The catal
 `headless`, a private extension: without access you get a message naming who to ask, and
 nothing is installed.
 
+## Unattended runs
+
+When nobody is present, for example in a night run, start the run with `--unattended`, or
+set `CADENCE_UNATTENDED=1`. `CADENCE_RUN_ID` or `--run-id` names the run. In an unattended
+run the Gardener never asks you anything and never waits for an answer:
+
+- `conduct` reports the run as unattended, so every assistant reads that first;
+- a question the router or `add` would ask you is parked instead;
+- the assistants park their own questions with `park --spec <question.json>`.
+
+Each parked question goes to `.cadence/runs/<run-id>/parked.jsonl` and the run goes on with
+the work that does not depend on it. `npx cadence-gardener parked --unattended --run-id <id>`
+is the end-of-run report.
+
 ## Your own assistants and skills
 
 Keep the project's own assistants and skills under `.cadence/custom/`
@@ -89,7 +103,8 @@ version.
 - **Publisher formats:** the Publisher request, publication package and binding
   formats, and the files under `.cadence/publisher/`: the bindings and the
   private-terms list format.
-- **Command line:** the `cadence-gardener` commands and their options.
+- **Command line:** the `cadence-gardener` commands and their options, and the
+  unattended-run switches `CADENCE_UNATTENDED` and `CADENCE_RUN_ID`.
 
 Everything else, including the wording of assistant instructions and internal file
 layout, may change in any release.
