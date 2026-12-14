@@ -1,0 +1,54 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const G = '@cadence-garden/gardener', P = '@cadence-garden/agentic-scrum';
+const dest = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'prepare-')), 'garden');
+const readPkg = root => JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+
+test('prepare without a plant makes a Gardener-only garden pinned to this Gardener', async () => {
+  const {prepare} = await import('../lib/prepare.mjs');
+  const {metadata} = await import('../lib/files.mjs');
+  const root = dest();
+  const r = prepare({dest: root, create: true});
+  assert.strictEqual(r.ok, true); assert.strictEqual(r.gardenerOnly, true);
+  const pkg = readPkg(r.dest);
+  assert.deepStrictEqual(pkg.dependencies, {[G]: metadata.version});
+  assert.strictEqual(pkg.cadence, undefined);
+  assert.ok(fs.existsSync(path.join(r.dest, 'AGENTS.md')));
+  assert.match(r.next, /cadence-gardener add <extension>/);
+});
+
+test('prepare needs both plant options or neither', async () => {
+  const {plan} = await import('../lib/prepare.mjs');
+  assert.throws(() => plan({dest: dest(), create: true, plantSpec: '0.1.9'}), /both --plant .* or neither/);
+  assert.throws(() => plan({dest: dest(), create: true, plantName: P}), /both --plant .* or neither/);
+  assert.throws(() => plan({dest: dest(), create: true, plantSpec: '^0.1.9', plantName: P}), /pinned exact versions/);
+});
+
+test('the --plant path is unchanged', async () => {
+  const {prepare} = await import('../lib/prepare.mjs');
+  const r = prepare({dest: dest(), create: true, plantSpec: '0.1.9', plantName: P, gardenerSpec: '0.1.9'});
+  assert.strictEqual(r.gardenerOnly, undefined);
+  const pkg = readPkg(r.dest);
+  assert.deepStrictEqual(pkg.dependencies, {[G]: '0.1.9', [P]: '0.1.9'});
+  assert.deepStrictEqual(pkg.cadence, {plant: P});
+});
+
+test('a Gardener-only garden from prepare accepts add agentic-scrum', async () => {
+  const {prepare} = await import('../lib/prepare.mjs');
+  const {addExtension} = await import('../lib/add-extension.mjs');
+  const r = prepare({dest: dest(), create: true});
+  const calls = [];
+  const npm = args => { calls.push(args); return args[0] === 'view' ? {status: 0, stdout: '0.1.9\n', stderr: ''} : {status: 0, stdout: '', stderr: ''}; };
+  const asked = addExtension({root: r.dest, name: 'agentic-scrum', npm});
+  assert.strictEqual(asked.state, 'consent-required');
+  assert.strictEqual(readPkg(r.dest).cadence, undefined);
+  const added = addExtension({root: r.dest, name: 'agentic-scrum', yes: true, npm});
+  assert.strictEqual(added.state, 'installed');
+  assert.deepStrictEqual(calls.at(-1), ['install', '--save-exact', P + '@0.1.9']);
+  assert.deepStrictEqual(readPkg(r.dest).cadence, {plant: P});
+});

@@ -8,23 +8,41 @@ Gardener is part of [Cadence](https://github.com/cadence-garden).
 
 ## Install
 
+Start with Agentic Scrum in one step:
+
 ```
-npx -y @cadence-garden/gardener@0.1.8 prepare --dest my-garden --create --plant 0.1.8 --plant-package @cadence-garden/agentic-scrum --install
+npx -y @cadence-garden/gardener@0.1.9 prepare --dest my-garden --create --plant 0.1.9 --plant-package @cadence-garden/agentic-scrum --install
 cd my-garden
 npx cadence-gardener bootstrap
 npx cadence-gardener doctor
 npx cadence-gardener role product-owner
 ```
 
+Or start with the Gardener alone and add Agentic Scrum later:
+
+```
+npx -y @cadence-garden/gardener@0.1.9 prepare --dest my-garden --create --install
+cd my-garden
+npx cadence-gardener bootstrap
+npx cadence-gardener doctor
+npx cadence-gardener add agentic-scrum
+npx cadence-gardener add agentic-scrum --yes
+npx cadence-gardener bootstrap
+npx cadence-gardener doctor
+```
+
 `prepare` creates the `my-garden` folder with its `package.json` and `AGENTS.md`, and
-installs the packages. `bootstrap` sets the project up for Gardener, and `doctor` checks it.
-Then open the folder with your AI coding assistant and talk to Gardener.
+installs the packages. Without `--plant` it makes a Gardener-only garden pinned to that
+Gardener version. `bootstrap` sets the project up for Gardener, and `doctor` checks it.
+`add` first shows what it would download and installs only when you run it again with
+`--yes`. Then open the folder with your AI coding assistant and talk to Gardener.
 
 No registry token or private package is needed.
 
 ## Add an extension
 
-A garden that has only the Gardener can add a catalogued extension later:
+A garden that has only the Gardener (`prepare` without `--plant`) can add a catalogued
+extension later:
 
 ```
 npx cadence-gardener add agentic-scrum
