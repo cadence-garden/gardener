@@ -178,6 +178,15 @@ function chain(args, stdinText) {
   const common = git(['rev-parse', '--git-common-dir']).stdout.trim();
   const local = path.resolve(common, 'hooks', 'pre-push');
   if (!fs.existsSync(local) || path.resolve(local) === path.resolve(__dirname, 'pre-push')) return 0;
+  // Git runs a hook only when it is executable, and so does the guard: a non-executable local hook
+  // is skipped and logged, as git would skip it, instead of blocking the push. (On Windows git does
+  // not use the mode bits, so there the hook always runs.)
+  if (process.platform !== 'win32') {
+    try { fs.accessSync(local, fs.constants.X_OK); } catch {
+      log('chain-skipped', 'the repository\'s own pre-push hook is not executable; git would not run it', {hookFile: local});
+      return 0;
+    }
+  }
   const r = spawnSync(process.platform === 'win32' ? 'sh' : local, process.platform === 'win32' ? [local, ...args] : args, {input: stdinText, stdio: ['pipe', 'inherit', 'inherit']});
   if (r.error) throw new Error(`chained hook failed to start: ${r.error.message}`);
   return r.status ?? 1;

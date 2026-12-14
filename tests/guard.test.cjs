@@ -15,7 +15,11 @@ const gitEnv = {GIT_CONFIG_GLOBAL: path.join(root, 'gitconfig'), GIT_CONFIG_NOSY
 fs.writeFileSync(gitEnv.GIT_CONFIG_GLOBAL, '');
 const ID = ['someone-bot', 'bot@example.com'];
 const idEnv = {GIT_AUTHOR_NAME: ID[0], GIT_AUTHOR_EMAIL: ID[1], GIT_COMMITTER_NAME: ID[0], GIT_COMMITTER_EMAIL: ID[1]};
-const cli = args => { const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cadence-gardener.mjs'), ...args], {cwd: garden, encoding: 'utf8', env: {...process.env, ...gitEnv}}); return JSON.parse(r.stdout); };
+// The guard command itself (lib/guard.mjs), not the whole CLI: it needs no Assistant Base, so these
+// tests also run in the bare test job. git runs with the temporary global config.
+const {guardCommand} = require('../lib/guard.mjs');
+const run = (cmd, args, opts = {}) => spawnSync(cmd, args, {...opts, env: {...process.env, ...gitEnv}});
+const cli = ([, action, ...flags]) => guardCommand(garden, {action, yes: flags.includes('--yes'), replace: flags.includes('--replace'), run});
 const git = (cwd, args, env = {}) => spawnSync('git', args, {cwd, encoding: 'utf8', env: {...process.env, ...gitEnv, ...idEnv, ...env}});
 const cfgFile = path.join(garden, '.cadence', 'guard', 'config.json');
 const setVisibility = (url, visibility) => {
@@ -87,7 +91,17 @@ test('the guard fails closed on its own error and chains a repo-local hook', () 
   const e = push(w, {CADENCE_HOOK_FORCE_ERROR: 'outflow-guard'});
   assert.notStrictEqual(e.status, 0); assert.match(e.stderr, /fails closed/);
   assert.strictEqual(lastLog().decision, 'error-closed');
-  fs.writeFileSync(path.join(w, '.git', 'hooks', 'pre-push'), '#!/bin/sh\necho local-hook-ran >&2\nexit 0\n');
+  const local = path.join(w, '.git', 'hooks', 'pre-push');
+  fs.writeFileSync(local, '#!/bin/sh\necho local-hook-ran >&2\nexit 0\n');
+  if (process.platform !== 'win32') {
+    // Not executable: git would not run it, so the guard skips it and logs that.
+    fs.chmodSync(local, 0o644);
+    const skipped = push(w);
+    assert.strictEqual(skipped.status, 0); assert.doesNotMatch(skipped.stderr, /local-hook-ran/);
+    assert.strictEqual(lastLog().decision, 'chain-skipped');
+    commit(w, 'b.txt', 'more\n');
+  }
+  fs.chmodSync(local, 0o755);
   const ok = push(w);
   assert.strictEqual(ok.status, 0); assert.match(ok.stderr, /local-hook-ran/);
 });

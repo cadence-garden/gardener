@@ -8,6 +8,8 @@ const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 const {pathToFileURL} = require('node:url');
 
+let hasBase = true; try { require.resolve('@cadence-garden/assistant-base/package.json'); } catch { hasBase = false; }
+const needBase = !hasBase && process.env.CADENCE_REQUIRE_BASE !== '1' && 'Assistant Base not installed';
 const load = () => import(pathToFileURL(path.join(__dirname, '..', 'lib', 'hook-sets.mjs')).href);
 const garden = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hook-sets-'));
@@ -61,7 +63,7 @@ test('install, idempotent re-install, owner entries kept, doctor states, remove'
   assert.deepStrictEqual(settings(root).hooks, {PreToolUse: [{matcher: 'Bash', hooks: [{type: 'command', command: 'owner-hook'}]}]});
 });
 
-test('the Gardener layer registers Assistant Base hooks; doctor reports them under the layer', () => {
+test('the Gardener layer registers Assistant Base hooks; doctor reports them under the layer', {skip: needBase}, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hooks-cli-'));
   fs.writeFileSync(path.join(root, 'package.json'), '{"name":"g","private":true}');
   const cli = args => { const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cadence-gardener.mjs'), ...args], {cwd: root, encoding: 'utf8', env: {...process.env, CADENCE_UNATTENDED: ''}}); return JSON.parse(r.stdout); };
