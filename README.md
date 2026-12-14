@@ -127,6 +127,10 @@ npx cadence-gardener hooks remove --yes
 - **Bootstrap.** `bootstrap --runtimes claude` shows the same plan. With `--yes` it registers
   the hooks; in an unattended run it parks the question.
 - **Your settings.** Your own entries in `.claude/settings.json` are kept.
+- **Identity.** With the hooks it registers the Gardener's identity in
+  `.cadence/hooks/config.json`. Assistant Base's identity anchor then restates it at session
+  start, after compaction and as one short line each turn, so the Gardener answers as the
+  Gardener. Delegates get their own identity in their rules card instead.
 - **Doctor.** `doctor --project .` reports each layer's hook sets under that layer, with a
   warning when one is missing, changed or registered for an older version.
 - **Log.** Each hook decision is a line in `.cadence/hooks/events.jsonl`.

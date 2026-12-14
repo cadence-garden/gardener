@@ -69,9 +69,24 @@ test('the Gardener layer registers Assistant Base hooks; doctor reports them und
   assert.strictEqual(plan.state, 'consent-required');
   assert.deepStrictEqual(plan.sets.map(s => s.plan.set), ['assistant-base']);
   assert.ok(plan.sets[0].plan.entries.some(e => e.matcher === 'SendMessage' && /assistant-base\/hooks\/ticket-channel\.cjs"$/.test(e.command)));
-  assert.strictEqual(cli(['hooks', 'install', '--yes']).state, 'installed');
-  assert.strictEqual(cli(['hooks', 'status']).state, 'ok');
+  assert.ok(!fs.existsSync(path.join(root, '.cadence', 'hooks', 'config.json')), 'no identity before consent');
+  const done = cli(['hooks', 'install', '--yes']);
+  assert.strictEqual(done.state, 'installed'); assert.strictEqual(done.identity.state, 'set');
+  const id = JSON.parse(fs.readFileSync(path.join(root, '.cadence', 'hooks', 'config.json'), 'utf8')).identity;
+  assert.deepStrictEqual([id.name, id.layer, id.startup, id.entry], ['Gardener', 'gardener', 'npm run gardener -- conduct', 'AGENTS.md']);
+  assert.ok(id.turn.split(/\s+/).length <= 25);
+  assert.ok(plan.sets[0].plan.entries.some(e => e.event === 'SessionStart' && e.matcher === 'startup|resume|compact' && /identity-anchor\.cjs"$/.test(e.command)));
+  const st = cli(['hooks', 'status']);
+  assert.strictEqual(st.state, 'ok'); assert.strictEqual(st.identity.state, 'ok');
   const doc = cli(['doctor', '--project', root]);
   assert.strictEqual(doc.hooks.gardener[0].set, 'assistant-base');
   assert.strictEqual(doc.hooks.gardener[0].state, 'ok');
+  assert.strictEqual(doc.hooks.identity.owner, 'gardener');
+  // A plant layer may register its own identity; the Gardener layer then reports it as another layer's.
+  const cfgFile = path.join(root, '.cadence', 'hooks', 'config.json');
+  const edited = JSON.parse(fs.readFileSync(cfgFile, 'utf8')); edited.identity.text = 'hand edit'; fs.writeFileSync(cfgFile, JSON.stringify(edited));
+  assert.strictEqual(cli(['hooks', 'status']).identity.state, 'changed');
+  edited.identity.layer = 'plant'; fs.writeFileSync(cfgFile, JSON.stringify(edited));
+  const other = cli(['hooks', 'status']).identity;
+  assert.deepStrictEqual([other.state, other.owner], ['other-layer', 'plant']);
 });

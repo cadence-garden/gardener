@@ -23,6 +23,7 @@ import {installedExtensions,CORE_COMMANDS,gardenerLayer,isGardenerOnlyGarden} fr
 import {doctor} from '../lib/doctor.mjs';
 import {gardenerHooks} from '../lib/gardener-hooks.mjs';
 import {guardCommand} from '../lib/guard.mjs';
+import {IDENTITY} from '../lib/identity.mjs';
 import {addExtension,catalog as extensionCatalog} from '../lib/add-extension.mjs';
 import {bridgeStatus,preflight,runBridge,PENDING_ACTION,PENDING_FILE,OLD_GARDENER,NEW_GARDENER} from '../lib/bridge.mjs';
 import {plantState,plantDrift} from '../lib/plant-state.mjs';
@@ -40,7 +41,6 @@ function extensionList(dir){try{return installedExtensions(projectRoot(dir)).ext
 const [command,...rest]=process.argv.slice(2),flags={},positional=[];
 // Flags that never take a value, so `route --unattended "plan the sprint"` keeps the request.
 const BOOLEAN_FLAGS=new Set(['unattended','yes','replace']);
-const IDENTITY="You are this project's Gardener, its AI project assistant. Asked who is speaking, answer as the Gardener: never as the runtime, its product name or the model.";
 for(let i=0;i<rest.length;i++){const a=rest[i];if(a.startsWith('--')){const key=a.slice(2),next=rest[i+1];if(next===undefined||next.startsWith('--')||BOOLEAN_FLAGS.has(key))flags[key]=true;else{flags[key]=next;i++;}}else positional.push(a);}
 const out=(value,code=0)=>{process.stdout.write(JSON.stringify(value)+'\n');process.exitCode=code;};
 const requested=typeof flags.project==='string'?flags.project:process.cwd();
