@@ -169,7 +169,8 @@ function report(findings, ctx) {
     '    A false positive: add the exact line for that file to allowlist in .cadence/guard/config.json (the garden owner reviews it).');
   if (findings.some(f => f.kind === 'identity')) lines.push(`  • identity: commits must be authored and committed as ${ctx.identity}.`,
     '    Set user.name and user.email to that identity, then: git rebase -r <base> --exec "git commit --amend --no-edit --reset-author"');
-  if (findings.some(f => f.kind === 'trailer')) lines.push('  • trailer: delete trailer lines (Co-Authored-By, Signed-off-by, …) from the commit message: git commit --amend, or rebase -i reword.');
+  if (findings.some(f => f.kind === 'trailer')) lines.push('  • trailer: remove the trailer; configure your agent not to add attribution trailers.',
+    '    Remove it from the listed commit message with git commit --amend (or reword it in a rebase), then push again.');
   return lines.join('\n') + '\n';
 }
 

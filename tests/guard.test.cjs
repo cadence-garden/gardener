@@ -77,7 +77,8 @@ test('not-public blocks only on public or unknown remotes; identity and trailers
   commit(v, 'a.txt', 'x\n', 'm', {GIT_AUTHOR_NAME: 'other', GIT_AUTHOR_EMAIL: 'o@example.com'});
   assert.match(push(v).stderr, /author {2}identity/);
   git(v, ['commit', '-q', '--amend', '--reset-author', '-m', 'm\n\nCo-Authored-By: X <x@example.com>']);
-  assert.match(push(v).stderr, /trailer: 1 trailer line/);
+  const tr = push(v).stderr;
+  assert.match(tr, /trailer: 1 trailer line/); assert.match(tr, /remove the trailer; configure your agent not to add attribution trailers/);
 });
 
 test('the guard fails closed on its own error and chains a repo-local hook', () => {
@@ -89,5 +90,35 @@ test('the guard fails closed on its own error and chains a repo-local hook', () 
   fs.writeFileSync(path.join(w, '.git', 'hooks', 'pre-push'), '#!/bin/sh\necho local-hook-ran >&2\nexit 0\n');
   const ok = push(w);
   assert.strictEqual(ok.status, 0); assert.match(ok.stderr, /local-hook-ran/);
+});
+
+test('the other hooks of each repository keep running through the pass-through', () => {
+  const w = repo('local-hooks', 'private');
+  fs.writeFileSync(path.join(w, '.git', 'hooks', 'commit-msg'), '#!/bin/sh\ngrep -q "^ok" "$1" || { echo commit-msg-rejected >&2; exit 1; }\necho commit-msg-ran >&2\n');
+  fs.writeFileSync(path.join(w, '.git', 'hooks', 'pre-commit'), '#!/bin/sh\necho pre-commit-ran >&2\n');
+  for (const h of ['commit-msg', 'pre-commit']) fs.chmodSync(path.join(w, '.git', 'hooks', h), 0o755);
+  const ok = commit(w, 'a.txt', 'x\n', 'ok message');
+  assert.strictEqual(ok.status, 0); assert.match(ok.stderr, /pre-commit-ran/); assert.match(ok.stderr, /commit-msg-ran/);
+  const bad = commit(w, 'b.txt', 'y\n', 'bad message');
+  assert.notStrictEqual(bad.status, 0, 'the repository hook can still reject'); assert.match(bad.stderr, /commit-msg-rejected/);
+  const none = repo('no-hooks', 'private');
+  assert.strictEqual(commit(none, 'a.txt', 'x\n').status, 0, 'no repository hook: the pass-through does nothing');
+});
+
+test('without node the shell hook blocks with 127 and logs the line itself', () => {
+  // A PATH with the few tools the shell hook uses and no node.
+  const bin = path.join(root, 'no-node-bin'); fs.mkdirSync(bin);
+  for (const tool of ['dirname', 'mkdir', 'date']) {
+    const at = spawnSync('sh', ['-c', 'command -v ' + tool], {encoding: 'utf8'}).stdout.trim();
+    fs.writeFileSync(path.join(bin, tool), '#!/bin/sh\nexec "' + at + '" "$@"\n'); fs.chmodSync(path.join(bin, tool), 0o755);
+  }
+  const shim = path.join(garden, '.cadence', 'guard', 'hooks', 'pre-push');
+  const before = fs.readFileSync(path.join(garden, '.cadence', 'hooks', 'events.jsonl'), 'utf8').split('\n').length;
+  const sh = 'sh';
+  const r = spawnSync(sh, ['-c', 'PATH="$1"; exec /bin/sh "$2" origin', 'sh', spawnSync(sh, ['-c', 'cd "$1" && pwd', 'sh', bin], {encoding: 'utf8'}).stdout.trim(), shim.replaceAll('\\', '/')], {encoding: 'utf8', input: ''});
+  assert.strictEqual(r.status, 127); assert.match(r.stderr, /node was not found/);
+  const lines = fs.readFileSync(path.join(garden, '.cadence', 'hooks', 'events.jsonl'), 'utf8').split('\n');
+  assert.ok(lines.length > before);
+  assert.deepStrictEqual((({hook, decision, reason}) => ({hook, decision, reason}))(lastLog()), {hook: 'outflow-guard', decision: 'error-closed', reason: 'node not found'});
   assert.strictEqual(cli(['guard', 'remove', '--yes']).state, 'removed');
 });

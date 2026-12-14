@@ -157,13 +157,20 @@ The package ships no terms. They come from your garden's `.cadence/guard/config.
 How it behaves:
 - A block message names `file:line` and the category, never the term, and says how to fix it.
 - On its own failure the guard blocks the push (a blocked push can be retried) and logs why.
+  When `node` is missing, the shell hook writes the log line itself and exits with 127.
 - It then runs the repository's own `.git/hooks/pre-push`.
+- A global `core.hooksPath` would stop every repository's own hooks. So every other client-side
+  hook name (`pre-commit`, `commit-msg`, `post-checkout` and the rest) gets a pass-through
+  that runs the repository's own `.git/hooks/<name>` when there is one, with the same
+  arguments, input and result.
+- A trailer finding says: remove the trailer, and configure your agent not to add attribution
+  trailers.
 
 `guard install` sets the global `core.hooksPath`, so it asks first:
 
 ```
 npx cadence-gardener guard install          # shows the plan
-npx cadence-gardener guard install --yes    # copies the hook to .cadence/guard/hooks and sets core.hooksPath
+npx cadence-gardener guard install --yes    # copies the hooks to .cadence/guard/hooks and sets core.hooksPath
 npx cadence-gardener guard status
 npx cadence-gardener guard remove --yes
 ```

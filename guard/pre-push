@@ -1,4 +1,13 @@
 #!/bin/sh
 # Cadence outflow guard: installed by `cadence-gardener guard install` (global core.hooksPath).
 # Fails closed: if node or the guard cannot run, the push is blocked (a blocked push is retryable).
+if ! command -v node >/dev/null 2>&1; then
+  # Without node the guard cannot log; write the line here. The garden is three folders up.
+  log="$(dirname "$0")/../../hooks/events.jsonl"
+  mkdir -p "$(dirname "$log")" 2>/dev/null &&
+    printf '{"time":"%s","hook":"outflow-guard","decision":"error-closed","reason":"node not found","remote":"%s"}\n' \
+      "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$log" 2>/dev/null
+  echo "Cadence outflow guard: node was not found, so this push was blocked (fails closed). Put node on PATH and push again." >&2
+  exit 127
+fi
 exec node "$(dirname "$0")/pre-push.cjs" "$@"
