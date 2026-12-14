@@ -162,14 +162,14 @@ function scan(commits, cfg, isPublic) {
 }
 
 function report(findings, ctx) {
-  const lines = [`\n✖ Cadence outflow guard blocked this push to ${ctx.remote} (${ctx.visibility} remote, ${ctx.count} outgoing commit(s)).`];
+  const lines = [`\n\u2716 Cadence outflow guard blocked this push to ${ctx.remote} (${ctx.visibility} remote, ${ctx.count} outgoing commit(s)).`];
   for (const f of findings) lines.push(`  ${f.commit}  ${f.where}  ${f.kind === 'term' ? 'term ' + f.detail : f.kind + ': ' + f.detail}`);
   lines.push('How to continue:');
-  if (findings.some(f => f.kind === 'term')) lines.push('  • term: remove or rewrite the text in the listed file:line (amend or rebase the listed commit), then push again.',
+  if (findings.some(f => f.kind === 'term')) lines.push('  \u2022 term: remove or rewrite the text in the listed file:line (amend or rebase the listed commit), then push again.',
     '    A false positive: add the exact line for that file to allowlist in .cadence/guard/config.json (the garden owner reviews it).');
-  if (findings.some(f => f.kind === 'identity')) lines.push(`  • identity: commits must be authored and committed as ${ctx.identity}.`,
+  if (findings.some(f => f.kind === 'identity')) lines.push(`  \u2022 identity: commits must be authored and committed as ${ctx.identity}.`,
     '    Set user.name and user.email to that identity, then: git rebase -r <base> --exec "git commit --amend --no-edit --reset-author"');
-  if (findings.some(f => f.kind === 'trailer')) lines.push('  • trailer: remove the trailer; configure your agent not to add attribution trailers.',
+  if (findings.some(f => f.kind === 'trailer')) lines.push('  \u2022 trailer: remove the trailer; configure your agent not to add attribution trailers.',
     '    Remove it from the listed commit message with git commit --amend (or reword it in a rebase), then push again.');
   return lines.join('\n') + '\n';
 }
@@ -206,7 +206,7 @@ function main() {
     log('pass', 'clean', base);
     return chain(process.argv.slice(2), stdinText);
   } catch (e) {
-    process.stderr.write(`\n✖ Cadence outflow guard could not check this push and blocked it (fails closed): ${e.message}\n` +
+    process.stderr.write(`\n\u2716 Cadence outflow guard could not check this push and blocked it (fails closed): ${e.message}\n` +
       '  The push is retryable. Fix the guard (cadence-gardener guard status in the garden) or report this line to the garden owner.\n');
     log('error-closed', String(e.message), {repo, remote: remoteName});
     return 1;
