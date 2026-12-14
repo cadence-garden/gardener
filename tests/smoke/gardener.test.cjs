@@ -46,6 +46,7 @@ test('G1 a Gardener-only garden talks: conduct and the Gardener role work with n
   assert.deepStrictEqual(c.unattended, {active: false});
   const night = run(['conduct'], {env: fx.env, extra: {CADENCE_UNATTENDED: '1', CADENCE_RUN_ID: 'only-night'}}).json;
   assert.deepStrictEqual([night.ok, night.unattended.active, night.unattended.runId], [true, true, 'only-night']);
+  assert.deepStrictEqual(Object.keys(night).slice(0, 2), ['identity', 'unattended'], 'an active unattended rule comes right after the identity');
   const role = run(['role', 'gardener']).json;
   assert.deepStrictEqual([role.ok, role.role], [true, 'gardener']);
   const po = run(['role', 'product-owner']).json;
