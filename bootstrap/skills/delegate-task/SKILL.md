@@ -49,6 +49,10 @@ no waiting on the user). Fill both from this Gardener; a ticket missing either r
 own address in the child ticket, never the upstream parent's, and carry the rule
 unchanged (pass `--parent <upstream.json>`; a copied upstream address is `invalid`). A
 delegate that addresses the user anyway is handled by Track a delegated task.
+Start a new delegate session's first prompt with the `delegateMarker` line that
+`delegate-task` returns (`Cadence delegate: role=<role> parent=<gardener>`), as its own first
+line. The garden's delegate-ask guard reads it and turns any attempt to ask the person into a
+question card to you.
 
 ### Intent (v2)
 

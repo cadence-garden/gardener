@@ -20,7 +20,7 @@ function openQuestion(id, {parent} = {}) {
     requiresAcceptance: true, ...(parent ? {parent} : {})};
   assert.strictEqual(run(['delegate-task', '--spec', spec(root, id + '-ticket.json', ticket)]).json.status, 'pending-confirmation');
   assert.strictEqual(run(['delegate-confirm', '--request-id', id, '--receiver', 'docs-owner', '--assignment', id + '-a', '--confirmed-at', '2026-12-14T08:00:00Z']).json.ok, true);
-  const event = {requestId: id, event: {id: 'q1', event: 'blocked', requestId: id, evidence: 'README.md line 3', at: '2026-12-14T08:05:00Z', question: 'Which spelling does the project use?', checked: [{source: 'handoff', result: 'no spelling rule in the ticket'}, {source: 'file README.md', result: 'mixed spellings'}]}};
+  const event = {requestId: id, event: {id: 'q1', event: 'blocked', requestId: id, evidence: 'README.md line 3', at: '2026-12-14T08:05:00Z', question: 'Which spelling does the project use?', sources_checked: [{source: 'handoff', state: 'read', finding: 'no spelling rule in the ticket'}, {source: 'file README.md', state: 'read', finding: 'mixed spellings'}]}};
   assert.strictEqual(run(['assignment-event', '--spec', spec(root, id + '-event.json', event)]).json.ok, true);
 }
 
@@ -41,6 +41,8 @@ test('G1 a Gardener-only garden talks: conduct and the Gardener role work with n
   const c = run(['conduct'], {env: fx.env}).json;
   assert.strictEqual(c.ok, true, JSON.stringify(c).slice(0, 400));
   assert.strictEqual(c.gardenerOnly.route, 'cadence-gardener add <extension>');
+  assert.strictEqual(Object.keys(c)[0], 'identity', 'the identity line comes first');
+  assert.match(c.identity, /this project's Gardener/);
   assert.deepStrictEqual(c.unattended, {active: false});
   const night = run(['conduct'], {env: fx.env, extra: {CADENCE_UNATTENDED: '1', CADENCE_RUN_ID: 'only-night'}}).json;
   assert.deepStrictEqual([night.ok, night.unattended.active, night.unattended.runId], [true, true, 'only-night']);
@@ -186,13 +188,14 @@ test('G8 intake as code: no read, no card; the handoff answers itself; two findi
     inputs: {sprint: 'Sprint 4', velocity: 5, candidates: ['#21', '#22', '#24']}};
   assert.strictEqual(run(['delegate-task', '--spec', spec(root, id + '-ticket.json', ticket)]).json.status, 'pending-confirmation');
   assert.strictEqual(run(['delegate-confirm', '--request-id', id, '--receiver', 'product-owner', '--assignment', id + '-a', '--confirmed-at', '2026-12-14T09:00:00Z']).json.ok, true);
-  const ask = (n, question, checked) => run(['assignment-event', '--spec', spec(root, `${id}-q${n}.json`, {requestId: id, event: {id: 'q' + n, event: 'blocked', requestId: id, evidence: 'planning step ' + n, at: `2026-12-14T09:0${n}:00Z`, question, ...(checked ? {checked} : {})}})], {env: fx.env, extra: run8}).json;
-  const read = [{source: 'handoff', result: 'read the ticket'}];
+  const ask = (n, question, sources) => run(['assignment-event', '--spec', spec(root, `${id}-q${n}.json`, {requestId: id, event: {id: 'q' + n, event: 'blocked', requestId: id, evidence: 'planning step ' + n, at: `2026-12-14T09:0${n}:00Z`, question, ...(sources ? {sources_checked: sources} : {})}})], {env: fx.env, extra: run8}).json;
+  const read = [{source: 'handoff', state: 'read', finding: 'read the ticket', result: 'no answer seen'}];
 
-  // 1. A question without checked[], or without the handoff in it, is returned unexecuted; nothing is recorded.
+  // 1. A question without sources_checked, or without the handoff read in it, is returned unexecuted; nothing is recorded.
   const bare = ask(1, 'What velocity should I plan Sprint 4 with?');
   assert.deepStrictEqual([bare.ok, bare.status, bare.detail, bare.writes], [false, 'returned-unexecuted', 'read the handoff and sources first', []]);
-  assert.deepStrictEqual(ask(1, 'What velocity should I plan Sprint 4 with?', [{source: 'file plan.md', result: 'nothing'}]).missing, ['checked: the handoff entry']);
+  assert.deepStrictEqual(ask(1, 'What velocity should I plan Sprint 4 with?', [{source: 'file plan.md', state: 'read', finding: 'nothing'}]).missing, ['sources_checked: the handoff, read']);
+  assert.deepStrictEqual(ask(1, 'What velocity should I plan Sprint 4 with?', [{source: 'handoff', result: 'seen'}]).missing, ['sources_checked: [{source, state, finding, result?}]']);
   assert.strictEqual(run(['assignment-state', '--request-id', id]).json.openQuestion, null, 'nothing recorded');
 
   // 2. The handoff answers at intake, with a pointer, and the finding is counted; no model turn, no person.

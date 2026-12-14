@@ -38,6 +38,7 @@ function extensionList(dir){try{return installedExtensions(projectRoot(dir)).ext
 const [command,...rest]=process.argv.slice(2),flags={},positional=[];
 // Flags that never take a value, so `route --unattended "plan the sprint"` keeps the request.
 const BOOLEAN_FLAGS=new Set(['unattended']);
+const IDENTITY="You are this project's Gardener, its AI project assistant. Asked who is speaking, answer as the Gardener: never as the runtime, its product name or the model.";
 for(let i=0;i<rest.length;i++){const a=rest[i];if(a.startsWith('--')){const key=a.slice(2),next=rest[i+1];if(next===undefined||next.startsWith('--')||BOOLEAN_FLAGS.has(key))flags[key]=true;else{flags[key]=next;i++;}}else positional.push(a);}
 const out=(value,code=0)=>{process.stdout.write(JSON.stringify(value)+'\n');process.exitCode=code;};
 const requested=typeof flags.project==='string'?flags.project:process.cwd();
@@ -149,7 +150,8 @@ try{
    if(u.active&&r.state==='consent-required'){const p=park(root,u,{question:r.message,item:r.package+'@'+r.version,owner:'user',options:['install','do not install'],source:'add'});out({...r,state:'consent-parked',asked:false,parked:p.entry,report:u.report,writes:p.writes},0);}
    else out(r,r.ok?0:1);}
   else if(command==='bootstrap')out(bootstrap({project:root,runtimes:typeof flags.runtimes==='string'?flags.runtimes.split(','):[],check:Boolean(flags.check),dryRun:Boolean(flags['dry-run'])}));
-  else if(command==='conduct')out({ok:true,mode:modeReceipt(root,projectMode(root)),...loadInstalledContext(root,contextFlags()),operatingMode:operatingMode(root),unattended:unattended(),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)});
+  // Identity first: the assistant reads who it is before any module or status.
+  else if(command==='conduct')out({identity:IDENTITY,ok:true,mode:modeReceipt(root,projectMode(root)),...loadInstalledContext(root,contextFlags()),operatingMode:operatingMode(root),unattended:unattended(),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)});
   // Migration: move this garden to @cadence-garden/gardener (lib/bridge.mjs).
   else if(command==='bridge'&&OLD_GARDENER===NEW_GARDENER)out({ok:true,state:'not-needed',message:'This garden already runs '+NEW_GARDENER+'; there is nothing to migrate. The migration runs from an earlier Gardener.'});
   else if(command==='bridge'){if(flags.run){const r=runBridge(root);out(r,r.ok?0:1);}else if(flags.preflight){const {inventory,...r}=preflight(root);out({...r,summary:{customAssistants:inventory.customAssistants.map(a=>a.id),skills:inventory.skills.length,files:inventory.files.length,dependents:inventory.dependents.map(d=>({name:d.name,declared:Boolean(d.declared),bridgeData:d.source,successor:d.bridge?.successor??null})),assistantBase:inventory.assistantBase,unauthoredRoles:inventory.unauthoredRoles.map(r=>({id:r.id,decision:r.decision})),followUps:inventory.unauthoredRoles.filter(r=>r.decision==='migrate').map(r=>({id:r.id,path:r.from+'/',action:PENDING_ACTION,record:PENDING_FILE})),unfinished:inventory.work.open.length}},r.ok?0:1);}else out(bridgeStatus(root));}
@@ -190,7 +192,7 @@ try{
   else if(command==='garden-preferences'){const ticket=selectedJson(root,flags.spec);const r=ticket?.preferences===undefined?{ok:false,status:'returned-unexecuted',missing:['preferences'],writes:[]}:gardenCopy(root,ticket.preferences,{check:Boolean(flags.check)});out(r,r.ok?0:1);}
   else if(command==='delegate-task'){const r=delegateTask({project:root,ticket:selectedJson(root,flags.spec),...(typeof flags.parent==='string'?{parent:selectedJson(root,flags.parent)}:{})});out(r,r.ok?0:1);}
   else if(command==='delegate-confirm'){const r=confirmQueued({project:root,requestId:flags['request-id'],receiver:flags.receiver,assignment:flags.assignment,confirmedAt:flags['confirmed-at'],evidence:typeof flags.evidence==='string'?flags.evidence:undefined});out(r,r.ok?0:1);}
-  // Intake as code: a delegate's question needs checked[] with the handoff; the handoff answers what it holds.
+  // Intake as code: a delegate's question needs sources_checked with the handoff read; the handoff answers what it holds.
   else if(command==='assignment-event'){const spec=selectedJson(root,flags.spec),r=intakeEvent({project:root,requestId:spec.requestId,event:spec.event,...(typeof flags['run-id']==='string'?{runId:flags['run-id']}:{})});out(r,r.ok?0:1);}
   else if(command==='assignment-answer'){const r=relayAnswer({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
   else if(command==='assignment-area-hop'){const r=forwardAreaHop({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}

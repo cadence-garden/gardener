@@ -88,9 +88,11 @@ handoff is recorded as a `handoff-not-read` finding against the delegate; `findi
 This is enforced by code, before any model turn:
 
 - **Read first.** A delegate's question (`assignment-event` with a blocked question or a
-  question card) must carry `checked: [{source, result}]`: the reads it made before asking,
-  one of them the handoff. Without that the question is returned unexecuted ("read the
-  handoff and sources first") and nothing is recorded.
+  question card) must carry `sources_checked`, the question card's own field:
+  `[{source, state: read | absent | inaccessible, finding, result?}]`, the reads it made
+  before asking, with the handoff read among them. `result` is an optional extension for what
+  a read showed. Without that, the question is returned unexecuted ("read the handoff and
+  sources first") and nothing is recorded.
 - **The handoff answers itself.** At intake the question's topic is looked up in the
   handoff's fields. On a match the answer goes straight back with its pointer, and the
   finding is recorded.
@@ -101,16 +103,25 @@ This is enforced by code, before any model turn:
   carries one rule line in `intakeRule`.
 
 **Delegates cannot ask you at the tool level.** In Claude Code, add the delegate guard to the
-garden's `.claude/settings.json`, and start every delegate session with `CADENCE_ROLE` set to
-its role (or `CADENCE_DELEGATE=1`):
+garden's `.claude/settings.json`:
 
 ```json
 {"hooks": {"PreToolUse": [{"matcher": "AskUserQuestion", "hooks": [{"type": "command",
   "command": "node node_modules/@cadence-garden/gardener/bootstrap/hooks/delegate-ask-guard.cjs"}]}]}}
 ```
 
-In a delegate session the guard denies `AskUserQuestion` and points the delegate to a
-question card. The top Gardener's session has no `CADENCE_ROLE` and keeps the tool.
+The guard knows a delegate session in two ways, in this order:
+
+1. The first line of the session's first prompt is the marker the Gardener puts at the top of
+   every delegate brief, `Cadence delegate: role=<role> parent=<gardener>`. `delegate-task` and
+   `assignment-replace` return it as `delegateMarker`.
+2. Otherwise, `CADENCE_ROLE` (any role but `gardener`) or `CADENCE_DELEGATE=1` is set.
+
+In a delegate session it denies `AskUserQuestion` with a redirect: "Send this question to the
+Gardener as a question card with sources_checked; never ask the person." In any other session
+it allows everything, so your own sessions behave as before. If the guard itself fails, for
+example on an unreadable transcript, it allows the call and logs the error in
+`.local/gardener/delegate-ask-guard.log`. It never blocks on its own failure.
 
 ## Your own assistants and skills
 

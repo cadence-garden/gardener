@@ -86,7 +86,8 @@ v1 free-text `question` is wrapped into a card here (`wrappedFromV1` on the
 ledger entry); v1 callers still receive the plain `question` and `answer`.
 
 - **Intake runs first, as code.** `assignment-event` returns a question without
-  `checked: [{source, result}]` (one entry the handoff) unexecuted, "read the handoff and
+  `sources_checked` (`[{source, state, finding, result?}]`, the handoff read among them)
+  unexecuted, "read the handoff and
   sources first". It answers a question the handoff holds at once and counts the finding. The
   second finding for the same role in a run cancels the assignment for replacement (`replace`
   in the result): hand a curated handoff to a fresh delegate with `assignment-replace`.
