@@ -25,13 +25,13 @@ test('a nested second Gardener is a problem naming the fix', async () => {
   const root = garden(), nm = path.join(root, 'node_modules');
   pkg(path.join(nm, G), {name: G, version: '0.1.5'});
   pkg(path.join(nm, B), {name: B, version: '0.1.5'});
-  pkg(path.join(nm, P), {name: P, version: '0.1.6'});
+  pkg(path.join(nm, P), {name: P, version: '0.1.6', dependencies: {[G]: '0.1.6'}});
   pkg(path.join(nm, P, 'node_modules', G), {name: G, version: '0.1.6'});
   assert.strictEqual(installedCopies(root)[G].length, 2);
   const problems = installProblems(root, P);
   assert.strictEqual(problems.length, 1);
   assert.match(problems[0], /@cadence-garden\/gardener is installed 2 times .*node_modules\/@cadence-garden\/agentic-scrum\/node_modules\/@cadence-garden\/gardener@0\.1\.6/);
-  assert.match(problems[0], /Run: npm install --save-exact @cadence-garden\/agentic-scrum@0\.1\.6 .*&& npm dedupe$/);
+  assert.match(problems[0], /Run: npm install --save-exact @cadence-garden\/agentic-scrum@0\.1\.6 @cadence-garden\/gardener@0\.1\.6 && npm dedupe$/);
 });
 
 test('a top-level version outside the plant peer range is a problem', async () => {
