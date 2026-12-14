@@ -207,7 +207,8 @@ try{
   else if(command==='accept-answer'){const r=answerAcceptanceQuestion({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
   else if(command==='accept-comment'){const r=recordCommentLink({project:root,requestId:flags['request-id'],revision:flags.revision,link:flags.link});out(r,r.ok?0:1);}
   // Unattended runs park questions instead of asking; `parked` is the end-of-run report.
-  else if(command==='park'){const r=park(root,unattended(),selectedJson(root,flags.spec));out(r,r.ok?0:1);}
+  // The question goes inline (`park "<question>" [--item --owner --why --options a,b]`) or in a --spec file.
+  else if(command==='park'){const spec=flags.spec!==undefined?selectedJson(root,flags.spec):{question:positional.join(' ')||(typeof flags.question==='string'?flags.question:''),...(typeof flags.item==='string'?{item:flags.item}:{}),...(typeof flags.owner==='string'?{owner:flags.owner}:{}),...(typeof flags.why==='string'?{why:flags.why}:{}),...(typeof flags.recommendation==='string'?{recommendation:flags.recommendation}:{}),...(typeof flags.options==='string'?{options:flags.options.split(',').map(o=>o.trim()).filter(Boolean)}:{})};const r=park(root,unattended(),spec);out(r,r.ok?0:1);}
   else if(command==='parked'){const r=parkedReport(root,unattended());out(r,r.ok?0:1);}
   else if(command==='discover')out(discover({project:root}));
   else if(command==='children')out(children({project:root}));
@@ -217,18 +218,20 @@ try{
    if(!request)out({ok:false,error:'Give the request to route, in quotes.'},2);
    else{
     const u=unattended(),ext=isGardenerOnlyGarden(root)?extensionIntent(request,extensionCatalog()):null;
+    // Unattended: every route answer carries the run's rule, so an assistant that skipped conduct still parks.
+    const routeOut=body=>out(u.active?{...body,unattended:u}:body);
     // Gardener-only garden: adding a catalogued extension is `add`, which needs the owner's yes.
     // Unattended, that consent question is parked; nothing is looked up or installed here.
     if(ext){
      const r={action:'add',skill:null,confidence:'confident',owner:'gardener',run_by:'gardener',candidates:[],extension:ext.id,package:ext.package,access:ext.access,command:'cadence-gardener add '+ext.id,consent:'required',
       meta:{why:'this garden has only the Gardener; '+ext.id+' is added with add, which shows what it downloads and installs only after the owner agrees'}};
-     if(u.active){const p=park(root,u,{question:'Add '+ext.id+' ('+ext.package+')? It downloads and installs code; run cadence-gardener add '+ext.id+' --yes to agree.',item:ext.package,owner:'user',options:['add','do not add'],source:'route'});out({ok:true,request,...r,consent:'parked',asked:false,parked:p.entry,report:u.report,writes:p.writes,setup:setup(root)});}
-     else out({ok:true,request,...r,setup:setup(root)});
+     if(u.active){const p=park(root,u,{question:'Add '+ext.id+' ('+ext.package+')? It downloads and installs code; run cadence-gardener add '+ext.id+' --yes to agree.',item:ext.package,owner:'user',options:['add','do not add'],source:'route'});routeOut({ok:true,request,...r,consent:'parked',asked:false,parked:p.entry,report:u.report,writes:p.writes,setup:setup(root)});}
+     else routeOut({ok:true,request,...r,setup:setup(root)});
     }else{
     const r=route(request,loadSkills(root));
     // Unattended: the router's question is parked in the run report; the run goes on without it.
-    if(u.active&&r.action==='ask'){const question=r.meta?.question||'Which flow should handle this request: '+JSON.stringify(request)+'?';const p=park(root,u,{question,item:r.refs?.map(x=>x.key||x.item||'#'+x.number).join(', ')||null,owner:'user',options:(r.candidates||[]).map(c=>c.skill),source:'route'});out({ok:true,request,...r,action:'park',asked:false,parked:p.entry,report:u.report,writes:p.writes,setup:setup(root)});}
-    else out({ok:true,request,...r,setup:setup(root)});
+    if(u.active&&r.action==='ask'){const question=r.meta?.question||'Which flow should handle this request: '+JSON.stringify(request)+'?';const p=park(root,u,{question,item:r.refs?.map(x=>x.key||x.item||'#'+x.number).join(', ')||null,owner:'user',options:(r.candidates||[]).map(c=>c.skill),source:'route'});routeOut({ok:true,request,...r,action:'park',asked:false,parked:p.entry,report:u.report,writes:p.writes,setup:setup(root)});}
+    else routeOut({ok:true,request,...r,setup:setup(root)});
     }
    }
   }else if(command==='context'){

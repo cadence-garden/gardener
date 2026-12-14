@@ -44,3 +44,11 @@ test('park refuses outside an unattended run and returns an incomplete question 
   assert.strictEqual(park(root, state, {question: 'x', options: [1]}).status, 'returned-unexecuted');
   assert.deepStrictEqual(fs.readdirSync(root), [], 'nothing written');
 });
+
+test('park keeps an optional reason with the question', async () => {
+  const {unattendedState, park} = await load();
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'park-why-'));
+  const state = unattendedState({flag: true, runId: 'why-1'});
+  assert.strictEqual(park(root, state, {question: 'Which board?', why: ' only the owner knows '}).entry.why, 'only the owner knows');
+  assert.strictEqual('why' in park(root, state, {question: 'Other?'}).entry, false);
+});

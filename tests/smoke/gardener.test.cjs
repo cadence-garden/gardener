@@ -148,9 +148,15 @@ test('G6 unattended: questions are parked in the end-of-run report, nothing asks
   const own = run(['park', '--spec', spec(root, 'g6-question.json', {question: 'Release on Monday or Tuesday?', owner: 'user', options: ['Monday', 'Tuesday']})], {extra: night}).json;
   assert.deepStrictEqual([own.status, own.asked], ['parked', false]);
   assert.strictEqual(run(['park', '--spec', 'smoke/g6-question.json'], {extra: night}).json.status, 'already-parked');
+  const inline = run(['park', 'Which board holds the backlog?', '--item', '#12', '--why', 'only the owner knows'], {extra: night}).json;
+  assert.deepStrictEqual([inline.status, inline.entry.item, inline.entry.why], ['parked', '#12', 'only the owner knows']);
+  const plain = run(['route', 'who are you'], {extra: night}).json;
+  assert.deepStrictEqual([plain.action, plain.unattended.active, plain.unattended.runId], ['answer', true, 'night-g6'], 'every route answer carries the unattended rule');
+  assert.match(plain.unattended.rule, /park "<question>"/);
+  assert.strictEqual(run(['route', 'who are you']).json.unattended, undefined, 'attended routes carry no unattended block');
   const report = run(['parked'], {extra: night}).json;
-  assert.strictEqual(report.count, 3);
-  assert.deepStrictEqual(report.parked.map(p => p.source), ['route', 'add', 'gardener']);
+  assert.strictEqual(report.count, 4);
+  assert.deepStrictEqual(report.parked.map(p => p.source), ['route', 'add', 'gardener', 'gardener']);
   assert.strictEqual(run(['park', '--spec', 'smoke/g6-question.json']).json.status, 'not-unattended', 'with the person present, park refuses: ask instead');
 });
 

@@ -67,7 +67,10 @@ run the Gardener never asks you anything and never waits for an answer:
 
 - `conduct` reports the run as unattended, so every assistant reads that first;
 - a question the router or `add` would ask you is parked instead;
-- the assistants park their own questions with `park --spec <question.json>`.
+- the assistants park their own questions with `park "<question>" --item <ref> --why <reason>`,
+  or with `park --spec <question.json>`;
+- every `route` answer carries the run's `unattended` block, so an assistant learns the rule
+  even when it did not start with `conduct`.
 
 Each parked question goes to `.cadence/runs/<run-id>/parked.jsonl` and the run goes on with
 the work that does not depend on it. `npx cadence-gardener parked --unattended --run-id <id>`
