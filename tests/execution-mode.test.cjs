@@ -14,3 +14,10 @@ test('execution mode: test only with CADENCE_EXECUTION_MODE=test; the run ID is 
   const h = testHandoff(on, {requestId: 'q 1', skill: 'plan-sprint', outcome: 'x', caller: 'gardener'}, 'product-owner');
   assert.deepStrictEqual(h, {to_role: 'product-owner', skill_id: 'plan-sprint', ticket: 'skill', inputs: ['caller', 'outcome', 'requestId', 'skill'], call_id: 'r1.q-1'});
 });
+
+test('execution mode: an unattended test run traces a parked question in would, never as a handoff to a person', async () => {
+  const {executionModeState} = await import('../lib/execution-mode.mjs');
+  const env = {CADENCE_EXECUTION_MODE: 'test', CADENCE_TEST_RUN: 'r1'};
+  assert.doesNotMatch(executionModeState({env}).rule, /parked/);
+  assert.match(executionModeState({env, unattended: true}).rule, /parked, not handed off; trace the park in `would`/);
+});
