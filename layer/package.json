@@ -1,6 +1,6 @@
 {
   "name": "@cadence-garden/gardener",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "description": "Gardener roles as an Assistant Base composable layer, generated from agents/.",
   "license": "Apache-2.0",
   "main": "index.cjs"

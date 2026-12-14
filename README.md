@@ -11,7 +11,7 @@ Gardener is part of [Cadence](https://github.com/cadence-garden).
 Start with Agentic Scrum in one step:
 
 ```
-npx -y @cadence-garden/gardener@0.1.10 prepare --dest my-garden --create --plant 0.1.10 --plant-package @cadence-garden/agentic-scrum --install
+npx -y @cadence-garden/gardener@0.1.11 prepare --dest my-garden --create --plant 0.1.11 --plant-package @cadence-garden/agentic-scrum --install
 cd my-garden
 npx cadence-gardener bootstrap
 npx cadence-gardener doctor
@@ -21,7 +21,7 @@ npx cadence-gardener role product-owner
 Or start with the Gardener alone and add Agentic Scrum later:
 
 ```
-npx -y @cadence-garden/gardener@0.1.10 prepare --dest my-garden --create --install
+npx -y @cadence-garden/gardener@0.1.11 prepare --dest my-garden --create --install
 cd my-garden
 npx cadence-gardener doctor
 npx cadence-gardener add agentic-scrum
@@ -153,8 +153,8 @@ npx cadence-gardener hooks remove --yes
 - **Log.** Each hook decision is a line in `.cadence/hooks/events.jsonl`.
 - **Plants.** A plant's own Gardener layer registers its own hooks the same way.
 
-The 0.1.9 path `bootstrap/hooks/delegate-ask-guard.cjs` still works in 0.1.10 and runs the
-Assistant Base hook. It goes away in 0.1.11.
+The 0.1.9 path `bootstrap/hooks/delegate-ask-guard.cjs` was removed in 0.1.11; the hook is
+Assistant Base's parent-channel hook, registered by `hooks install`.
 
 ## Outflow guard (optional, machine-local)
 
