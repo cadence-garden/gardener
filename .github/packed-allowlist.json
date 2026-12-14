@@ -1,0 +1,11 @@
+{
+  "note": "Exact strings exempt from the packed leak class (scripts/packed-leak-check.cjs). Add only reviewed, exact strings.",
+  "exact": [
+    "\"package\": \"@ufleming/cadence-plant-headless\"",
+    "\"scope\": \"@ufleming\"",
+    "\"repository\": \"https://github.com/ufleming/cadence-plant-headless\"",
+    "\"github\": \"pathfinder-404\"",
+    "\"profile\": \"https://github.com/pathfinder-404\"",
+    "@example-public/process-plant"
+  ]
+}
