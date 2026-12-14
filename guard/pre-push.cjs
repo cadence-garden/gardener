@@ -87,7 +87,7 @@ function visibilityOf(url, ttl, lookup = ghLookup) {
   return {visibility: v, source: 'gh'};
 }
 function ghLookup(slug) {
-  // CADENCE_GH may name another gh binary, or a .cjs stand-in run with node (evaluation stand).
+  // CADENCE_GH may name another gh binary, or a .cjs stand-in run with node (test harness).
   const gh = process.env.CADENCE_GH || 'gh', args = ['api', `repos/${slug}`, '--jq', '.visibility'];
   const r = /\.c?js$/.test(gh) ? spawnSync(process.execPath, [gh, ...args], {encoding: 'utf8', timeout: 15000})
     : spawnSync(gh, args, {encoding: 'utf8', timeout: 15000});
