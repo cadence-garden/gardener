@@ -76,6 +76,42 @@ Each parked question goes to `.cadence/runs/<run-id>/parked.jsonl` and the run g
 the work that does not depend on it. `npx cadence-gardener parked --unattended --run-id <id>`
 is the end-of-run report.
 
+## Questions from delegates
+
+The Gardener owns the work it hands out. A delegate (Product Owner, Scrum Master, Senior
+Developer, QA or any other) sends its questions to the Gardener as question cards, never to
+you. The Gardener answers from what it holds first: the handoff it gave, then files, the
+tracker and history (`question-resolve`). Only a question whose answer you alone hold reaches
+you, together with every other such question in one ask. An answer that was already in the
+handoff is recorded as a `handoff-not-read` finding against the delegate; `findings` lists them.
+
+This is enforced by code, before any model turn:
+
+- **Read first.** A delegate's question (`assignment-event` with a blocked question or a
+  question card) must carry `checked: [{source, result}]`: the reads it made before asking,
+  one of them the handoff. Without that the question is returned unexecuted ("read the
+  handoff and sources first") and nothing is recorded.
+- **The handoff answers itself.** At intake the question's topic is looked up in the
+  handoff's fields. On a match the answer goes straight back with its pointer, and the
+  finding is recorded.
+- **Repeated findings replace the session.** At the second `handoff-not-read` finding for
+  the same role in one run (`CADENCE_RUN_ID`), the assignment is cancelled for replacement.
+  `assignment-replace` gives the successor a curated handoff (task state, decisions,
+  evidence, open questions, next step), never the predecessor's transcript. Its ticket
+  carries one rule line in `intakeRule`.
+
+**Delegates cannot ask you at the tool level.** In Claude Code, add the delegate guard to the
+garden's `.claude/settings.json`, and start every delegate session with `CADENCE_ROLE` set to
+its role (or `CADENCE_DELEGATE=1`):
+
+```json
+{"hooks": {"PreToolUse": [{"matcher": "AskUserQuestion", "hooks": [{"type": "command",
+  "command": "node node_modules/@cadence-garden/gardener/bootstrap/hooks/delegate-ask-guard.cjs"}]}]}}
+```
+
+In a delegate session the guard denies `AskUserQuestion` and points the delegate to a
+question card. The top Gardener's session has no `CADENCE_ROLE` and keeps the tool.
+
 ## Your own assistants and skills
 
 Keep the project's own assistants and skills under `.cadence/custom/`

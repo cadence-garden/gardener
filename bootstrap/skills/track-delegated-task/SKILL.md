@@ -85,6 +85,23 @@ It is the asker's non-terminal `QUESTION_SENT`; its own request stays open. A
 v1 free-text `question` is wrapped into a card here (`wrappedFromV1` on the
 ledger entry); v1 callers still receive the plain `question` and `answer`.
 
+- **Intake runs first, as code.** `assignment-event` returns a question without
+  `checked: [{source, result}]` (one entry the handoff) unexecuted, "read the handoff and
+  sources first". It answers a question the handoff holds at once and counts the finding. The
+  second finding for the same role in a run cancels the assignment for replacement (`replace`
+  in the result): hand a curated handoff to a fresh delegate with `assignment-replace`.
+- **Answer from what you hold first.** You own the work, so a delegate's question comes to
+  you and never to the person. Before anything goes up, run
+  `npm run gardener -- question-resolve --spec <resolve.json>`
+  (`{requestId, question: <blocked event ID>, at}`). It answers from the handoff you gave,
+  with a pointer ("It's in the handoff: <field>"), and records a `handoff-not-read` finding
+  against the delegate: its role, the question and where the answer was. The finding goes on
+  the assignment record and, with a run ID, in `.cadence/runs/<run-id>/findings.jsonl`
+  (`findings` lists them). If the handoff does not hold the answer, read the files, the
+  tracker and the history you can reach. When one of them holds it, run `question-resolve`
+  again with `found: {source: file|tracker|history, where, value}`.
+- **Only what the person alone holds goes up.** Gather every such question and send them
+  in one ask (`assignment-escalate`; in an unattended run, `park`), never one at a time.
 - The card is always held and answered back, whatever user events were selected;
   `callback.required: false` needs a reason. A card failing ticket-check is
   `returned-unexecuted` with the field names; the resent card is validated again.

@@ -31,6 +31,7 @@ import {ownRoleIds,resolveGardenerRole,assistantBaseInstall} from '../lib/role.m
 import {loadInstalledPlant} from '../lib/plant-package.mjs';
 import {interpretCheckCli} from '../lib/interpret-check.mjs';
 import {unattendedState,park,parkedReport} from '../lib/unattended.mjs';
+import {resolveQuestion,listFindings,intakeEvent} from '../lib/question-resolve.mjs';
 import {showMode,listModes,createMode,editMode,switchMode,resetMode} from '../lib/modes.mjs';
 import {showUsageGuard,configureUsageGuard,checkUsage,parseRemaining} from '../lib/usage-guard.mjs';
 function extensionList(dir){try{return installedExtensions(projectRoot(dir)).extensions.flatMap(e=>e.commands).join(', ')||'none installed';}catch{return 'none installed';}}
@@ -189,7 +190,8 @@ try{
   else if(command==='garden-preferences'){const ticket=selectedJson(root,flags.spec);const r=ticket?.preferences===undefined?{ok:false,status:'returned-unexecuted',missing:['preferences'],writes:[]}:gardenCopy(root,ticket.preferences,{check:Boolean(flags.check)});out(r,r.ok?0:1);}
   else if(command==='delegate-task'){const r=delegateTask({project:root,ticket:selectedJson(root,flags.spec),...(typeof flags.parent==='string'?{parent:selectedJson(root,flags.parent)}:{})});out(r,r.ok?0:1);}
   else if(command==='delegate-confirm'){const r=confirmQueued({project:root,requestId:flags['request-id'],receiver:flags.receiver,assignment:flags.assignment,confirmedAt:flags['confirmed-at'],evidence:typeof flags.evidence==='string'?flags.evidence:undefined});out(r,r.ok?0:1);}
-  else if(command==='assignment-event'){const spec=selectedJson(root,flags.spec),r=recordEvent({project:root,requestId:spec.requestId,event:spec.event});out(r,r.ok?0:1);}
+  // Intake as code: a delegate's question needs checked[] with the handoff; the handoff answers what it holds.
+  else if(command==='assignment-event'){const spec=selectedJson(root,flags.spec),r=intakeEvent({project:root,requestId:spec.requestId,event:spec.event,...(typeof flags['run-id']==='string'?{runId:flags['run-id']}:{})});out(r,r.ok?0:1);}
   else if(command==='assignment-answer'){const r=relayAnswer({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
   else if(command==='assignment-area-hop'){const r=forwardAreaHop({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
   else if(command==='assignment-stub'){const r=resumeOnStub({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
@@ -199,6 +201,9 @@ try{
   else if(command==='assignment-replace'){const r=replacementTicket({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
   else if(command==='assignment-close'){const r=closeQuestionCard({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
   else if(command==='assignment-clear'){const r=clearHumanMark({project:root,...selectedJson(root,flags.spec)});out(r,r.ok?0:1);}
+  // A delegate's question is answered from the handoff and the sources first; an answer already in the handoff records a handoff-not-read finding.
+  else if(command==='question-resolve'){const r=resolveQuestion({project:root,...selectedJson(root,flags.spec),...(typeof flags['run-id']==='string'?{runId:flags['run-id']}:{})});out(r,r.ok?0:1);}
+  else if(command==='findings'){const r=listFindings({project:root,runId:typeof flags['run-id']==='string'?flags['run-id']:undefined});out(r,r.ok?0:1);}
   else if(command==='question-card'){const r=getQuestionCard({project:root,request_id:flags['request-id']});out(r,r.ok?0:1);}
   else if(command==='question-cards'){const r=listOpenQuestionCards({project:root,escalatedItem:flags['escalated-item']});out(r,r.ok?0:1);}
   else if(command==='assignment-state'){const r=flags.history?{ok:true,...rebuildState(selectedJson(root,flags.history))}:trackedState({project:root,requestId:flags['request-id']});out(r,r.ok?0:1);}
@@ -242,6 +247,6 @@ try{
   }else if(command==='status'){
    let state=null;try{state=JSON.parse(fs.readFileSync(output(root,'.cadence/bootstrap.json'),'utf8'));}catch{}
    out({ok:true,project:root,mode:modeReceipt(root,projectMode(root)),bootstrap:state,setup:setup(root),skills:loadSkills(root).length,gardeners:children({project:root}),orientation:discover({project:root}),extensions:extensionSummary(installedExtensions(root)),activated:false});
-  }else out({ok:false,error:'Commands: bridge, create-garden, prepare, suggest, doctor, interpret-check, plant-state, bootstrap, discover, children, delegate, delegate-task, preferences, garden-preferences, delegate-confirm, assignment-event, assignment-answer, assignment-area-hop, assignment-stub, assignment-escalate, assignment-breach, assignment-replace, assignment-close, assignment-clear, question-card, question-cards, assignment-state, accept-result, accept-answer, accept-comment, request-revision, route, skills, status, conduct, park, parked, updates, migrate, helper, role, import-workspace, output-preflight, mirror-preflight, mode, usage-guard; extension commands: '+extensionList(requested)+'.'},2);
+  }else out({ok:false,error:'Commands: bridge, create-garden, prepare, suggest, doctor, interpret-check, plant-state, bootstrap, discover, children, delegate, delegate-task, preferences, garden-preferences, delegate-confirm, assignment-event, assignment-answer, assignment-area-hop, assignment-stub, assignment-escalate, assignment-breach, assignment-replace, assignment-close, assignment-clear, question-card, question-cards, question-resolve, findings, assignment-state, accept-result, accept-answer, accept-comment, request-revision, route, skills, status, conduct, park, parked, updates, migrate, helper, role, import-workspace, output-preflight, mirror-preflight, mode, usage-guard; extension commands: '+extensionList(requested)+'.'},2);
  }
 }catch(error){out({ok:false,error:error.message,...(error.phase?{phase:error.phase,partial:error.partial}:{}),...(error.conflicts?{conflicts:error.conflicts}: {})},1);}

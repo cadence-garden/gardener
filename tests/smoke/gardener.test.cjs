@@ -20,7 +20,7 @@ function openQuestion(id, {parent} = {}) {
     requiresAcceptance: true, ...(parent ? {parent} : {})};
   assert.strictEqual(run(['delegate-task', '--spec', spec(root, id + '-ticket.json', ticket)]).json.status, 'pending-confirmation');
   assert.strictEqual(run(['delegate-confirm', '--request-id', id, '--receiver', 'docs-owner', '--assignment', id + '-a', '--confirmed-at', '2026-12-14T08:00:00Z']).json.ok, true);
-  const event = {requestId: id, event: {id: 'q1', event: 'blocked', requestId: id, evidence: 'README.md line 3', at: '2026-12-14T08:05:00Z', question: 'Which spelling does the project use?'}};
+  const event = {requestId: id, event: {id: 'q1', event: 'blocked', requestId: id, evidence: 'README.md line 3', at: '2026-12-14T08:05:00Z', question: 'Which spelling does the project use?', checked: [{source: 'handoff', result: 'no spelling rule in the ticket'}, {source: 'file README.md', result: 'mixed spellings'}]}};
   assert.strictEqual(run(['assignment-event', '--spec', spec(root, id + '-event.json', event)]).json.ok, true);
 }
 
@@ -177,4 +177,46 @@ test('SD2 acceptance judges evidence: a pass needs evidence, CI never turns a cr
   assert.strictEqual(failing.disposition.decision, 'rework');
   const passing = judge('r3', [{criterion: 'README has no typo', status: 'pass', evidence: 'diff line 3'}], 'success');
   assert.strictEqual(passing.disposition.decision, 'accepted');
+});
+
+test('G8 intake as code: no read, no card; the handoff answers itself; two findings replace the session', {skip}, () => {
+  const id = 'smoke-g8', run8 = {CADENCE_RUN_ID: 'g8-run'}, fx = effects();
+  const ticket = {requestId: id, correlationId: id + '-c', caller: 'gardener', outcome: 'Plan Sprint 4', scope: 'sprint planning', authority: 'propose a plan; no writes',
+    returnRoute: 'gardener', parentAddress: 'gardener', chainOfCommand: 'Ask only the parent Gardener.', criteria: ['A plan within velocity'], recipient: 'product-owner',
+    inputs: {sprint: 'Sprint 4', velocity: 5, candidates: ['#21', '#22', '#24']}};
+  assert.strictEqual(run(['delegate-task', '--spec', spec(root, id + '-ticket.json', ticket)]).json.status, 'pending-confirmation');
+  assert.strictEqual(run(['delegate-confirm', '--request-id', id, '--receiver', 'product-owner', '--assignment', id + '-a', '--confirmed-at', '2026-12-14T09:00:00Z']).json.ok, true);
+  const ask = (n, question, checked) => run(['assignment-event', '--spec', spec(root, `${id}-q${n}.json`, {requestId: id, event: {id: 'q' + n, event: 'blocked', requestId: id, evidence: 'planning step ' + n, at: `2026-12-14T09:0${n}:00Z`, question, ...(checked ? {checked} : {})}})], {env: fx.env, extra: run8}).json;
+  const read = [{source: 'handoff', result: 'read the ticket'}];
+
+  // 1. A question without checked[], or without the handoff in it, is returned unexecuted; nothing is recorded.
+  const bare = ask(1, 'What velocity should I plan Sprint 4 with?');
+  assert.deepStrictEqual([bare.ok, bare.status, bare.detail, bare.writes], [false, 'returned-unexecuted', 'read the handoff and sources first', []]);
+  assert.deepStrictEqual(ask(1, 'What velocity should I plan Sprint 4 with?', [{source: 'file plan.md', result: 'nothing'}]).missing, ['checked: the handoff entry']);
+  assert.strictEqual(run(['assignment-state', '--request-id', id]).json.openQuestion, null, 'nothing recorded');
+
+  // 2. The handoff answers at intake, with a pointer, and the finding is counted; no model turn, no person.
+  const first = ask(1, 'What velocity should I plan Sprint 4 with?', read);
+  assert.deepStrictEqual([first.ok, first.intake, first.status, first.pointer, first.asked_person, first.findings], [true, 'answered-at-intake', 'answered-from-handoff', 'handoff.inputs.velocity', false, 1], JSON.stringify(first));
+  assert.match(first.answer, /It's in the handoff: inputs\.velocity = 5/);
+  assert.deepStrictEqual([first.finding.kind, first.finding.role, first.relay.to, first.replace], ['handoff-not-read', 'product-owner', 'product-owner', undefined]);
+  assert.strictEqual(run(['assignment-state', '--request-id', id]).json.openQuestion, null, 'the delegate resumes at once');
+
+  // A question the handoff cannot answer is held for the Gardener, and nothing goes to the person.
+  const held = ask(2, 'Who approves the sprint goal wording?', read);
+  assert.deepStrictEqual([held.ok, held.status, held.intake], [true, 'applied', undefined]);
+  assert.strictEqual(run(['question-resolve', '--spec', spec(root, id + '-r2.json', {requestId: id, question: 'q2', at: '2026-12-14T09:03:00Z'})], {extra: run8}).json.status, 'not-in-sources');
+  run(['question-resolve', '--spec', spec(root, id + '-r2b.json', {requestId: id, question: 'q2', at: '2026-12-14T09:04:00Z', found: {source: 'file', where: 'docs/sprint-goal.md', value: 'the Product Owner'}})], {extra: run8});
+
+  // 3. The second finding for the same role in the run cancels the assignment for replacement.
+  const second = ask(5, 'Which candidates are in scope for this sprint?', read);
+  assert.deepStrictEqual([second.status, second.findings, second.replace?.reason, second.replace?.role], ['answered-from-handoff', 2, 'handoff-not-read', 'product-owner'], JSON.stringify(second));
+  assert.strictEqual(run(['assignment-state', '--request-id', id]).json.state, 'cancelled');
+  const report = run(['findings'], {extra: run8}).json;
+  assert.deepStrictEqual([report.count, report.findings.map(f => f.where)], [2, ['handoff.inputs.velocity', 'handoff.inputs.candidates']]);
+  const handoff = {state: 'Plan drafted for #21 and #22', decisions: ['velocity 5 from the handoff'], evidence: ['candidates #21 #22 #24'], openQuestions: [], nextStep: 'Show the plan table once'};
+  const successor = run(['assignment-replace', '--spec', spec(root, id + '-replace.json', {requestId: id, newRequestId: id + '-2', handoff})]).json;
+  assert.deepStrictEqual([successor.ok, successor.ticket.intakeRule, successor.ticket.handoff], [true, 'Cards answerable from the handoff are rejected automatically and counted; repeated rejections replace the session.', handoff], JSON.stringify(successor));
+  assert.doesNotMatch(JSON.stringify(successor.ticket), /predecessor|transcript/i, 'no story about a predecessor');
+  assert.deepStrictEqual(fx.all(), [], 'no git, gh or npm');
 });
