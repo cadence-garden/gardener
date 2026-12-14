@@ -23,7 +23,6 @@ Or start with the Gardener alone and add Agentic Scrum later:
 ```
 npx -y @cadence-garden/gardener@0.1.9 prepare --dest my-garden --create --install
 cd my-garden
-npx cadence-gardener bootstrap
 npx cadence-gardener doctor
 npx cadence-gardener add agentic-scrum
 npx cadence-gardener add agentic-scrum --yes
@@ -33,7 +32,8 @@ npx cadence-gardener doctor
 
 `prepare` creates the `my-garden` folder with its `package.json` and `AGENTS.md`, and
 installs the packages. Without `--plant` it makes a Gardener-only garden pinned to that
-Gardener version. `bootstrap` sets the project up for Gardener, and `doctor` checks it.
+Gardener version; `bootstrap` needs a process Plant, so in that path it runs after `add`.
+`bootstrap` sets the project up for Gardener, and `doctor` checks it.
 `add` first shows what it would download and installs only when you run it again with
 `--yes`. Then open the folder with your AI coding assistant and talk to Gardener.
 

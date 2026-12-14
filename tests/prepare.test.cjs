@@ -52,3 +52,8 @@ test('a Gardener-only garden from prepare accepts add agentic-scrum', async () =
   assert.deepStrictEqual(calls.at(-1), ['install', '--save-exact', P + '@0.1.9']);
   assert.deepStrictEqual(readPkg(r.dest).cadence, {plant: P});
 });
+
+test('bootstrap in a Gardener-only garden points to add', async () => {
+  const {NO_PLANT} = await import('../lib/plant-package.mjs');
+  assert.match(NO_PLANT, /cadence-gardener add <extension>/);
+});
