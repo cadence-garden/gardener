@@ -20,6 +20,7 @@
     "agents",
     "bin",
     "lib",
+    "catalog",
     "bootstrap",
     "layer",
     "custom",

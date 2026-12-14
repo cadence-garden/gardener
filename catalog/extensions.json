@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "extensions": [
+    {
+      "id": "agentic-scrum",
+      "package": "@cadence-garden/agentic-scrum",
+      "access": "public",
+      "repository": "https://github.com/cadence-garden/agentic-scrum",
+      "description": "Agentic Scrum: a full Scrum team of AI assistants."
+    },
+    {
+      "id": "headless",
+      "package": "@ufleming/cadence-plant-headless",
+      "access": "private",
+      "scope": "@ufleming",
+      "registry": "https://npm.pkg.github.com",
+      "repository": "https://github.com/ufleming/cadence-plant-headless",
+      "description": "Headless: private assistants for running Cadence without a person at the keyboard.",
+      "owner": {"role": "Headless owner", "github": "pathfinder-404", "profile": "https://github.com/pathfinder-404"}
+    }
+  ]
+}

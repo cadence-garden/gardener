@@ -22,6 +22,23 @@ Then open the folder with your AI coding assistant and talk to Gardener.
 
 No registry token or private package is needed.
 
+## Add an extension
+
+A garden that has only the Gardener can add a catalogued extension later:
+
+```
+npx cadence-gardener add agentic-scrum
+npx cadence-gardener add agentic-scrum --yes
+npx cadence-gardener bootstrap
+npx cadence-gardener doctor
+```
+
+The first command checks that the package is reachable and shows what would be downloaded;
+nothing is written until you run it again with `--yes`. The extension declares the Gardener
+and the Assistant Base as peers, so the garden keeps one copy of each. The catalog also lists
+`headless`, a private extension: without access you get a message naming who to ask, and
+nothing is installed.
+
 ## Your own assistants and skills
 
 Keep the project's own assistants and skills under `.cadence/custom/`
