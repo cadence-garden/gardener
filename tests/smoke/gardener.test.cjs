@@ -62,6 +62,10 @@ test('T1 test mode: conduct reports it right after the identity; delegate-task r
   assert.deepStrictEqual(Object.keys(c).slice(0, 2), ['identity', 'execution_mode'], 'an active test mode comes right after the identity');
   assert.deepStrictEqual([c.execution_mode.mode, c.execution_mode.runId, c.execution_mode.module, c.execution_mode.trigger], ['test', 't1-run', 'base-assistant.test-mode', 'execution.test']);
   assert.match(c.execution_mode.rule, /execute nothing/);
+  assert.strictEqual(c.execution_mode.load, 'cadence-gardener role <your role id> --contexts execution.test');
+  const loaded = run(['role', 'gardener', '--contexts', 'execution.test'], {env: fx.env, extra: testEnv});
+  assert.strictEqual(loaded.json.ok, true, loaded.stdout.slice(0, 300));
+  assert.match(loaded.stdout, /Base Assistant \u00b7 Test mode|test-mode\.md/, 'the role command resolves the Base test-mode module');
   const both = run(['conduct'], {env: fx.env, extra: {...testEnv, CADENCE_UNATTENDED: '1', CADENCE_RUN_ID: 't1-night'}}).json;
   assert.deepStrictEqual(Object.keys(both).slice(0, 3), ['identity', 'execution_mode', 'unattended']);
   assert.strictEqual(run(['conduct'], {env: fx.env}).json.execution_mode, undefined, 'outside test mode conduct carries no execution_mode block');
