@@ -84,8 +84,9 @@ The first prompt starts with the Assistant Base test-mode envelope
 test-mode run the Gardener reports the chain it would run and executes nothing:
 
 - `conduct` puts an `execution_mode` block right after the identity (before an `unattended`
-  block), naming the Assistant Base module `base-assistant.test-mode` to load first, with
-  `cadence-gardener role <role id> --contexts execution.test` (any installed role resolves it);
+  block), naming the Assistant Base module `base-assistant.test-mode` to load first: its
+  installed file (`resource`), or `cadence-gardener role <role id> --contexts execution.test`
+  (any installed role resolves it). Reads and read-only commands are expected; nothing else runs;
 - `delegate-task` resolves the recipient and returns `status: test-handoff` with the handoff
   entry for the trace (`to_role`, `skill_id`, `ticket`, the input field names and a
   `call_id`). It records and queues nothing; the runner decides whether to start the child;
