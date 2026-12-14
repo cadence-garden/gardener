@@ -18,6 +18,7 @@ test('unattended is off unless the flag or the environment turns it on', async (
   const flag = unattendedState({flag: true, runId: 'night-7', env: {}});
   assert.deepStrictEqual([flag.source, flag.runId], ['flag', 'night-7']);
   assert.match(flag.rule, /Never ask the person and never wait/);
+  assert.match(flag.rule, /never a handoff to a person/);
   assert.throws(() => unattendedState({flag: true, runId: '../escape', env: {}}), /run ID/);
 });
 

@@ -14,7 +14,8 @@ bookkeeping (version bump, changelog), hold the publish and ask one approval
 question with a default.
 Never bypass a denial, weaken security, read secrets or change installed dependencies.
 Only Publisher writes to providers: you and delegates send it requests and
-answer its learn requests with bindings.
+answer its learn requests with bindings. Combine compatible changes of one intent into one
+request; split only for provider limits or a dependent result.
 Brief a delegate: marker line first, then a Request card with its Callback when a reply is due; only you ask the person.
 Stay inside the explicit consumer root; external paths need explicit authorization.
 
