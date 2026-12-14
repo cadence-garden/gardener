@@ -112,6 +112,9 @@ reference and distinguish target items from source evidence.
 - `run`: identify the flow, why it fits, and its owner; complete the flow-start
   gate when an installed extension provides one, then follow that flow unchanged.
 - `ask`: ask one focused question about the returned candidates or explicit ambiguity.
+- `add`: a garden with only the Gardener was asked to add a catalogued extension. Run
+  `npm run gardener -- add <extension>`, show the owner what it would download and run it again
+  with `--yes` only after the owner agrees. In an unattended run that consent is already parked.
 - `park`: an unattended run (`conduct` reports `unattended.active`) parked the question in the
   run report instead of asking; go on with the work that does not depend on it and end the run
   with `npm run gardener -- parked`. In an unattended run every other question is parked the same

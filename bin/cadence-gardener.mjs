@@ -11,7 +11,7 @@ import {createGarden,spawnNpm} from '../lib/garden.mjs';
 import {bootstrap,discover,children,delegate,modeReceipt} from '../lib/project.mjs';
 import {projectMode} from '../lib/plant-package.mjs';
 import {loadSkills,loadTaskContext,loadInstalledContext,loadDelegateContext} from '../lib/registry.mjs';
-import {route} from '../lib/route.mjs';
+import {route,extensionIntent} from '../lib/route.mjs';
 import {outputPreflight} from '../lib/output-preflight.mjs';
 import {previewWorkspaceImport,applyWorkspaceImport} from '../lib/workspace-import.mjs';
 import {preflightJournalMirror} from '../lib/journal-mirror.mjs';
@@ -21,7 +21,7 @@ import {planMigration,applyMigration} from '../lib/migration-map.mjs';
 import {extensionCommand,extensionSummary} from '../lib/extensions.mjs';
 import {installedExtensions,CORE_COMMANDS,gardenerLayer,isGardenerOnlyGarden} from '../lib/registry.mjs';
 import {doctor} from '../lib/doctor.mjs';
-import {addExtension} from '../lib/add-extension.mjs';
+import {addExtension,catalog as extensionCatalog} from '../lib/add-extension.mjs';
 import {bridgeStatus,preflight,runBridge,PENDING_ACTION,PENDING_FILE,OLD_GARDENER,NEW_GARDENER} from '../lib/bridge.mjs';
 import {plantState,plantDrift} from '../lib/plant-state.mjs';
 import {effectivePreferences,gardenCopy,receivePreferences} from '../lib/preferences.mjs';
@@ -216,10 +216,20 @@ try{
    const request=positional.join(' ');
    if(!request)out({ok:false,error:'Give the request to route, in quotes.'},2);
    else{
-    const r=route(request,loadSkills(root)),u=unattended();
+    const u=unattended(),ext=isGardenerOnlyGarden(root)?extensionIntent(request,extensionCatalog()):null;
+    // Gardener-only garden: adding a catalogued extension is `add`, which needs the owner's yes.
+    // Unattended, that consent question is parked; nothing is looked up or installed here.
+    if(ext){
+     const r={action:'add',skill:null,confidence:'confident',owner:'gardener',run_by:'gardener',candidates:[],extension:ext.id,package:ext.package,access:ext.access,command:'cadence-gardener add '+ext.id,consent:'required',
+      meta:{why:'this garden has only the Gardener; '+ext.id+' is added with add, which shows what it downloads and installs only after the owner agrees'}};
+     if(u.active){const p=park(root,u,{question:'Add '+ext.id+' ('+ext.package+')? It downloads and installs code; run cadence-gardener add '+ext.id+' --yes to agree.',item:ext.package,owner:'user',options:['add','do not add'],source:'route'});out({ok:true,request,...r,consent:'parked',asked:false,parked:p.entry,report:u.report,writes:p.writes,setup:setup(root)});}
+     else out({ok:true,request,...r,setup:setup(root)});
+    }else{
+    const r=route(request,loadSkills(root));
     // Unattended: the router's question is parked in the run report; the run goes on without it.
     if(u.active&&r.action==='ask'){const question=r.meta?.question||'Which flow should handle this request: '+JSON.stringify(request)+'?';const p=park(root,u,{question,item:r.refs?.map(x=>x.key||x.item||'#'+x.number).join(', ')||null,owner:'user',options:(r.candidates||[]).map(c=>c.skill),source:'route'});out({ok:true,request,...r,action:'park',asked:false,parked:p.entry,report:u.report,writes:p.writes,setup:setup(root)});}
     else out({ok:true,request,...r,setup:setup(root)});
+    }
    }
   }else if(command==='context'){
    if(positional.length!==1)throw Error('context requires one selected capability ID.');

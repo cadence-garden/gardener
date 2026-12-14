@@ -36,7 +36,44 @@ test('G1 install and doctor: one copy of each package, doctor ok, nothing activa
   assert.deepStrictEqual(fx.all(), [], 'doctor ran no git, gh or npm');
 });
 
-// role and conduct need a process package: the composed smoke (agentic-scrum) covers them.
+test('G1 a Gardener-only garden talks: conduct and the Gardener role work with no plant', {skip}, () => {
+  const fx = effects();
+  const c = run(['conduct'], {env: fx.env}).json;
+  assert.strictEqual(c.ok, true, JSON.stringify(c).slice(0, 400));
+  assert.strictEqual(c.gardenerOnly.route, 'cadence-gardener add <extension>');
+  assert.deepStrictEqual(c.unattended, {active: false});
+  const night = run(['conduct'], {env: fx.env, extra: {CADENCE_UNATTENDED: '1', CADENCE_RUN_ID: 'only-night'}}).json;
+  assert.deepStrictEqual([night.ok, night.unattended.active, night.unattended.runId], [true, true, 'only-night']);
+  const role = run(['role', 'gardener']).json;
+  assert.deepStrictEqual([role.ok, role.role], [true, 'gardener']);
+  const po = run(['role', 'product-owner']).json;
+  assert.strictEqual(po.ok, false);
+  assert.match(po.error, /cadence-gardener add agentic-scrum/);
+  assert.deepStrictEqual(fx.all(), [], 'conduct and role run no git, gh or npm');
+});
+
+test('G3 a Gardener-only garden routes "install agentic scrum" to add, with consent', {skip}, () => {
+  const before = snapshot(root), fx = effects();
+  for (const request of ['install agentic scrum', 'please add Scrum to this project', 'set up agentic-scrum']) {
+    const r = run(['route', request], {env: fx.env}).json;
+    assert.deepStrictEqual([r.action, r.extension, r.command, r.consent, r.owner], ['add', 'agentic-scrum', 'cadence-gardener add agentic-scrum', 'required', 'gardener'], request);
+  }
+  assert.notStrictEqual(run(['route', 'what can you do']).json.action, 'add');
+  assert.deepStrictEqual(fx.all(), [], 'routing looks nothing up');
+  assert.deepStrictEqual(changed(before, snapshot(root)), []);
+});
+
+test('G6 unattended: the consent to add an extension is parked, nothing is installed', {skip}, () => {
+  const night = {CADENCE_UNATTENDED: '1', CADENCE_RUN_ID: 'only-add-night'}, fx = effects();
+  const r = run(['route', 'install agentic scrum'], {env: fx.env, extra: night}).json;
+  assert.deepStrictEqual([r.action, r.consent, r.asked], ['add', 'parked', false]);
+  assert.match(r.parked.question, /add agentic-scrum --yes/);
+  const report = run(['parked'], {extra: night}).json;
+  assert.deepStrictEqual([report.count, report.parked[0].item], [1, '@cadence-garden/agentic-scrum']);
+  assert.deepStrictEqual(fx.all(), []);
+  assert.strictEqual(copies(root)['@cadence-garden/agentic-scrum'], undefined, 'nothing installed');
+});
+
 test('G2 identity: who-are-you and capability questions are the Gardener\'s own answers', {skip}, () => {
   const who = run(['route', 'who are you']).json;
   assert.deepStrictEqual([who.action, who.owner, who.run_by], ['answer', 'gardener', 'gardener']);
