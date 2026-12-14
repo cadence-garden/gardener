@@ -57,3 +57,35 @@ test('bootstrap in a Gardener-only garden points to add', async () => {
   const {NO_PLANT} = await import('../lib/plant-package.mjs');
   assert.match(NO_PLANT, /cadence-gardener add <extension>/);
 });
+
+test('the Gardener-only next step lists doctor, add, add --yes, bootstrap in that order', async () => {
+  const {prepare} = await import('../lib/prepare.mjs');
+  const {next} = prepare({dest: dest(), create: true});
+  const at = s => next.indexOf(s);
+  assert.ok(at('doctor') >= 0 && at('doctor') < at('add <extension>') && at('add <extension>') < at('--yes') && at('--yes') < at('bootstrap'), next);
+});
+
+test('bootstrap on a Gardener-only garden fails with the add hint and writes nothing', async () => {
+  const {prepare} = await import('../lib/prepare.mjs');
+  const {bootstrap} = await import('../lib/project.mjs');
+  const r = prepare({dest: dest(), create: true});
+  const before = fs.readdirSync(r.dest).sort();
+  assert.throws(() => bootstrap({project: r.dest, dryRun: true}), /cadence-gardener add <extension>/);
+  assert.deepStrictEqual(fs.readdirSync(r.dest).sort(), before);
+});
+
+test('Gardener-only prepare takes an exact --gardener spec and refuses a range', async () => {
+  const {plan, prepare} = await import('../lib/prepare.mjs');
+  const r = prepare({dest: dest(), create: true, gardenerSpec: '0.1.8'});
+  assert.deepStrictEqual(readPkg(r.dest).dependencies, {[G]: '0.1.8'});
+  assert.throws(() => plan({dest: dest(), create: true, gardenerSpec: '^0.1.8'}), /pinned exact versions/);
+});
+
+test('in the README the direct --plant block is the first block after Install', () => {
+  for (const file of [path.join(__dirname, '..', 'README.md')]) {
+    const text = fs.readFileSync(file, 'utf8');
+    const install = text.slice(text.indexOf('## Install'));
+    const first = install.split('```')[1];
+    assert.match(first, /prepare --dest my-garden --create --plant \S+ --plant-package @cadence-garden\/agentic-scrum --install/);
+  }
+});
