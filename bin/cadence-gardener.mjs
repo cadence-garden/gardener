@@ -19,7 +19,7 @@ import {projectRoot,output} from '../lib/files.mjs';
 import {checkDaily,approveUpdate,approveMajorUpgrade} from '../lib/daily-updates.mjs';
 import {planMigration,applyMigration} from '../lib/migration-map.mjs';
 import {extensionCommand,extensionSummary} from '../lib/extensions.mjs';
-import {installedExtensions,CORE_COMMANDS} from '../lib/registry.mjs';
+import {installedExtensions,CORE_COMMANDS,gardenerLayer} from '../lib/registry.mjs';
 import {doctor} from '../lib/doctor.mjs';
 import {addExtension} from '../lib/add-extension.mjs';
 import {bridgeStatus,preflight,runBridge,PENDING_ACTION,PENDING_FILE,OLD_GARDENER,NEW_GARDENER} from '../lib/bridge.mjs';
@@ -168,7 +168,7 @@ try{
   else if(command==='role'){
    if(positional.length!==1)throw Error('role requires one installed role ID.');
    // Gardener-owned roles (agents/<id>) resolve with their Base layer from the installed Assistant Base.
-   if(ownRoleIds().includes(positional[0])){let plant=null,plantError=null;try{plant=loadInstalledPlant(root);}catch(error){plantError=error.message;}out({ok:true,...resolveGardenerRole(root,{roleId:positional[0],contexts:contextFlags().contexts??[],plant,plantError,assistantBase:assistantBaseInstall(root)})});}
+   if(ownRoleIds().includes(positional[0])){let plant=null,plantError=null;try{plant=plantPackage(root,null)?loadInstalledPlant(root):gardenerLayer();}catch(error){plantError=error.message;}out({ok:true,...resolveGardenerRole(root,{roleId:positional[0],contexts:contextFlags().contexts??[],plant,plantError,assistantBase:assistantBaseInstall(root)})});}
    else out({ok:true,...loadInstalledContext(root,{roleId:positional[0],...roleFlags()})});
   }
   else if(command==='interface'){if(positional.length!==1)throw Error('interface requires one installed role ID.');out({ok:true,...loadInstalledContext(root,{roleId:positional[0],...roleFlags(),profile:'contextual',interfaceOnly:true})});}

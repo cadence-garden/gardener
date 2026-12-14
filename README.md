@@ -32,8 +32,9 @@ npx cadence-gardener doctor
 
 `prepare` creates the `my-garden` folder with its `package.json` and `AGENTS.md`, and
 installs the packages. Without `--plant` it makes a Gardener-only garden pinned to that
-Gardener version; `bootstrap` needs a process Plant, so in that path it runs after `add`,
-and Gardener can only talk to you once a plant is added and `bootstrap` has run.
+Gardener version. Gardener can talk to you there right away: ask it to install Agentic
+Scrum and it runs `add` with its consent step, or run the commands yourself. `bootstrap`
+needs a process Plant, so in that path it runs after `add`.
 `bootstrap` sets the project up for Gardener, and `doctor` checks it.
 `add` first shows what it would download and installs only when you run it again with
 `--yes`. Then open the folder with your AI coding assistant and talk to Gardener.

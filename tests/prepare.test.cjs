@@ -89,3 +89,27 @@ test('in the README the direct --plant block is the first block after Install', 
     assert.match(first, /prepare --dest my-garden --create --plant \S+ --plant-package @cadence-garden\/agentic-scrum --install/);
   }
 });
+
+// Needs the Assistant Base installed (local runs and the CI composition job's garden check).
+let hasBase = true; try { require.resolve('@cadence-garden/assistant-base'); } catch { hasBase = false; }
+test('conduct in a Gardener-only garden returns Gardener core and the add route', {skip: !hasBase && 'Assistant Base not installed'}, async () => {
+  const {prepare} = await import('../lib/prepare.mjs');
+  const {loadInstalledContext} = await import('../lib/registry.mjs');
+  const r = prepare({dest: dest(), create: true});
+  // A real garden: this Gardener and the installed Assistant Base under node_modules.
+  const scope = path.join(r.dest, 'node_modules', '@cadence-garden'); fs.mkdirSync(scope, {recursive: true});
+  fs.symlinkSync(path.resolve(__dirname, '..'), path.join(scope, 'gardener'), 'junction');
+  fs.symlinkSync(path.dirname(require.resolve('@cadence-garden/assistant-base/package.json')), path.join(scope, 'assistant-base'), 'junction');
+  const c = loadInstalledContext(r.dest, {profile: 'contextual', contexts: ['extension.add']});
+  assert.strictEqual(c.gardenerOnly.route, 'cadence-gardener add <extension>');
+  assert.deepStrictEqual(c.gardenerOnly.extensions.map(e => e.id), ['agentic-scrum', 'headless']);
+  assert.ok(c.gardenerContext.selected.includes('gardener.setup'));
+  assert.ok(c.resources.some(x => /skills\/plant\/SKILL\.md$/.test(x.path || x.absolute)));
+});
+
+test('a Scrum role request in a Gardener-only garden gets the add hint', async () => {
+  const {prepare} = await import('../lib/prepare.mjs');
+  const {loadInstalledContext} = await import('../lib/registry.mjs');
+  const r = prepare({dest: dest(), create: true});
+  assert.throws(() => loadInstalledContext(r.dest, {roleId: 'product-owner', profile: 'contextual'}), /Role product-owner is not available: this garden has only the Gardener.*cadence-gardener add agentic-scrum/);
+});

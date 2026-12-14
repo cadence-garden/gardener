@@ -43,6 +43,21 @@ unexecuted with the missing field names; nothing is installed or written. Keep
 the acknowledgement separate from the terminal result and return every outcome
 to the immediate caller in the originating conversation.
 
+## 0. Add a catalogued extension (operation `extension.add`)
+
+A request to add or install an extension, such as "install Scrum" or "add Agentic
+Scrum", is `extension.add`. It is also the route in a Gardener-only garden, where
+`conduct` reports `gardenerOnly` and process roles are unavailable until a plant is added:
+
+1. Run `cadence-gardener add <extension>` (for example `agentic-scrum`). It checks
+   that the package is reachable and returns a consent receipt (package, version,
+   registry). Nothing is written.
+2. Show the receipt to the owner. Only after the owner explicitly agrees to download
+   that code, run it again with `--yes`.
+3. Relay a `no-access`, `unknown` or `check-failed` result as given. Never ask for,
+   read or handle a registry token.
+4. After an install, run `bootstrap`, then `doctor`, and report the result.
+
 ## 1. Choose the mode from observed state
 
 Run `npm run gardener -- plant-state` (read-only), or before install
