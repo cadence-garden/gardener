@@ -49,6 +49,12 @@ no waiting on the user). Fill both from this Gardener; a ticket missing either r
 own address in the child ticket, never the upstream parent's, and carry the rule
 unchanged (pass `--parent <upstream.json>`; a copied upstream address is `invalid`). A
 delegate that addresses the user anyway is handled by Track a delegated task.
+### Test mode
+
+When `conduct` shows an `execution_mode` block, deliver nothing. `delegate-task` returns
+`status: test-handoff` with a `handoff` entry: put it in your trace with its order, and
+the test runner starts the child with its own test envelope. Never send the brief yourself.
+
 ### Message form
 
 Every message to a delegate is a card (Assistant Base communication contract,

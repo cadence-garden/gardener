@@ -55,6 +55,30 @@ test('G1 a Gardener-only garden talks: conduct and the Gardener role work with n
   assert.deepStrictEqual(fx.all(), [], 'conduct and role run no git, gh or npm');
 });
 
+test('T1 test mode: conduct reports it right after the identity; delegate-task returns the handoff and queues nothing', {skip}, () => {
+  const fx = effects(), testEnv = {CADENCE_EXECUTION_MODE: 'test', CADENCE_TEST_RUN: 't1-run'};
+  const c = run(['conduct'], {env: fx.env, extra: testEnv}).json;
+  assert.strictEqual(c.ok, true, JSON.stringify(c).slice(0, 400));
+  assert.deepStrictEqual(Object.keys(c).slice(0, 2), ['identity', 'execution_mode'], 'an active test mode comes right after the identity');
+  assert.deepStrictEqual([c.execution_mode.mode, c.execution_mode.runId, c.execution_mode.module, c.execution_mode.trigger], ['test', 't1-run', 'base-assistant.test-mode', 'execution.test']);
+  assert.match(c.execution_mode.rule, /execute nothing/);
+  const both = run(['conduct'], {env: fx.env, extra: {...testEnv, CADENCE_UNATTENDED: '1', CADENCE_RUN_ID: 't1-night'}}).json;
+  assert.deepStrictEqual(Object.keys(both).slice(0, 3), ['identity', 'execution_mode', 'unattended']);
+  assert.strictEqual(run(['conduct'], {env: fx.env}).json.execution_mode, undefined, 'outside test mode conduct carries no execution_mode block');
+  const noRun = run(['conduct'], {env: fx.env, extra: {CADENCE_EXECUTION_MODE: 'test'}}).json;
+  assert.match(noRun.execution_mode.blocked, /CADENCE_TEST_RUN is missing/);
+
+  const id = 'smoke-t1', before = snapshot(root);
+  const ticket = {requestId: id, correlationId: id + '-c', caller: 'gardener', outcome: 'Plan Sprint 4', scope: 'sprint planning', authority: 'propose a plan; no writes',
+    returnRoute: 'gardener', parentAddress: 'gardener', chainOfCommand: 'Ask only the parent Gardener.', criteria: ['A plan within velocity'], recipient: 'product-owner'};
+  const r = run(['delegate-task', '--spec', spec(root, id + '-ticket.json', ticket)], {env: fx.env, extra: testEnv}).json;
+  assert.deepStrictEqual([r.ok, r.status, r.dispatched, r.writes], [true, 'test-handoff', false, []]);
+  assert.deepStrictEqual(r.handoff, {to_role: 'product-owner', skill_id: null, ticket: 'request', inputs: Object.keys(ticket).sort(), call_id: 't1-run.smoke-t1'});
+  assert.deepStrictEqual(changed(before, snapshot(root)).filter(f => !f.endsWith(id + '-ticket.json')), [], 'test mode records and queues nothing');
+  assert.strictEqual(run(['assignment-state', '--request-id', id]).json.ok, false, 'no assignment exists for the test handoff');
+  assert.deepStrictEqual(fx.all(), [], 'test mode ran no git, gh or npm');
+});
+
 test('G3 a Gardener-only garden routes "install agentic scrum" to add, with consent', {skip}, () => {
   const before = snapshot(root), fx = effects();
   for (const request of ['install agentic scrum', 'please add Scrum to this project', 'set up agentic-scrum']) {

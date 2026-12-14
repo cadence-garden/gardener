@@ -34,6 +34,7 @@ import {ownRoleIds,resolveGardenerRole,assistantBaseInstall} from '../lib/role.m
 import {loadInstalledPlant} from '../lib/plant-package.mjs';
 import {interpretCheckCli} from '../lib/interpret-check.mjs';
 import {unattendedState,park,parkedReport} from '../lib/unattended.mjs';
+import {executionModeState} from '../lib/execution-mode.mjs';
 import {resolveQuestion,listFindings,intakeEvent} from '../lib/question-resolve.mjs';
 import {showMode,listModes,createMode,editMode,switchMode,resetMode} from '../lib/modes.mjs';
 import {showUsageGuard,configureUsageGuard,checkUsage,parseRemaining} from '../lib/usage-guard.mjs';
@@ -163,8 +164,8 @@ try{
    const action=positional[0]||'status';if(!['status','plan','install','remove'].includes(action))throw Error('hooks takes status, plan, install or remove');
    const u=unattended();out(gardenerHooks(root,{action,yes:flags.yes===true,unattended:u,park:spec=>park(root,u,spec)}));}
   else if(command==='guard'){const r=guardCommand(root,{action:positional[0]||'status',yes:flags.yes===true,replace:flags.replace===true});out(r,r.ok?0:1);}
-  // Identity first, then an active unattended rule: the assistant reads both before any module or status.
-  else if(command==='conduct')(()=>{const u=unattended();return out({identity:IDENTITY,...(u.active?{unattended:u}:{}),ok:true,mode:modeReceipt(root,projectMode(root)),...loadInstalledContext(root,contextFlags()),operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)});})();
+  // Identity first, then an active test mode, then an active unattended rule: the assistant reads them before any module or status.
+  else if(command==='conduct')(()=>{const u=unattended(),x=executionModeState();return out({identity:IDENTITY,...(x.active?{execution_mode:x}:{}),...(u.active?{unattended:u}:{}),ok:true,mode:modeReceipt(root,projectMode(root)),...loadInstalledContext(root,contextFlags()),operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)});})();
   // Migration: move this garden to @cadence-garden/gardener (lib/bridge.mjs).
   else if(command==='bridge'&&OLD_GARDENER===NEW_GARDENER)out({ok:true,state:'not-needed',message:'This garden already runs '+NEW_GARDENER+'; there is nothing to migrate. The migration runs from an earlier Gardener.'});
   else if(command==='bridge'){if(flags.run){const r=runBridge(root);out(r,r.ok?0:1);}else if(flags.preflight){const {inventory,...r}=preflight(root);out({...r,summary:{customAssistants:inventory.customAssistants.map(a=>a.id),skills:inventory.skills.length,files:inventory.files.length,dependents:inventory.dependents.map(d=>({name:d.name,declared:Boolean(d.declared),bridgeData:d.source,successor:d.bridge?.successor??null})),assistantBase:inventory.assistantBase,unauthoredRoles:inventory.unauthoredRoles.map(r=>({id:r.id,decision:r.decision})),followUps:inventory.unauthoredRoles.filter(r=>r.decision==='migrate').map(r=>({id:r.id,path:r.from+'/',action:PENDING_ACTION,record:PENDING_FILE})),unfinished:inventory.work.open.length}},r.ok?0:1);}else out(bridgeStatus(root));}
@@ -203,7 +204,7 @@ try{
    else{const ticket=selectedJson(root,flags.spec);const r=ticket?.preferences===undefined?{ok:true,...effectivePreferences(root),gardenCopy:{status:'not-in-ticket'}}:receivePreferences(root,ticket.preferences);out(r,r.ok?0:1);}
   }
   else if(command==='garden-preferences'){const ticket=selectedJson(root,flags.spec);const r=ticket?.preferences===undefined?{ok:false,status:'returned-unexecuted',missing:['preferences'],writes:[]}:gardenCopy(root,ticket.preferences,{check:Boolean(flags.check)});out(r,r.ok?0:1);}
-  else if(command==='delegate-task'){const r=delegateTask({project:root,ticket:selectedJson(root,flags.spec),...(typeof flags.parent==='string'?{parent:selectedJson(root,flags.parent)}:{})});out(r,r.ok?0:1);}
+  else if(command==='delegate-task'){const r=delegateTask({project:root,ticket:selectedJson(root,flags.spec),testMode:executionModeState(),...(typeof flags.parent==='string'?{parent:selectedJson(root,flags.parent)}:{})});out(r,r.ok?0:1);}
   else if(command==='delegate-confirm'){const r=confirmQueued({project:root,requestId:flags['request-id'],receiver:flags.receiver,assignment:flags.assignment,confirmedAt:flags['confirmed-at'],evidence:typeof flags.evidence==='string'?flags.evidence:undefined});out(r,r.ok?0:1);}
   // Intake as code: a delegate's question needs sources_checked with the handoff read; the handoff answers what it holds.
   else if(command==='assignment-event'){const spec=selectedJson(root,flags.spec),r=intakeEvent({project:root,requestId:spec.requestId,event:spec.event,...(typeof flags['run-id']==='string'?{runId:flags['run-id']}:{})});out(r,r.ok?0:1);}

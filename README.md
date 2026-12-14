@@ -76,6 +76,21 @@ Each parked question goes to `.cadence/runs/<run-id>/parked.jsonl` and the run g
 the work that does not depend on it. `npx cadence-gardener parked --unattended --run-id <id>`
 is the end-of-run report.
 
+## Test-mode runs
+
+A test runner sets `CADENCE_EXECUTION_MODE=test` and names the run with `CADENCE_TEST_RUN`.
+The first prompt starts with the Assistant Base test-mode envelope
+(`Cadence test: run=<id> call=<id> parent=<id|root> depth=<n>` and a JSON block). In a
+test-mode run the Gardener reports the chain it would run and executes nothing:
+
+- `conduct` puts an `execution_mode` block right after the identity (before an `unattended`
+  block), naming the Assistant Base module `base-assistant.test-mode` to load first;
+- `delegate-task` resolves the recipient and returns `status: test-handoff` with the handoff
+  entry for the trace (`to_role`, `skill_id`, `ticket`, the input field names and a
+  `call_id`). It records and queues nothing; the runner decides whether to start the child;
+- without a valid `CADENCE_TEST_RUN` the block says the call ends blocked: the run ID is
+  never guessed.
+
 ## Questions from delegates
 
 The Gardener owns the work it hands out. A delegate (Product Owner, Scrum Master, Senior
