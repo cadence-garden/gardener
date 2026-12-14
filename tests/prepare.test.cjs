@@ -90,16 +90,22 @@ test('in the README the direct --plant block is the first block after Install', 
   }
 });
 
-// Needs the Assistant Base installed (local runs and the CI composition job's garden check).
+// Needs the Assistant Base installed. The CI test job has none (its 0.1.x pin is unpublished
+// during a release); the composition job installs the packed Base and sets CADENCE_REQUIRE_BASE=1,
+// which turns this skip into a failure.
+// A real garden: this Gardener and the installed Assistant Base under node_modules.
+function linkGarden(dest) {
+  const scope = path.join(dest, 'node_modules', '@cadence-garden'); fs.mkdirSync(scope, {recursive: true});
+  fs.symlinkSync(path.resolve(__dirname, '..'), path.join(scope, 'gardener'), 'junction');
+  fs.symlinkSync(path.dirname(require.resolve('@cadence-garden/assistant-base/package.json')), path.join(scope, 'assistant-base'), 'junction');
+}
 let hasBase = true; try { require.resolve('@cadence-garden/assistant-base'); } catch { hasBase = false; }
-test('conduct in a Gardener-only garden returns Gardener core and the add route', {skip: !hasBase && 'Assistant Base not installed'}, async () => {
+const needBase = !hasBase && process.env.CADENCE_REQUIRE_BASE !== '1' && 'Assistant Base not installed';
+test('conduct in a Gardener-only garden returns Gardener core and the add route', {skip: needBase}, async () => {
   const {prepare} = await import('../lib/prepare.mjs');
   const {loadInstalledContext} = await import('../lib/registry.mjs');
   const r = prepare({dest: dest(), create: true});
-  // A real garden: this Gardener and the installed Assistant Base under node_modules.
-  const scope = path.join(r.dest, 'node_modules', '@cadence-garden'); fs.mkdirSync(scope, {recursive: true});
-  fs.symlinkSync(path.resolve(__dirname, '..'), path.join(scope, 'gardener'), 'junction');
-  fs.symlinkSync(path.dirname(require.resolve('@cadence-garden/assistant-base/package.json')), path.join(scope, 'assistant-base'), 'junction');
+  linkGarden(r.dest);
   const c = loadInstalledContext(r.dest, {profile: 'contextual', contexts: ['extension.add']});
   assert.strictEqual(c.gardenerOnly.route, 'cadence-gardener add <extension>');
   assert.deepStrictEqual(c.gardenerOnly.extensions.map(e => e.id), ['agentic-scrum', 'headless']);
@@ -112,4 +118,29 @@ test('a Scrum role request in a Gardener-only garden gets the add hint', async (
   const {loadInstalledContext} = await import('../lib/registry.mjs');
   const r = prepare({dest: dest(), create: true});
   assert.throws(() => loadInstalledContext(r.dest, {roleId: 'product-owner', profile: 'contextual'}), /Role product-owner is not available: this garden has only the Gardener.*cadence-gardener add agentic-scrum/);
+});
+
+test('the Gardener own role resolves its interface in a Gardener-only garden', {skip: needBase}, async () => {
+  const {prepare} = await import('../lib/prepare.mjs');
+  const {loadInstalledContext} = await import('../lib/registry.mjs');
+  const r = prepare({dest: dest(), create: true});
+  linkGarden(r.dest);
+  const c = loadInstalledContext(r.dest, {roleId: 'gardener', profile: 'contextual', interfaceOnly: true});
+  assert.ok(c.resources.length > 0);
+  assert.ok(c.gardenerOnly);
+});
+
+test('a folder without package.json, or the Gardener itself, is not a Gardener-only garden', async () => {
+  const {isGardenerOnlyGarden} = await import('../lib/registry.mjs');
+  assert.strictEqual(isGardenerOnlyGarden(fs.mkdtempSync(path.join(os.tmpdir(), 'nopkg-'))), false);
+  assert.strictEqual(isGardenerOnlyGarden(path.resolve(__dirname, '..')), false);
+});
+
+test('conduct offers no bridge run in a new garden of this Gardener', async () => {
+  const {prepare} = await import('../lib/prepare.mjs');
+  const {bridgeStatus} = await import('../lib/bridge.mjs');
+  const r = prepare({dest: dest(), create: true});
+  const b = bridgeStatus(r.dest);
+  assert.strictEqual(b.pending, false);
+  assert.strictEqual(b.state, 'not-needed');
 });

@@ -4,7 +4,7 @@
 //
 // The layer is generated, never edited: agents/<id>/ stay the only source, and
 // layer/ is committed so the published bytes are reviewed source (registry proof);
-// tests/layer.test.mjs fails when it drifts from agents/. Each
+// tests/layer-sync.test.cjs fails when it drifts from agents/. Each
 // role gets a layer map (its context map plus an inheritable `layer`
 // block) whose definition revision is the role revision a child pins, so a child
 // authored by role-create resolves its pin as `current` (or `older` from
