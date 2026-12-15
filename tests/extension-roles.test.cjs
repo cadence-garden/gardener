@@ -161,3 +161,15 @@ test('the bootstrap instructions say: an unavailable capability is reported, nev
   assert.match(orient, /never hand work to a role that is not\s+installed/);
   assert.match(fs.readFileSync(path.join(repo, 'bootstrap/skills/delegate-task/SKILL.md'), 'utf8'), /`unavailable`, do not delegate/);
 });
+
+test('conduct CLI: a receipt without --contexts says next to load contexts; with --contexts it does not', {skip: needBase}, () => {
+  const {spawnSync} = require('node:child_process');
+  const root = garden([DISPATCH]);
+  const run = (...args) => JSON.parse(spawnSync(process.execPath, [path.join(repo, 'bin', 'cadence-gardener.mjs'), 'conduct', ...args], {cwd: root, encoding: 'utf8'}).stdout);
+  const bare = run();
+  assert.deepStrictEqual(Object.keys(bare).slice(0, 2), ['identity', 'next']);
+  assert.match(bare.next, /conduct --profile contextual --contexts <ids>/);
+  assert.match(bare.next, /request\.receive/);
+  const loaded = run('--profile', 'contextual', '--contexts', 'request.receive');
+  assert.ok(!('next' in loaded));
+});
