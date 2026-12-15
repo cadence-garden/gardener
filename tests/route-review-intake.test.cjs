@@ -55,10 +55,10 @@ test('a request without items keeps routing to its flow', async () => {
 
 test('an add request names one catalogued extension, or none', async () => {
   const {extensionIntent} = await load();
-  const catalog = [{id: 'agentic-scrum', package: '@cadence-garden/agentic-scrum'}, {id: 'headless', package: '@x/headless'}];
+  const catalog = [{id: 'agentic-scrum', package: '@cadence-garden/agentic-scrum'}, {id: 'example-private', package: '@example-private/extension'}];
   for (const r of ['install agentic scrum', 'add Scrum', 'set up agentic-scrum please', 'get @cadence-garden/agentic-scrum']) assert.strictEqual(extensionIntent(r, catalog)?.id, 'agentic-scrum', r);
-  assert.strictEqual(extensionIntent('install headless', catalog)?.id, 'headless');
+  assert.strictEqual(extensionIntent('install example-private', catalog)?.id, 'example-private');
   assert.strictEqual(extensionIntent('plan the scrum sprint', catalog), null, 'no add verb');
   assert.strictEqual(extensionIntent('install something', catalog), null);
-  assert.strictEqual(extensionIntent('add scrum and headless', catalog), null, 'two extensions: no guess');
+  assert.strictEqual(extensionIntent('add scrum and example-private', catalog), null, 'two extensions: no guess');
 });

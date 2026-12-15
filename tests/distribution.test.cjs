@@ -16,20 +16,9 @@ const RULES = [
   ['GitHub token', /gh[pousr]_[A-Za-z0-9]{30,}/],
   ['private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
 ];
-// Exact allowlist: the extension catalog names the private Headless registry once, as data
-// for `cadence-gardener add headless`. Only this exact string in this one file is exempt.
-const ALLOWED = {[path.join('catalog', 'extensions.json')]: ['"registry": "https://npm.pkg.github.com"']};
-const exempt = (rel, t) => { for (const a of ALLOWED[rel] || []) { const n = t.split(a).length - 1; if (n !== 1) return t; t = t.replace(a, ''); } return t; };
-test('the allowlist exempts only its exact string, once', () => {
-  const rel = path.join('catalog', 'extensions.json');
-  assert.ok(!RULES[2][1].test(exempt(rel, 'x "registry": "https://npm.pkg.github.com" y')));
-  assert.ok(RULES[2][1].test(exempt(rel, '"registry": "https://npm.pkg.github.com" and npm.pkg.github.com')));
-  assert.ok(RULES[2][1].test(exempt(rel, '"registry":"https://npm.pkg.github.com"')));
-  assert.ok(RULES[2][1].test(exempt(path.join('lib', 'x.mjs'), '"registry": "https://npm.pkg.github.com"')));
-});
 test('shipped files carry no machine paths or credentials', () => {
   const hits = [];
-  for (const f of shipped) { const t = exempt(path.relative(root, f), fs.readFileSync(f, 'utf8')); for (const [id, re] of RULES) if (re.test(t)) hits.push(id + ': ' + path.relative(root, f)); }
+  for (const f of shipped) { const t = fs.readFileSync(f, 'utf8'); for (const [id, re] of RULES) if (re.test(t)) hits.push(id + ': ' + path.relative(root, f)); }
   assert.deepStrictEqual(hits, []);
 });
 test('dependencies are public packages only', () => {

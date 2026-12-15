@@ -3,12 +3,6 @@
   "files": {
     "bootstrap/references/bridge.md": {
       "@example-public/process-plant": 1
-    },
-    "catalog/extensions.json": {
-      "\"package\": \"@ufleming/cadence-plant-headless\"": 1,
-      "\"scope\": \"@ufleming\"": 1,
-      "\"github\": \"pathfinder-404\"": 1,
-      "\"profile\": \"https://github.com/pathfinder-404\"": 1
     }
   }
 }

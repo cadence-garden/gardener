@@ -238,7 +238,7 @@ try{
    const request=positional.join(' ');
    if(!request)out({ok:false,error:'Give the request to route, in quotes.'},2);
    else{
-    const u=unattended(),ext=isGardenerOnlyGarden(root)?extensionIntent(request,extensionCatalog()):null;
+    const u=unattended(),ext=isGardenerOnlyGarden(root)?extensionIntent(request,extensionCatalog(root)):null;
     // Unattended: every route answer carries the run's rule, so an assistant that skipped conduct still parks.
     const routeOut=body=>out(u.active?{...body,unattended:u}:body);
     // Gardener-only garden: adding a catalogued extension is `add`, which needs the owner's yes.

@@ -108,7 +108,7 @@ test('conduct in a Gardener-only garden returns Gardener core and the add route'
   linkGarden(r.dest);
   const c = loadInstalledContext(r.dest, {profile: 'contextual', contexts: ['extension.add']});
   assert.strictEqual(c.gardenerOnly.route, 'cadence-gardener add <extension>');
-  assert.deepStrictEqual(c.gardenerOnly.extensions.map(e => e.id), ['agentic-scrum', 'headless']);
+  assert.deepStrictEqual(c.gardenerOnly.extensions.map(e => e.id), ['agentic-scrum']);
   assert.ok(c.gardenerContext.selected.includes('gardener.setup'));
   assert.ok(c.resources.some(x => /skills\/plant\/SKILL\.md$/.test(x.path || x.absolute)));
 });

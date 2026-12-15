@@ -11,7 +11,12 @@ const {skip, buildGarden, effects, snapshot, changed, gardener, spec, copies} = 
 let root;
 test.before(() => { if (!skip) root = buildGarden(); });
 const run = (args, opts) => gardener(root, args, opts);
-const catalogEntry = id => JSON.parse(fs.readFileSync(path.join(root, 'node_modules/@cadence-garden/gardener/catalog/extensions.json'), 'utf8')).extensions.find(e => e.id === id);
+// A private extension the garden lists in its own local catalog (neutral fixture names).
+const PRIVATE_ENTRY = {id: 'example-private', package: '@example-private/extension', access: 'private', scope: '@example-private', registry: 'https://registry.example.test', description: 'A private extension.', owner: {role: 'Example owner'}};
+function localCatalog() {
+  fs.mkdirSync(path.join(root, '.cadence/custom/gardener'), {recursive: true});
+  fs.writeFileSync(path.join(root, '.cadence/custom/gardener/extensions.json'), JSON.stringify({schema: 1, extensions: [PRIVATE_ENTRY]}, null, 2) + '\n');
+}
 
 // A top-level handoff with one open question, through the CLI: task, queue confirmation, blocked event.
 function openQuestion(id, {parent} = {}) {
@@ -138,10 +143,11 @@ test('G4 add: nothing is installed or written before the yes', {skip}, () => {
 });
 
 test('G4 add: a private package without access gets the owner sentence, nothing written', {skip}, () => {
-  const entry = catalogEntry('headless');
+  localCatalog();
+  const entry = PRIVATE_ENTRY;
   const before = snapshot(root);
   const fx = effects([{tool: 'npm', args: ['view'], status: 1, stderr: 'npm error code E404\n'}]);
-  const r = run(['add', 'headless'], {env: fx.env});
+  const r = run(['add', 'example-private'], {env: fx.env});
   assert.strictEqual(r.json.state, 'no-access');
   assert.strictEqual(r.json.message, `You don't have access to the npm package ${entry.package}. Ask the ${entry.owner.role} for access.`);
   assert.deepStrictEqual(fx.read('npm').map(c => c.argv[0]), ['view']);
