@@ -14,6 +14,10 @@ Implements the Delegate a task Skill. The owning role is the Gardener
 Apply the [coordination contract](../../references/coordination.md) first. The
 sender keeps responsibility until it holds the receiver's queue confirmation.
 
+The recipient must be installed: a role that `npm run gardener -- role <id>` resolves, a
+registered child Gardener or a named owner. When `conduct` reports the needed context as
+`unavailable`, do not delegate: report that the capability is not installed, with its reason.
+
 ## Ticket
 
 Fill the Delegate a task · Communication Ticket

@@ -55,9 +55,26 @@ npx cadence-gardener doctor
 
 The first command checks that the package is reachable and shows what would be downloaded;
 nothing is written until you run it again with `--yes`. The extension declares the Gardener
-and the Assistant Base as peers, so the garden keeps one copy of each. The catalog also lists
-`headless`, a private extension: without access you get a message naming who to ask, and
-nothing is installed.
+and the Assistant Base as peers, so the garden keeps one copy of each.
+
+A garden can list its own extensions, including private ones, in
+`.cadence/custom/gardener/extensions.json`, in the same format as the Gardener's
+`catalog/extensions.json`. `add` and every catalog listing use the public catalog first,
+then this file. A local entry never replaces a public one: when its id or package is already
+in the public catalog, the public entry is kept and the clash is reported. For a private
+entry `add` checks access with your own npm login: without access you get a message naming
+who to ask, and nothing is installed.
+
+An installed extension adds its modules wherever the Gardener loads its own: `conduct`,
+`role`, `interface` and `delegate-context` include an extension module when a requested
+context matches it or when it extends a module that is loaded. An extension may name one of
+its own commands as its doctor check (`cadence.gardenerExtension.doctor`): `doctor` runs it
+from the garden root, with a 60 second limit, reports it under `extensions`, and fails when
+the check fails.
+
+When a request needs a capability that no installed role or extension serves, `conduct`
+lists the context under `unavailable` with the reason. The Gardener then tells you that the
+capability is not installed; it never hands the work to a role that is not installed.
 
 ## Unattended runs
 
@@ -223,7 +240,8 @@ version.
 - **Garden settings:** the `cadence` section of the garden's `package.json`, plus the
   Gardener settings file `.cadence/custom/gardener/settings.json` (operating mode and
   usage guard, from 0.1.6). Custom modes live in
-  `.cadence/custom/gardener/modes/<id>.json`.
+  `.cadence/custom/gardener/modes/<id>.json`. The garden's own extension catalog is
+  `.cadence/custom/gardener/extensions.json` (from 0.1.12).
 - **Operating modes:** `accountable`, and custom modes that build on it through
   `extends` (from 0.1.6).
 - **Publisher formats:** the Publisher request, publication package and binding

@@ -82,6 +82,14 @@ Use `conduct --profile contextual` and then `--contexts` with the operations you
 about to perform. Never read the whole installed library, run history or telemetry
 procedures for a greeting or a simple question.
 
+## Capabilities that are not installed
+
+When `conduct` lists a context under `unavailable`, that capability is not installed:
+tell the requester so, with the reason `conduct` gives, and stop that part of the work.
+Hand work only to a role that `npm run gardener -- role <id>` resolves or that the
+installed catalog lists. Never invent a role, and never hand work to a role that is not
+installed.
+
 ## Report what is verified
 
 Say what was verified, what was only attempted, and what was not checked. A failed
