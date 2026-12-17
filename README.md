@@ -11,7 +11,7 @@ Gardener is part of [Cadence](https://github.com/cadence-garden).
 Start with Agentic Scrum in one step:
 
 ```
-npx -y @cadence-garden/gardener@0.1.14 prepare --dest my-garden --create --plant 0.1.12 --plant-package @cadence-garden/agentic-scrum --install
+npx -y @cadence-garden/gardener@0.1.15 prepare --dest my-garden --create --plant 0.1.12 --plant-package @cadence-garden/agentic-scrum --install
 cd my-garden
 npx cadence-gardener bootstrap
 npx cadence-gardener doctor
@@ -21,7 +21,7 @@ npx cadence-gardener role product-owner
 Or start with the Gardener alone and add Agentic Scrum later:
 
 ```
-npx -y @cadence-garden/gardener@0.1.14 prepare --dest my-garden --create --install
+npx -y @cadence-garden/gardener@0.1.15 prepare --dest my-garden --create --install
 cd my-garden
 npx cadence-gardener doctor
 npx cadence-gardener add agentic-scrum
@@ -156,6 +156,7 @@ npx cadence-gardener hooks install          # shows exactly what it would regist
 npx cadence-gardener hooks install --yes    # registers it
 npx cadence-gardener hooks status           # present, intact and current?
 npx cadence-gardener hooks remove --yes
+npx cadence-gardener hooks config show     # writer, waivers in force, ignored entries
 ```
 
 - **Bootstrap.** `bootstrap --runtimes claude` shows the same plan. With `--yes` it registers
@@ -167,7 +168,17 @@ npx cadence-gardener hooks remove --yes
   Gardener. Delegates get their own identity in their rules card instead.
 - **Doctor.** `doctor --project .` reports each layer's hook sets under that layer, with a
   warning when one is missing, changed or registered for an older version.
-- **Log.** Each hook decision is a line in `.cadence/hooks/events.jsonl`.
+- **Config is yours.** No assistant may change the hook config or the settings that register the
+  hooks: Assistant Base's config guard denies it, and denies assistants `hooks remove` and the
+  changing `hooks config` subcommands. Run them from your own terminal:
+  - `hooks config writer --session <id>` pins the sole writer (the session whose outward writes
+    pass); after that session is replaced, the denial it gets names the new id to pin;
+  - `hooks config waiver add soleWriter.allow --pattern <re> --expires <YYYY-MM-DD> --reason <text>`
+    (also `soleWriter.off`, `ownerAskGate.off`, `ownerAskGate.ownerHeld`), at most 90 days ahead;
+    `hooks config waiver remove <key> [--pattern <re>]`;
+  - `hooks config check` fails while an entry is ignored (no expiry or reason, or expired);
+    `hooks status` and `doctor` report it too.
+- **Log.** Each hook decision is a line in `.cadence/hooks/events.jsonl`; each config change too.
 - **Plants.** A plant's own Gardener layer registers its own hooks the same way.
 
 The 0.1.9 path `bootstrap/hooks/delegate-ask-guard.cjs` was removed in 0.1.11; the hook is

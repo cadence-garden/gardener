@@ -21,7 +21,8 @@ import {planMigration,applyMigration} from '../lib/migration-map.mjs';
 import {extensionCommand,extensionSummary} from '../lib/extensions.mjs';
 import {installedExtensions,CORE_COMMANDS,gardenerLayer,isGardenerOnlyGarden} from '../lib/registry.mjs';
 import {doctor} from '../lib/doctor.mjs';
-import {gardenerHooks} from '../lib/gardener-hooks.mjs';
+import {gardenerHooks,packageDir} from '../lib/gardener-hooks.mjs';
+import {hookConfig} from '../lib/hook-config.mjs';
 import {guardCommand} from '../lib/guard.mjs';
 import {IDENTITY,CONDUCT_NEXT} from '../lib/identity.mjs';
 import {addExtension,catalog as extensionCatalog} from '../lib/add-extension.mjs';
@@ -41,7 +42,7 @@ import {showUsageGuard,configureUsageGuard,checkUsage,parseRemaining} from '../l
 function extensionList(dir){try{return installedExtensions(projectRoot(dir)).extensions.flatMap(e=>e.commands).join(', ')||'none installed';}catch{return 'none installed';}}
 const [command,...rest]=process.argv.slice(2),flags={},positional=[];
 // Flags that never take a value, so `route --unattended "plan the sprint"` keeps the request.
-const BOOLEAN_FLAGS=new Set(['unattended','yes','replace']);
+const BOOLEAN_FLAGS=new Set(['unattended','yes','replace','add','clear']);
 for(let i=0;i<rest.length;i++){const a=rest[i];if(a.startsWith('--')){const key=a.slice(2),next=rest[i+1];if(next===undefined||next.startsWith('--')||BOOLEAN_FLAGS.has(key))flags[key]=true;else{flags[key]=next;i++;}}else positional.push(a);}
 const out=(value,code=0)=>{process.stdout.write(JSON.stringify(value)+'\n');process.exitCode=code;};
 const requested=typeof flags.project==='string'?flags.project:process.cwd();
@@ -165,8 +166,10 @@ try{
    out(r);}
   else if(command==='hooks'){
    // hooks [status|plan|install|remove] [--yes]: this layer's Claude Code hook sets.
-   const action=positional[0]||'status';if(!['status','plan','install','remove'].includes(action))throw Error('hooks takes status, plan, install or remove');
-   const u=unattended();out(gardenerHooks(root,{action,yes:flags.yes===true,unattended:u,park:spec=>park(root,u,spec)}));}
+   // hooks config ...: the person's own changes to the hook config (writer, waivers); see lib/hook-config.mjs.
+   const action=positional[0]||'status';if(!['status','plan','install','remove','config'].includes(action))throw Error('hooks takes status, plan, install, remove or config');
+   if(action==='config'){const r=hookConfig(root,packageDir,{args:positional.slice(1),flags});out(r,r.ok?0:1);}
+   else{const u=unattended();out(gardenerHooks(root,{action,yes:flags.yes===true,unattended:u,park:spec=>park(root,u,spec)}));}}
   else if(command==='guard'){const r=guardCommand(root,{action:positional[0]||'status',yes:flags.yes===true,replace:flags.replace===true});out(r,r.ok?0:1);}
   // Identity first, then an active test mode, then an active unattended rule: the assistant reads them before any module or status.
   else if(command==='conduct')(()=>{const u=unattended(),x=executionModeState({root,unattended:u.active}),c=loadInstalledContext(root,contextFlags());return out({identity:IDENTITY,...(x.active?{execution_mode:x}:{}),...(u.active?{unattended:u}:{}),...(flags.contexts===undefined?{next:CONDUCT_NEXT}:{loaded:conductLoaded(c)}),ok:true,mode:modeReceipt(root,projectMode(root)),...c,operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)});})();

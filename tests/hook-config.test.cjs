@@ -1,0 +1,59 @@
+'use strict';
+// Owner-run hook config: writer pin, waivers with expiry and reason, ignored entries reported by
+// hooks config check, hooks status and doctor; install registers the owner command for the guard.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {spawnSync} = require('node:child_process');
+
+let hasBase = true; try { require.resolve('@cadence-garden/assistant-base/hooks/config-rules'); } catch { hasBase = false; }
+const needBase = !hasBase && process.env.CADENCE_REQUIRE_BASE !== '1' && 'Assistant Base 0.1.15 or later not installed';
+
+test('hooks config: writer, waivers, check, status and doctor', {skip: needBase}, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hook-config-'));
+  fs.writeFileSync(path.join(root, 'package.json'), '{"name":"g","private":true}');
+  const run = args => spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cadence-gardener.mjs'), ...args], {cwd: root, encoding: 'utf8', env: {...process.env, CADENCE_UNATTENDED: ''}});
+  const cli = args => JSON.parse(run(args).stdout);
+  const cfgFile = path.join(root, '.cadence', 'hooks', 'config.json');
+  const cfg = () => JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+
+  assert.strictEqual(cli(['hooks', 'install', '--yes']).state, 'installed');
+  assert.deepStrictEqual(cfg().configGuard, {ownerCommand: 'npx cadence-gardener hooks config', layer: 'gardener'});
+  assert.strictEqual(cli(['hooks', 'status']).configGuard.state, 'ok');
+
+  const w = cli(['hooks', 'config', 'writer', '--session', 'local_writer1']);
+  assert.strictEqual(w.ok, true); assert.deepStrictEqual(w.writer, ['local_writer1']);
+  assert.deepStrictEqual(cli(['hooks', 'config', 'writer', '--session', 'local_writer2', '--add']).writer, ['local_writer1', 'local_writer2']);
+  assert.deepStrictEqual(cli(['hooks', 'config', 'writer', '--remove', 'local_writer1']).writer, ['local_writer2']);
+  assert.strictEqual(cfg().identity.name, 'Gardener', 'other keys kept');
+
+  const soon = new Date(Date.now() + 10 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const a = cli(['hooks', 'config', 'waiver', 'add', 'soleWriter.allow', '--pattern', '^gh pr view', '--expires', soon, '--reason', 'read-only check']);
+  assert.strictEqual(a.ok, true);
+  assert.deepStrictEqual(a.waivers.map(x => [x.key, x.pattern]), [['soleWriter.allow', '^gh pr view']]);
+  const bad = run(['hooks', 'config', 'waiver', 'add', 'soleWriter.off', '--expires', soon]);
+  assert.strictEqual(bad.status, 1); assert.match(JSON.parse(bad.stdout).error, /no reason/);
+  const far = new Date(Date.now() + 200 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  assert.match(cli(['hooks', 'config', 'waiver', 'add', 'soleWriter.off', '--expires', far, '--reason', 'x']).error, /more than 90 days/);
+  assert.strictEqual(run(['hooks', 'config', 'check']).status, 0);
+
+  // A hand-made, unexpiring waiver is ignored and reported everywhere.
+  const c = cfg(); c.soleWriter.off = true; c.soleWriter.writerRoles = ['publisher']; fs.writeFileSync(cfgFile, JSON.stringify(c));
+  const check = run(['hooks', 'config', 'check']);
+  assert.strictEqual(check.status, 1);
+  assert.deepStrictEqual(JSON.parse(check.stdout).problems.map(p => p.key), ['soleWriter.off', 'soleWriter.writerRoles']);
+  const st = cli(['hooks', 'status']);
+  assert.strictEqual(st.state, 'attention'); assert.strictEqual(st.config.problems.length, 2);
+  const doc = cli(['doctor', '--project', root]);
+  assert.ok(doc.warnings.some(x => /soleWriter\.off is ignored: needs \{expires, reason\}; fix it with npx cadence-gardener hooks config/.test(x)), 'doctor warns');
+  assert.strictEqual(doc.hooks.config.state, 'attention');
+
+  assert.strictEqual(cli(['hooks', 'config', 'waiver', 'remove', 'soleWriter.off']).ok, true);
+  assert.strictEqual(cli(['hooks', 'config', 'writer', '--session', 'local_writer2']).problems.length, 0, 'pinning drops the ignored roles');
+  assert.strictEqual(cli(['hooks', 'status']).state, 'ok');
+  assert.match(cli(['hooks', 'config', 'frobnicate']).error, /hooks config takes show, check, writer/);
+  const log = fs.readFileSync(path.join(root, '.cadence', 'hooks', 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse).filter(l => l.hook === 'hooks-config');
+  assert.ok(log.length >= 5 && log.every(l => l.decision === 'set' && l.reason));
+});
