@@ -176,6 +176,8 @@ npx cadence-gardener hooks config show     # writer, waivers in force, ignored e
   - `hooks config waiver add soleWriter.allow --pattern <re> --expires <YYYY-MM-DD> --reason <text>`
     (also `soleWriter.off`, `ownerAskGate.off`, `ownerAskGate.ownerHeld`), at most 90 days ahead;
     `hooks config waiver remove <key> [--pattern <re>]`;
+  - `hooks config set rulesCard.writeChannel '"the Publisher ..."'` (also `unset`) for the plain
+    settings: `rulesCard`, `parentChannel`, `ticketChannel`, `soleWriter.channel`, `soleWriter.mcpServers`;
   - `hooks config check` fails while an entry is ignored (no expiry or reason, or expired);
     `hooks status` and `doctor` report it too.
 - **Log.** Each hook decision is a line in `.cadence/hooks/events.jsonl`; each config change too.

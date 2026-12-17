@@ -53,7 +53,14 @@ test('hooks config: writer, waivers, check, status and doctor', {skip: needBase}
   assert.strictEqual(cli(['hooks', 'config', 'waiver', 'remove', 'soleWriter.off']).ok, true);
   assert.strictEqual(cli(['hooks', 'config', 'writer', '--session', 'local_writer2']).problems.length, 0, 'pinning drops the ignored roles');
   assert.strictEqual(cli(['hooks', 'status']).state, 'ok');
-  assert.match(cli(['hooks', 'config', 'frobnicate']).error, /hooks config takes show, check, writer/);
+  assert.deepStrictEqual(cli(['hooks', 'config', 'set', 'rulesCard.writeChannel', 'the Writer']).ok, true);
+  assert.strictEqual(cfg().rulesCard.writeChannel, 'the Writer');
+  assert.deepStrictEqual(cli(['hooks', 'config', 'set', 'soleWriter.mcpServers', '["github","gitea"]']).ok, true);
+  assert.deepStrictEqual(cfg().soleWriter.mcpServers, ['github', 'gitea']);
+  assert.match(cli(['hooks', 'config', 'set', 'soleWriter.off', 'true']).error, /not a plain setting/);
+  assert.strictEqual(cli(['hooks', 'config', 'unset', 'rulesCard']).ok, true);
+  assert.strictEqual(cfg().rulesCard, undefined);
+  assert.match(cli(['hooks', 'config', 'frobnicate']).error, /hooks config takes show, check, set/);
   const log = fs.readFileSync(path.join(root, '.cadence', 'hooks', 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse).filter(l => l.hook === 'hooks-config');
   assert.ok(log.length >= 5 && log.every(l => l.decision === 'set' && l.reason));
 });
