@@ -9,7 +9,7 @@ const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 
 let hasBase = true; try { require.resolve('@cadence-garden/assistant-base/hooks/owner-approval'); } catch { hasBase = false; }
-const needBase = !hasBase && process.env.CADENCE_REQUIRE_BASE !== '1' && 'Assistant Base 0.1.18 or later not installed';
+const needBase = !hasBase && process.env.CADENCE_REQUIRE_BASE !== '1' && 'Assistant Base 0.1.19 or later not installed';
 
 test('hooks config: writer, waivers, check, status and doctor', {skip: needBase}, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hook-config-'));

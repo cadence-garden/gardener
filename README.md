@@ -11,7 +11,7 @@ Gardener is part of [Cadence](https://github.com/cadence-garden).
 Start with Agentic Scrum in one step:
 
 ```
-npx -y @cadence-garden/gardener@0.1.18 prepare --dest my-garden --create --plant 0.1.12 --plant-package @cadence-garden/agentic-scrum --install
+npx -y @cadence-garden/gardener@0.1.19 prepare --dest my-garden --create --plant 0.1.12 --plant-package @cadence-garden/agentic-scrum --install
 cd my-garden
 npx cadence-gardener bootstrap
 npx cadence-gardener doctor
@@ -21,7 +21,7 @@ npx cadence-gardener role product-owner
 Or start with the Gardener alone and add Agentic Scrum later:
 
 ```
-npx -y @cadence-garden/gardener@0.1.18 prepare --dest my-garden --create --install
+npx -y @cadence-garden/gardener@0.1.19 prepare --dest my-garden --create --install
 cd my-garden
 npx cadence-gardener doctor
 npx cadence-gardener add agentic-scrum
@@ -191,8 +191,9 @@ npx cadence-gardener hooks config show     # writer, waivers in force, ignored e
     or the Claude app); other sites and apps work as usual.
 - **Your tabs stay open.** No assistant closes a browser tab or window (a tab-closing tool, a
   closing shortcut such as ctrl+w or alt+f4, or `window.close()`); it switches tabs, opens a new one
-  or reuses one instead, and stops only a dev server it started itself. A `tabGuard.off` waiver you
-  approve is the only exception.
+  or reuses one instead, and stops only a dev server it started itself. Ask in your own message
+  ("close the tab when done", "clean up the tabs") and it may close tabs in that turn; a message
+  from another session never counts. A `tabGuard.off` waiver you approve lifts it for longer.
 - **Changes:**
   - `writer --dir <folder>`: the session started in that folder is the sole writer (the session
     whose outward writes pass). The host fixes a session's folder when it starts, so a restarted
