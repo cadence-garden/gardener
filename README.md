@@ -173,10 +173,11 @@ npx cadence-gardener hooks config show     # writer, waivers in force, ignored e
   change instead, and you approve it with one word in chat, from the phone or the desktop:
   - the assistant runs `hooks config propose <change>`; it prints one question with a code and the
     exact change, such as `Hook change #a3f9: set writer folder workspaces/publisher-sole. Approve?`;
-  - the assistant asks you that question; you answer "yes", "ok" or the Russian "da" (with several
-    changes waiting, add the code);
+  - the assistant asks you that question, as the last thing in its message and with no other
+    question beside it; you answer "yes", "ok" or the Russian "da" (with several changes waiting,
+    add the code);
   - Assistant Base applies it only if the host recorded the word as typed by you, right after that
-    question, within 60 minutes; a message from another session, a task or CI event, a summary or
+    question and no other, within 60 minutes; a message from another session, a task or CI event, a summary or
     a scripted prompt never counts. `hooks config pending` lists what waits; `withdraw <code>`
     drops a proposal.
 - **Changes:**
