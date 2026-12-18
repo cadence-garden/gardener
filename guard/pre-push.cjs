@@ -195,6 +195,10 @@ function chain(args, stdinText) {
     if (!(r.error && r.error.code === 'ETXTBSY')) break;
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
   }
+  // A hook that exits without reading the pushed refs from stdin breaks the pipe (EPIPE; EOF on Windows) while the
+  // refs are still being written. Git ignores that and goes by the hook's exit status; so does the
+  // guard. Only a hook that never ran (no exit status) fails closed.
+  if (r.error && (r.error.code === 'EPIPE' || r.error.code === 'EOF') && typeof r.status === 'number') return r.status;
   if (r.error) throw new Error(`chained hook failed to start: ${r.error.message}`);
   return r.status ?? 1;
 }

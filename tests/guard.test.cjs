@@ -104,6 +104,17 @@ test('the guard fails closed on its own error and chains a repo-local hook', () 
   fs.chmodSync(local, 0o755);
   const ok = push(w);
   assert.strictEqual(ok.status, 0, ok.stderr); assert.match(ok.stderr, /local-hook-ran/);
+  // A hook that closes stdin without reading the refs: its exit status decides, as git does.
+  fs.writeFileSync(local, '#!/bin/sh\nexec 0<&-\necho closed-stdin-ran >&2\nexit 0\n');
+  fs.chmodSync(local, 0o755);
+  for (let i = 0; i < 5; i++) {
+    commit(w, `c${i}.txt`, 'more\n');
+    const r = push(w);
+    assert.strictEqual(r.status, 0, r.stderr); assert.match(r.stderr, /closed-stdin-ran/);
+  }
+  fs.writeFileSync(local, '#!/bin/sh\nexec 0<&-\nexit 3\n');
+  commit(w, 'd.txt', 'more\n');
+  assert.notStrictEqual(push(w).status, 0, 'its failure still blocks the push');
 });
 
 test('the other hooks of each repository keep running through the pass-through', () => {
