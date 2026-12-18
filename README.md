@@ -11,7 +11,7 @@ Gardener is part of [Cadence](https://github.com/cadence-garden).
 Start with Agentic Scrum in one step:
 
 ```
-npx -y @cadence-garden/gardener@0.1.17 prepare --dest my-garden --create --plant 0.1.12 --plant-package @cadence-garden/agentic-scrum --install
+npx -y @cadence-garden/gardener@0.1.18 prepare --dest my-garden --create --plant 0.1.12 --plant-package @cadence-garden/agentic-scrum --install
 cd my-garden
 npx cadence-gardener bootstrap
 npx cadence-gardener doctor
@@ -21,7 +21,7 @@ npx cadence-gardener role product-owner
 Or start with the Gardener alone and add Agentic Scrum later:
 
 ```
-npx -y @cadence-garden/gardener@0.1.17 prepare --dest my-garden --create --install
+npx -y @cadence-garden/gardener@0.1.18 prepare --dest my-garden --create --install
 cd my-garden
 npx cadence-gardener doctor
 npx cadence-gardener add agentic-scrum
@@ -180,25 +180,32 @@ npx cadence-gardener hooks config show     # writer, waivers in force, ignored e
   - with the code ("da a3f9", "approve #a3f9", "confirmed a3f9") your word counts in any session of
     the garden, even one that never showed the question; a bare word answers only the question
     right before it;
-  - Assistant Base applies it only if the host recorded the word as typed by you, within 60
-    minutes; a message from another session, a task or CI event, a summary or a scripted prompt
+  - Assistant Base applies it only if the host recorded the word as typed by you while the change
+    waits: 24 hours, or the hours you set (`set ownerApproval.windowHours 48`, 1 to 168). Each
+    proposal gets a new code, so an old reply never approves a later one. If the change expired,
+    you are told when, and the assistant proposes it again and asks you again; a message from another session, a task or CI event, a summary or a scripted prompt
     never counts. A word that looks like an approval and is not taken is never silent: the
     assistant is told why at once and tells you. `hooks config pending` lists what waits;
     `withdraw <code>` drops a proposal;
   - while a change waits, assistants cannot type or click in Claude itself (claude.ai, claude.com
     or the Claude app); other sites and apps work as usual.
+- **Your tabs stay open.** No assistant closes a browser tab or window (a tab-closing tool, a
+  closing shortcut such as ctrl+w or alt+f4, or `window.close()`); it switches tabs, opens a new one
+  or reuses one instead, and stops only a dev server it started itself. A `tabGuard.off` waiver you
+  approve is the only exception.
 - **Changes:**
   - `writer --dir <folder>`: the session started in that folder is the sole writer (the session
     whose outward writes pass). The host fixes a session's folder when it starts, so a restarted
     writer needs nothing from you. `hooks install` registers the hooks in the folder too, reading
     the garden's config. `writer --session <id>` pins a session id instead;
   - `waiver add soleWriter.allow --pattern <re> --expires <YYYY-MM-DD> --reason <text>` (also
-    `soleWriter.off`, `ownerAskGate.off`, `ownerAskGate.ownerHeld`), at most 90 days ahead;
+    `soleWriter.off`, `ownerAskGate.off`, `ownerAskGate.ownerHeld`, `tabGuard.off`), at most 90 days ahead;
     `waiver remove <key> [--pattern <re>]`;
   - `runner <file> --expires <YYYY-MM-DD> --reason <text>`: the file may start new model sessions
     (the `claude` CLI), approved by its exact content; a changed file needs a new approval;
   - `set rulesCard.writeChannel '"the Publisher ..."'` (also `unset`) for the plain settings:
-    `rulesCard`, `parentChannel`, `ticketChannel`, `soleWriter.channel`, `soleWriter.mcpServers`.
+    `rulesCard`, `parentChannel`, `ticketChannel`, `soleWriter.channel`, `soleWriter.mcpServers`,
+    `ownerApproval.windowHours`.
 - **Your terminal still works.** `hooks config <change>` without `propose` applies it at once from
   your own terminal; assistants are denied it, and `hooks remove`.
 - **Check.** `hooks config check` fails while an entry is ignored (no expiry or reason, or

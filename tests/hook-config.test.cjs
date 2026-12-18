@@ -9,7 +9,7 @@ const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 
 let hasBase = true; try { require.resolve('@cadence-garden/assistant-base/hooks/owner-approval'); } catch { hasBase = false; }
-const needBase = !hasBase && process.env.CADENCE_REQUIRE_BASE !== '1' && 'Assistant Base 0.1.17 or later not installed';
+const needBase = !hasBase && process.env.CADENCE_REQUIRE_BASE !== '1' && 'Assistant Base 0.1.18 or later not installed';
 
 test('hooks config: writer, waivers, check, status and doctor', {skip: needBase}, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hook-config-'));
@@ -85,6 +85,17 @@ test('hooks config propose: a pending change, its question, withdraw; writer fol
   assert.match(cli(['hooks', 'config', 'propose', 'writer', '--dir', '../elsewhere']).error, /not a writer folder/);
   assert.strictEqual(cli(['hooks', 'config', 'withdraw', p.code]).state, 'withdrawn');
   assert.deepStrictEqual(cli(['hooks', 'config', 'pending']).pending, []);
+  // A change waits 24 hours; a new proposal of the same change gets a new code; the window is the person's to set.
+  assert.ok(Math.abs(Date.parse(p.expires) - Date.now() - 24 * 3600e3) < 600e3, 'waits 24 hours');
+  const p2 = cli(['hooks', 'config', 'propose', 'writer', '--dir', 'workspaces/publisher-sole']);
+  assert.notStrictEqual(p2.code, p.code, 'a fresh code for each proposal');
+  assert.strictEqual(cli(['hooks', 'config', 'withdraw', p2.code]).state, 'withdrawn');
+  assert.match(cli(['hooks', 'config', 'set', 'ownerApproval.windowHours', '0']).error, /whole number of hours from 1 to 168/);
+  assert.strictEqual(cli(['hooks', 'config', 'set', 'ownerApproval.windowHours', '48']).ok, true);
+  const p3 = cli(['hooks', 'config', 'propose', 'writer', '--dir', 'workspaces/publisher-sole']);
+  assert.ok(Math.abs(Date.parse(p3.expires) - Date.now() - 48 * 3600e3) < 600e3, 'waits the hours the person set');
+  assert.strictEqual(cli(['hooks', 'config', 'withdraw', p3.code]).state, 'withdrawn');
+  assert.strictEqual(cli(['hooks', 'config', 'unset', 'ownerApproval.windowHours']).ok, true);
   // From the person's own terminal: the writer folder, then install registers the hooks there.
   assert.deepStrictEqual(cli(['hooks', 'config', 'writer', '--dir', 'workspaces/publisher-sole']).writerDirs, ['workspaces/publisher-sole']);
   const inst = cli(['hooks', 'install', '--yes']);
