@@ -11,7 +11,7 @@ Gardener is part of [Cadence](https://github.com/cadence-garden).
 Start with Agentic Scrum in one step:
 
 ```
-npx -y @cadence-garden/gardener@0.1.19 prepare --dest my-garden --create --plant 0.1.12 --plant-package @cadence-garden/agentic-scrum --install
+npx -y @cadence-garden/gardener@0.1.20 prepare --dest my-garden --create --plant 0.1.12 --plant-package @cadence-garden/agentic-scrum --install
 cd my-garden
 npx cadence-gardener bootstrap
 npx cadence-gardener doctor
@@ -21,7 +21,7 @@ npx cadence-gardener role product-owner
 Or start with the Gardener alone and add Agentic Scrum later:
 
 ```
-npx -y @cadence-garden/gardener@0.1.19 prepare --dest my-garden --create --install
+npx -y @cadence-garden/gardener@0.1.20 prepare --dest my-garden --create --install
 cd my-garden
 npx cadence-gardener doctor
 npx cadence-gardener add agentic-scrum
@@ -39,7 +39,13 @@ needs a process Plant, so in that path it runs after `add`.
 `add` first shows what it would download and installs only when you run it again with
 `--yes`. Then open the folder with your AI coding assistant and talk to Gardener.
 
-No registry token or private package is needed.
+No registry token or private package is needed. You need Node.js 22 or later, and
+Python 3.11 or later with PyYAML for the Publisher, which writes to GitHub and other
+targets (macOS: `brew install python pyyaml`; Debian or Ubuntu:
+`sudo apt install python3 python3-yaml`; Windows: `winget install Python.Python.3.12`,
+then `py -3 -m pip install pyyaml`). `doctor` reports a missing or unfit Python as a
+problem and names the install steps for your system; set `CADENCE_PYTHON` to choose an
+interpreter.
 
 ## Add an extension
 

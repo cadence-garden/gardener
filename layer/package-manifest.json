@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "name": "@cadence-garden/gardener",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "entrypoints": {},
   "baseline": [],
   "ordinaryContext": [],
