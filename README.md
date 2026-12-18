@@ -11,7 +11,7 @@ Gardener is part of [Cadence](https://github.com/cadence-garden).
 Start with Agentic Scrum in one step:
 
 ```
-npx -y @cadence-garden/gardener@0.1.16 prepare --dest my-garden --create --plant 0.1.12 --plant-package @cadence-garden/agentic-scrum --install
+npx -y @cadence-garden/gardener@0.1.17 prepare --dest my-garden --create --plant 0.1.12 --plant-package @cadence-garden/agentic-scrum --install
 cd my-garden
 npx cadence-gardener bootstrap
 npx cadence-gardener doctor
@@ -21,7 +21,7 @@ npx cadence-gardener role product-owner
 Or start with the Gardener alone and add Agentic Scrum later:
 
 ```
-npx -y @cadence-garden/gardener@0.1.16 prepare --dest my-garden --create --install
+npx -y @cadence-garden/gardener@0.1.17 prepare --dest my-garden --create --install
 cd my-garden
 npx cadence-gardener doctor
 npx cadence-gardener add agentic-scrum
@@ -173,13 +173,20 @@ npx cadence-gardener hooks config show     # writer, waivers in force, ignored e
   change instead, and you approve it with one word in chat, from the phone or the desktop:
   - the assistant runs `hooks config propose <change>`; it prints one question with a code and the
     exact change, such as `Hook change #a3f9: set writer folder workspaces/publisher-sole. Approve?`;
-  - the assistant asks you that question, as the last thing in its message and with no other
-    question beside it; you answer "yes", "ok" or the Russian "da" (with several changes waiting,
-    add the code);
-  - Assistant Base applies it only if the host recorded the word as typed by you, right after that
-    question and no other, within 60 minutes; a message from another session, a task or CI event, a summary or
-    a scripted prompt never counts. `hooks config pending` lists what waits; `withdraw <code>`
-    drops a proposal.
+  - the assistant asks you that question in its wrap-up box with a reply button (the Russian "da"
+    and the code), so one tap approves it, from the phone or the desktop; or as the last thing in
+    its message with no other question beside it, and you answer "yes", "ok", "confirmed" or the
+    Russian "da";
+  - with the code ("da a3f9", "approve #a3f9", "confirmed a3f9") your word counts in any session of
+    the garden, even one that never showed the question; a bare word answers only the question
+    right before it;
+  - Assistant Base applies it only if the host recorded the word as typed by you, within 60
+    minutes; a message from another session, a task or CI event, a summary or a scripted prompt
+    never counts. A word that looks like an approval and is not taken is never silent: the
+    assistant is told why at once and tells you. `hooks config pending` lists what waits;
+    `withdraw <code>` drops a proposal;
+  - while a change waits, assistants cannot type or click in Claude itself (claude.ai, claude.com
+    or the Claude app); other sites and apps work as usual.
 - **Changes:**
   - `writer --dir <folder>`: the session started in that folder is the sole writer (the session
     whose outward writes pass). The host fixes a session's folder when it starts, so a restarted

@@ -9,7 +9,7 @@ const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 
 let hasBase = true; try { require.resolve('@cadence-garden/assistant-base/hooks/owner-approval'); } catch { hasBase = false; }
-const needBase = !hasBase && process.env.CADENCE_REQUIRE_BASE !== '1' && 'Assistant Base 0.1.16 or later not installed';
+const needBase = !hasBase && process.env.CADENCE_REQUIRE_BASE !== '1' && 'Assistant Base 0.1.17 or later not installed';
 
 test('hooks config: writer, waivers, check, status and doctor', {skip: needBase}, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hook-config-'));
@@ -74,6 +74,9 @@ test('hooks config propose: a pending change, its question, withdraw; writer fol
   assert.strictEqual(cli(['hooks', 'install', '--yes']).state, 'installed');
   const p = cli(['hooks', 'config', 'propose', 'writer', '--dir', 'workspaces/publisher-sole']);
   assert.strictEqual(p.state, 'proposed');
+  assert.strictEqual(p.reply, `\u0414\u0430 ${p.code}`);
+  assert.match(p.next, /wrap-up box as its ask, with one reply button labelled "\u0414\u0430 [0-9a-f]{4}"/);
+  assert.match(p.next, /in any session/);
   assert.match(p.question, /^Hook change #[0-9a-f]{4}: set writer folder workspaces\/publisher-sole\. Approve\?/);
   assert.strictEqual(cfg().soleWriter, undefined, 'nothing applied before the word');
   assert.deepStrictEqual(cli(['hooks', 'config', 'pending']).pending.map(x => x.code), [p.code]);
