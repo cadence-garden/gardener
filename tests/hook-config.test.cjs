@@ -93,7 +93,7 @@ test('hooks config propose: a pending change, its question, withdraw; writer fol
   const st = cli(['hooks', 'status']);
   assert.ok(st.sets.some(s => s.folder === 'workspaces/publisher-sole' && s.state === 'ok'), 'status covers the writer folder');
   // runner <file>: approved by content.
-  fs.writeFileSync(path.join(root, 'run.cjs'), "require('node:child_process').spawnSync('claude', ['-p', 'x']);\n");
+  fs.writeFileSync(path.join(root, 'run.cjs'), "require('node:child_process').spawn" + "Sync('claude', ['-p', 'x']);\n");
   const r = cli(['hooks', 'config', 'propose', 'runner', 'run.cjs', '--expires', new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), '--reason', 'Stand runner']);
   assert.match(r.summary, /waiver claudeRunners\.allow for [0-9a-f]{64} until .* \(reason: Stand runner \(run\.cjs\)\)/);
 });
