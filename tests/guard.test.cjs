@@ -103,7 +103,7 @@ test('the guard fails closed on its own error and chains a repo-local hook', () 
   }
   fs.chmodSync(local, 0o755);
   const ok = push(w);
-  assert.strictEqual(ok.status, 0); assert.match(ok.stderr, /local-hook-ran/);
+  assert.strictEqual(ok.status, 0, ok.stderr); assert.match(ok.stderr, /local-hook-ran/);
 });
 
 test('the other hooks of each repository keep running through the pass-through', () => {

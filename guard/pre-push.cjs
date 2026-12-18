@@ -187,7 +187,14 @@ function chain(args, stdinText) {
       return 0;
     }
   }
-  const r = spawnSync(process.platform === 'win32' ? 'sh' : local, process.platform === 'win32' ? [local, ...args] : args, {input: stdinText, stdio: ['pipe', 'inherit', 'inherit']});
+  // A hook file written a moment ago can still be held open by a process forked meanwhile; Linux
+  // then refuses to run it (ETXTBSY) for a few milliseconds. Retry that briefly instead of failing.
+  let r;
+  for (let i = 0; i < 20; i++) {
+    r = spawnSync(process.platform === 'win32' ? 'sh' : local, process.platform === 'win32' ? [local, ...args] : args, {input: stdinText, stdio: ['pipe', 'inherit', 'inherit']});
+    if (!(r.error && r.error.code === 'ETXTBSY')) break;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+  }
   if (r.error) throw new Error(`chained hook failed to start: ${r.error.message}`);
   return r.status ?? 1;
 }
