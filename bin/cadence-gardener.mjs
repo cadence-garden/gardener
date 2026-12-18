@@ -42,7 +42,7 @@ import {showUsageGuard,configureUsageGuard,checkUsage,parseRemaining} from '../l
 function extensionList(dir){try{return installedExtensions(projectRoot(dir)).extensions.flatMap(e=>e.commands).join(', ')||'none installed';}catch{return 'none installed';}}
 const [command,...rest]=process.argv.slice(2),flags={},positional=[];
 // Flags that never take a value, so `route --unattended "plan the sprint"` keeps the request.
-const BOOLEAN_FLAGS=new Set(['unattended','yes','replace','add','clear']);
+const BOOLEAN_FLAGS=new Set(['unattended','yes','replace','add','clear','clear-dirs']);
 for(let i=0;i<rest.length;i++){const a=rest[i];if(a.startsWith('--')){const key=a.slice(2),next=rest[i+1];if(next===undefined||next.startsWith('--')||BOOLEAN_FLAGS.has(key))flags[key]=true;else{flags[key]=next;i++;}}else positional.push(a);}
 const out=(value,code=0)=>{process.stdout.write(JSON.stringify(value)+'\n');process.exitCode=code;};
 const requested=typeof flags.project==='string'?flags.project:process.cwd();

@@ -11,7 +11,7 @@ Gardener is part of [Cadence](https://github.com/cadence-garden).
 Start with Agentic Scrum in one step:
 
 ```
-npx -y @cadence-garden/gardener@0.1.15 prepare --dest my-garden --create --plant 0.1.12 --plant-package @cadence-garden/agentic-scrum --install
+npx -y @cadence-garden/gardener@0.1.16 prepare --dest my-garden --create --plant 0.1.12 --plant-package @cadence-garden/agentic-scrum --install
 cd my-garden
 npx cadence-gardener bootstrap
 npx cadence-gardener doctor
@@ -21,7 +21,7 @@ npx cadence-gardener role product-owner
 Or start with the Gardener alone and add Agentic Scrum later:
 
 ```
-npx -y @cadence-garden/gardener@0.1.15 prepare --dest my-garden --create --install
+npx -y @cadence-garden/gardener@0.1.16 prepare --dest my-garden --create --install
 cd my-garden
 npx cadence-gardener doctor
 npx cadence-gardener add agentic-scrum
@@ -168,18 +168,33 @@ npx cadence-gardener hooks config show     # writer, waivers in force, ignored e
   Gardener. Delegates get their own identity in their rules card instead.
 - **Doctor.** `doctor --project .` reports each layer's hook sets under that layer, with a
   warning when one is missing, changed or registered for an older version.
-- **Config is yours.** No assistant may change the hook config or the settings that register the
-  hooks: Assistant Base's config guard denies it, and denies assistants `hooks remove` and the
-  changing `hooks config` subcommands. Run them from your own terminal:
-  - `hooks config writer --session <id>` pins the sole writer (the session whose outward writes
-    pass); after that session is replaced, the denial it gets names the new id to pin;
-  - `hooks config waiver add soleWriter.allow --pattern <re> --expires <YYYY-MM-DD> --reason <text>`
-    (also `soleWriter.off`, `ownerAskGate.off`, `ownerAskGate.ownerHeld`), at most 90 days ahead;
-    `hooks config waiver remove <key> [--pattern <re>]`;
-  - `hooks config set rulesCard.writeChannel '"the Publisher ..."'` (also `unset`) for the plain
-    settings: `rulesCard`, `parentChannel`, `ticketChannel`, `soleWriter.channel`, `soleWriter.mcpServers`;
-  - `hooks config check` fails while an entry is ignored (no expiry or reason, or expired);
-    `hooks status` and `doctor` report it too.
+- **Config is yours: approve by one word.** No assistant changes the hook config or the settings
+  that register the hooks: Assistant Base's config guard denies it. An assistant proposes the
+  change instead, and you approve it with one word in chat, from the phone or the desktop:
+  - the assistant runs `hooks config propose <change>`; it prints one question with a code and the
+    exact change, such as `Hook change #a3f9: set writer folder workspaces/publisher-sole. Approve?`;
+  - the assistant asks you that question; you answer "yes", "ok" or the Russian "da" (with several
+    changes waiting, add the code);
+  - Assistant Base applies it only if the host recorded the word as typed by you, right after that
+    question, within 60 minutes; a message from another session, a task or CI event, a summary or
+    a scripted prompt never counts. `hooks config pending` lists what waits; `withdraw <code>`
+    drops a proposal.
+- **Changes:**
+  - `writer --dir <folder>`: the session started in that folder is the sole writer (the session
+    whose outward writes pass). The host fixes a session's folder when it starts, so a restarted
+    writer needs nothing from you. `hooks install` registers the hooks in the folder too, reading
+    the garden's config. `writer --session <id>` pins a session id instead;
+  - `waiver add soleWriter.allow --pattern <re> --expires <YYYY-MM-DD> --reason <text>` (also
+    `soleWriter.off`, `ownerAskGate.off`, `ownerAskGate.ownerHeld`), at most 90 days ahead;
+    `waiver remove <key> [--pattern <re>]`;
+  - `runner <file> --expires <YYYY-MM-DD> --reason <text>`: the file may start new model sessions
+    (the `claude` CLI), approved by its exact content; a changed file needs a new approval;
+  - `set rulesCard.writeChannel '"the Publisher ..."'` (also `unset`) for the plain settings:
+    `rulesCard`, `parentChannel`, `ticketChannel`, `soleWriter.channel`, `soleWriter.mcpServers`.
+- **Your terminal still works.** `hooks config <change>` without `propose` applies it at once from
+  your own terminal; assistants are denied it, and `hooks remove`.
+- **Check.** `hooks config check` fails while an entry is ignored (no expiry or reason, or
+  expired); `hooks status` and `doctor` report it too, with the waiting changes.
 - **Log.** Each hook decision is a line in `.cadence/hooks/events.jsonl`; each config change too.
 - **Plants.** A plant's own Gardener layer registers its own hooks the same way.
 

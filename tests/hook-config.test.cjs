@@ -8,8 +8,8 @@ const os = require('node:os');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 
-let hasBase = true; try { require.resolve('@cadence-garden/assistant-base/hooks/config-rules'); } catch { hasBase = false; }
-const needBase = !hasBase && process.env.CADENCE_REQUIRE_BASE !== '1' && 'Assistant Base 0.1.15 or later not installed';
+let hasBase = true; try { require.resolve('@cadence-garden/assistant-base/hooks/owner-approval'); } catch { hasBase = false; }
+const needBase = !hasBase && process.env.CADENCE_REQUIRE_BASE !== '1' && 'Assistant Base 0.1.16 or later not installed';
 
 test('hooks config: writer, waivers, check, status and doctor', {skip: needBase}, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hook-config-'));
@@ -47,7 +47,7 @@ test('hooks config: writer, waivers, check, status and doctor', {skip: needBase}
   const st = cli(['hooks', 'status']);
   assert.strictEqual(st.state, 'attention'); assert.strictEqual(st.config.problems.length, 2);
   const doc = cli(['doctor', '--project', root]);
-  assert.ok(doc.warnings.some(x => /soleWriter\.off is ignored: needs \{expires, reason\}; fix it with npx cadence-gardener hooks config/.test(x)), 'doctor warns');
+  assert.ok(doc.warnings.some(x => /soleWriter\.off is ignored: needs \{expires, reason\}; propose the fix with npx cadence-gardener hooks config propose/.test(x)), 'doctor warns');
   assert.strictEqual(doc.hooks.config.state, 'attention');
 
   assert.strictEqual(cli(['hooks', 'config', 'waiver', 'remove', 'soleWriter.off']).ok, true);
@@ -60,7 +60,40 @@ test('hooks config: writer, waivers, check, status and doctor', {skip: needBase}
   assert.match(cli(['hooks', 'config', 'set', 'soleWriter.off', 'true']).error, /not a plain setting/);
   assert.strictEqual(cli(['hooks', 'config', 'unset', 'rulesCard']).ok, true);
   assert.strictEqual(cfg().rulesCard, undefined);
-  assert.match(cli(['hooks', 'config', 'frobnicate']).error, /hooks config takes show, check, set/);
+  assert.match(cli(['hooks', 'config', 'frobnicate']).error, /hooks config takes show, check, pending, propose/);
   const log = fs.readFileSync(path.join(root, '.cadence', 'hooks', 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse).filter(l => l.hook === 'hooks-config');
   assert.ok(log.length >= 5 && log.every(l => l.decision === 'set' && l.reason));
+});
+
+test('hooks config propose: a pending change, its question, withdraw; writer folders get the hooks with --garden', {skip: needBase}, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hook-config-propose-'));
+  fs.writeFileSync(path.join(root, 'package.json'), '{"name":"g","private":true}');
+  const run = args => spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cadence-gardener.mjs'), ...args], {cwd: root, encoding: 'utf8', env: {...process.env, CADENCE_UNATTENDED: ''}});
+  const cli = args => JSON.parse(run(args).stdout);
+  const cfg = () => JSON.parse(fs.readFileSync(path.join(root, '.cadence', 'hooks', 'config.json'), 'utf8'));
+  assert.strictEqual(cli(['hooks', 'install', '--yes']).state, 'installed');
+  const p = cli(['hooks', 'config', 'propose', 'writer', '--dir', 'workspaces/publisher-sole']);
+  assert.strictEqual(p.state, 'proposed');
+  assert.match(p.question, /^Hook change #[0-9a-f]{4}: set writer folder workspaces\/publisher-sole\. Approve\?/);
+  assert.strictEqual(cfg().soleWriter, undefined, 'nothing applied before the word');
+  assert.deepStrictEqual(cli(['hooks', 'config', 'pending']).pending.map(x => x.code), [p.code]);
+  assert.deepStrictEqual(cli(['hooks', 'status']).config.pending.map(x => x.code), [p.code]);
+  assert.match(cli(['hooks', 'config', 'propose', 'waiver', 'add', 'soleWriter.off', '--expires', '2026-12-30']).error, /no reason/);
+  assert.match(cli(['hooks', 'config', 'propose', 'writer', '--dir', '../elsewhere']).error, /not a writer folder/);
+  assert.strictEqual(cli(['hooks', 'config', 'withdraw', p.code]).state, 'withdrawn');
+  assert.deepStrictEqual(cli(['hooks', 'config', 'pending']).pending, []);
+  // From the person's own terminal: the writer folder, then install registers the hooks there.
+  assert.deepStrictEqual(cli(['hooks', 'config', 'writer', '--dir', 'workspaces/publisher-sole']).writerDirs, ['workspaces/publisher-sole']);
+  const inst = cli(['hooks', 'install', '--yes']);
+  assert.ok(inst.writerFolders.some(w => w.folder === 'workspaces/publisher-sole' && w.state === 'installed'));
+  const ws = JSON.parse(fs.readFileSync(path.join(root, 'workspaces', 'publisher-sole', '.claude', 'settings.json'), 'utf8'));
+  const cmds = Object.values(ws.hooks).flat().flatMap(g => g.hooks.map(h => h.command));
+  assert.ok(cmds.length && cmds.every(c => c.includes('--garden "$CLAUDE_PROJECT_DIR/../.."')), 'writer folder hooks read the garden');
+  assert.ok(cmds.some(c => c.includes('sole-writer.cjs')) && cmds.some(c => c.includes('config-guard.cjs')));
+  const st = cli(['hooks', 'status']);
+  assert.ok(st.sets.some(s => s.folder === 'workspaces/publisher-sole' && s.state === 'ok'), 'status covers the writer folder');
+  // runner <file>: approved by content.
+  fs.writeFileSync(path.join(root, 'run.cjs'), "require('node:child_process').spawnSync('claude', ['-p', 'x']);\n");
+  const r = cli(['hooks', 'config', 'propose', 'runner', 'run.cjs', '--expires', new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), '--reason', 'Stand runner']);
+  assert.match(r.summary, /waiver claudeRunners\.allow for [0-9a-f]{64} until .* \(reason: Stand runner \(run\.cjs\)\)/);
 });
