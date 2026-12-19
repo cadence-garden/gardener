@@ -71,4 +71,10 @@ test('S3 a role reads everything it names, and brief returns the command that lo
   assert.strictEqual(first.role, 'senior-developer');
   assert.ok([...answers.values()].some(a => paths(a).some(p => p.includes('delivery-dev-pr-verify'))), 'the operation comes with it');
   assert.ok([...answers.keys()].some(c => c.endsWith('--text finish')));
+  // Asked with a context that is no operation of the role, the answer offers its operations: that command works too.
+  const hint = gardener(root, ['role', 'senior-developer', '--caller', 'gardener', '--contexts', 'execution.test']).json.operations;
+  const [, command, name] = hint.match(/with its name: (.*) --operation <name>\. Names: ([a-z0-9.-]+)/);
+  assert.strictEqual(command.replace(PREFIX, ''), 'role senior-developer --caller gardener');
+  const next = gardener(root, [...command.replace(PREFIX, '').split(' '), '--operation', name]);
+  assert.deepStrictEqual([next.status, next.json.ok], [0, true], next.stdout.slice(0, 300));
 });

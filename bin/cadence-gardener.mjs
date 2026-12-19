@@ -98,7 +98,7 @@ const showRole=(root,roleId)=>value=>{
  if(flags.full===true)return out(value);
  const contexts=contextFlags().contexts??[],own=(value.contextProfile?.catalog||[]).filter(m=>m.id.startsWith(roleId+'.')).flatMap(m=>m.triggers);
  const named=typeof flags.skill==='string'||contexts.some(c=>own.includes(c)||c.startsWith(roleId+'.'));
- const r=roleStart(value,{roleId,contexts,operations:named||ownRoleIds().includes(roleId)?[]:loadSkills(root).filter(s=>s.owner===roleId&&s.routable).map(s=>s.name),boundary:boundaryText(root),keep:recordsRuns(root)?['finish']:[],command:sameCommand(root),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
+ const r=roleStart(value,{roleId,contexts,operations:named||ownRoleIds().includes(roleId)?[]:loadSkills(root).filter(s=>s.owner===roleId&&s.routable).map(s=>s.name),boundary:boundaryText(root),keep:recordsRuns(root)?['finish']:[],command:sameCommand(root),plain:sameCommand(root,['--contexts']),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
  out(r,r.ok?0:1);
 };
 // `--operation <id>` is the one form for the operation of a task: a Skill of the role is loaded
