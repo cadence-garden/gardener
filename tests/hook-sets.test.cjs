@@ -92,3 +92,24 @@ test('the Gardener layer registers Assistant Base hooks; doctor reports them und
   const other = cli(['hooks', 'status']).identity;
   assert.deepStrictEqual([other.state, other.owner], ['other-layer', 'plant']);
 });
+
+test('hookFailure.config-guard: registered as onFailure only when the garden sets it, reported when it differs', async () => {
+  const h = await load(); const {root, pkg} = garden();
+  fs.writeFileSync(path.join(pkg, 'hooks', 'hooks.json'), JSON.stringify({set: 'demo', description: 'demo set', hooks: [
+    {id: 'config-guard', event: 'PreToolUse', matcher: 'Bash', script: 'hooks/a.cjs'}, {id: 'b', event: 'UserPromptSubmit', script: 'hooks/a.cjs'}]}));
+  const at = {project: root, packageDir: pkg, layer: 'L'}, file = path.join(root, '.cadence', 'hooks', 'config.json');
+  const set = v => fs.writeFileSync(file, JSON.stringify({hookFailure: v}));
+  const found = () => Object.values(settings(root).hooks).flat().flatMap(g => g.hooks).filter(x => x.onFailure).map(x => x.onFailure);
+  h.installHookSet({...at, yes: true});
+  assert.deepStrictEqual(found(), [], 'off by default');
+  assert.strictEqual(h.checkHookSet(at).state, 'ok');
+  set({'config-guard': 'block', b: 'block'});
+  assert.match(h.checkHookSet(at).warnings.join(), /^config-guard: what happens when the hook gives no answer differs/);
+  h.installHookSet({...at, yes: true});
+  assert.deepStrictEqual(found(), ['block'], 'the guard alone');
+  assert.strictEqual(h.checkHookSet(at).state, 'ok');
+  set({});
+  assert.strictEqual(h.checkHookSet(at).state, 'stale');
+  h.installHookSet({...at, yes: true});
+  assert.deepStrictEqual(found(), [], 'and off again');
+});
