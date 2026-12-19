@@ -225,49 +225,81 @@ Assistant Base's parent-channel hook, registered by `hooks install`.
 
 ## Outflow guard (optional, machine-local)
 
-A git `pre-push` hook that stops a push carrying something that must not leave. It checks
-exactly the outgoing commits.
+A git `pre-push` hook that stops a push carrying something that must not leave. It judges only
+the new commits of the push, and only in the repositories that you name. It stops what is
+certainly wrong:
 
-- **never-anywhere** terms block in every repository. Secret-shaped values (GitHub, npm,
+- **never-anywhere** terms, in each of those repositories. Secret-shaped values (GitHub, npm,
   Anthropic and AWS tokens, private keys) are always in this class.
-- **not-public** terms block only on a public remote. Public means GitHub visibility through
-  `gh`, cached; when the visibility is unknown, the remote counts as public.
+- **not-public** terms, when the repository is public. Public means GitHub visibility through
+  `gh`, cached; when the visibility is unknown, the repository counts as public.
 - **Identity and trailers.** Optionally, a fixed commit identity, and no trailers.
+
+It does not stop:
+- a repository that you did not name: there the guard does not even start;
+- a word that only contains a term: you see a warning line, and the push goes on;
+- a commit that the server already has.
 
 The package ships no terms. They come from your garden's `.cadence/guard/config.json`:
 
 ```json
-{"terms": [{"id": "employer", "pattern": "..."}], "termsFile": null,
+{"repositories": ["your-org/*"], "public": ["your-org/website"],
+ "terms": [{"id": "employer", "pattern": "..."}], "termsFile": null,
  "classes": {"never-anywhere": ["employer"], "not-public": [], "default": "not-public"},
- "identity": null, "noTrailers": false, "allowlist": {"path/suffix": ["exact line"]}}
+ "warn": [], "warnMatches": [], "identity": "Name <mail>", "noTrailers": false,
+ "passThrough": null, "allowlist": {"path/suffix": ["exact line"]}}
 ```
 
-How it behaves:
-- A block message names `file:line` and the category, never the term, and says how to fix it.
-- On its own failure the guard blocks the push (a blocked push can be retried) and logs why.
-  When `node` is missing, the shell hook writes the log line itself and exits with 127.
-- It then runs the repository's own `.git/hooks/pre-push`.
-- A global `core.hooksPath` would stop every repository's own hooks. So every other client-side
-  hook name (`pre-commit`, `commit-msg`, `post-checkout` and the rest) gets a pass-through
-  that runs the repository's own `.git/hooks/<name>` when there is one, with the same
-  arguments, input and result.
-- A trailer finding says: remove the trailer, and configure your agent not to add attribution
-  trailers.
+- `repositories`: GitHub names, `*` allowed. Without it the guard covers every repository of your
+  user account. This needs git 2.36 or later. A push from a clone that has no remote with such a
+  name, to an address typed by hand, is not covered.
+- `public`: repositories known to be public, so that nobody has to ask GitHub.
+- `termsFile`: one file or a list of files, relative to the garden. JSON holds the same entries as
+  `terms`; YAML holds entries with `id`, `term` and `regex`. An entry may carry `allowRepos`,
+  `allowIn` (path parts), and `allowFiles` with `allowExact` (exact texts in listed files).
+- `warn`: ids of terms that only give a warning. `warnMatches`: patterns; a match that fits one
+  only gives a warning, for example the bare folder name in an example path.
+- `passThrough`: see below.
 
-The guard is off until you install it. `guard install` sets `core.hooksPath` for every repository
-of your user account, so it asks first. It writes to git's second global file, by default
-`~/.config/git/config`, because some tools rewrite `~/.gitconfig` and would drop the setting:
+**A stop tells you how to go on.** It names the commit, `file:line` and the category, never the term,
+and gives the git command that corrects it.
+
+**Check early.** The same check runs before a commit or a hand-over, without a push:
 
 ```
-npx cadence-gardener guard install          # shows the plan
-npx cadence-gardener guard install --yes    # copies the hooks to .cadence/guard/hooks and sets core.hooksPath
+npx cadence-gardener guard check --repo <clone>   # the staged change and the commits the remote lacks
+```
+
+`--base` and `--head` choose other commits, `--remote` another remote. It exits with 1 when a push would stop.
+
+**When the guard itself fails**, or takes too long (`timeoutSeconds`, 30 for one git call), it tries once
+more. Then a push to a public repository waits, because it cannot be taken back. Every other
+push goes on with a warning and a log line. The same holds when `node` is missing. Without
+`repositories`, every push waits in that case.
+
+**Your repositories' own hooks keep running.** The guard then runs the repository's own
+`.git/hooks/pre-push`. `core.hooksPath` would stop the other hooks (`pre-commit`, `commit-msg` and
+the rest), so each name gets a pass-through that runs the repository's own hook when there is one.
+Each pass-through costs a little time at every commit. If you know which hooks your
+repositories have, list them in `passThrough`, or `[]` for none; a push then names an own hook that was
+left out.
+
+The guard is off until you install it, and it asks first. It writes to git's second global file,
+by default `~/.config/git/config`, because some tools rewrite `~/.gitconfig` and would drop the setting.
+With `repositories`, it writes one include per remote address, and the hooks folder itself is set
+in the garden's `.cadence/guard/git.config`:
+
+```
+npx cadence-gardener guard install          # shows the plan and every git setting
+npx cadence-gardener guard install --yes    # copies the hooks to .cadence/guard/hooks and switches the guard on
 npx cadence-gardener guard status           # what git really uses, and from which file
-npx cadence-gardener guard remove --yes
+npx cadence-gardener guard remove --yes     # switches it off
 ```
 
-If `core.hooksPath` already points somewhere else, the guard does not replace it without
-`--replace`. Git's `--no-verify` skips the guard. `cadence-gardener doctor` reports the guard as
-`active`, `outdated` or `off`, and warns when a garden that set it up has it off.
+After a change of `repositories`, `public` or `passThrough`, run `guard install --yes` again. If
+`core.hooksPath` already points somewhere else, the guard does not replace it without
+`--replace`. Git's `--no-verify` skips the guard. In a garden that set the guard up,
+`cadence-gardener doctor` reports it as `active`, `outdated` or `off`, and warns when it is off.
 
 ## Your own assistants and skills
 
