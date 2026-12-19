@@ -141,6 +141,24 @@ test('the named commands keep the flags of the call, and the moments every work 
   assert.strictEqual(run(words(later(one.by_need).find(l => l.name === 'results').command)).code, 0);
 });
 
+test('a daily update check that could not finish says so once, with the command that repeats it', {skip: needBase}, t => {
+  // This garden has no lock file, so its check cannot finish, like one without a reachable registry.
+  const run = runner(garden(t)), first = run(START);
+  assert.match(first.j.update_check, /could not finish, so it is unknown whether a newer version exists\..* run: npm run gardener -- updates --check$/);
+  assert.ok(first.s.length <= 24001, first.s.length + ' characters');
+  const again = run(words(first.j.update_check.split('run: ')[1]));
+  assert.deepStrictEqual([again.code, again.j.state], [0, 'check-unavailable']);
+  assert.ok(!('update_check' in run(START).j), 'later on the same day nothing is said again');
+});
+
+test('the notice of an available update changes no text and no later part, however long it is', async () => {
+  const {conductStart} = await import('../lib/conduct-start.mjs'), file = (name, length) => ({path: name, layer: 'base', content: `# ${name}\n\n` + 'A rule of this text.\n\n'.repeat(length / 22)});
+  const value = {resources: [file('role-boundary.md', 2000), file('a.md', 9000), file('b.md', 14000), file('c.md', 20000)]}, options = {head: {identity: {identity: 'x'}, rest: {}}, asked: ['work.start'], boundary: value.resources[0], run: 'cmd', command: 'cmd --contexts work.start'};
+  const read = once => { const parts = [conductStart(value, {...options, once})]; for (let m; (m = /--from (\d+) --of (\w+)$/.exec(parts.at(-1).last || ''));) parts.push(conductStart(value, {...options, from: Number(m[1]), of: m[2]})); return parts; };
+  const texts = parts => parts.flatMap(p => p.resources).map(r => r.content).join('');
+  for (const length of [300, 4000, 9000]) { const parts = read({update_check: 'x'.repeat(length)}); for (const p of parts) assert.ok(p.ok && JSON.stringify(p).length <= 24000, `${length}: ${p.error || JSON.stringify(p).length}`); assert.strictEqual(texts(parts), texts(read({}))); }
+});
+
 test('a broken mode of the project shows at the start, and the default says nothing', {skip: needBase}, t => {
   const root = garden(t), run = runner(root);
   assert.ok(!('operatingMode' in run(START).j));
