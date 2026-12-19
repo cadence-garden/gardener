@@ -28,3 +28,16 @@ test('never wait, ask once, answer delegates', () => {
   assert.match(read('bootstrap/core.md'), /ask once/i);
   assert.match(read('bootstrap/references/orient-and-report.md'), /Do not repeat an open question in later turns/);
 });
+
+test('a yes is never widened, and doubt counts as irreversible', () => {
+  const t = read('bootstrap/references/orient-and-report.md');
+  assert.match(t, /a yes to one release is that release/);
+  assert.match(t, /In doubt, a step counts as irreversible/);
+  assert.match(read('bootstrap/references/daily-updates.md'), /Only the owner's own words create a standing permission/);
+});
+
+test('setup texts bring back no location or routine install stop', () => {
+  for (const f of ['bootstrap/skills/create-garden/SKILL.md', 'bootstrap/skills/plant/SKILL.md', 'bootstrap/references/working-guide.md']) {
+    for (const r of [/approval of that location/i, /location approval/i, /ask for explicit confirmation before installing/i, /confirm with the user, then run/i]) assert.doesNotMatch(read(f), r, f);
+  }
+});

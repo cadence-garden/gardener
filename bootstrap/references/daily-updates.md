@@ -10,7 +10,8 @@ handle midnight and daylight-saving transitions.
 
 Present `update_check.message` when updates are available, including each
 current → available version, concise registry-backed changes and the restart
-impact. When the project records a standing permission for updates, install the offer without asking only when all of
+impact. Only the owner's own words create a standing permission for updates, and its
+record quotes them. When the project has one, install the offer without asking only when all of
 these hold: it meets the permission's conditions, the project's acceptance checks passed
 for these exact versions, and the current files and lock are kept as the way back. Then
 run `doctor` and the project's own checks; when one fails, restore the kept files and
@@ -49,7 +50,8 @@ lifecycle scripts disabled. Dependency groups and unrelated override data stay
 preserved. Existing ambiguous nested Cadence overrides, workspaces and shrinkwrap
 resolution require a separate reviewed plan and are not automatically changed.
 Readback must match approved versions and integrity identities. Partial installation remains an
-explicit inspect-before-retry result; no automatic rollback or service restart.
+explicit inspect-before-retry result; the command itself rolls nothing back and restarts
+no service. Restoring the kept files after a failed check is the Gardener's step.
 
 ## Major upgrade notice
 
