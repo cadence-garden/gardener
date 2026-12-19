@@ -138,3 +138,12 @@ test('the real commands, in a garden without a process: role reads whole, and br
   assert.strictEqual(run('role interpreter --operation no.such').j.ok, false);
   assert.deepStrictEqual([run('brief interpreter --operation no.such').j.ok, run('brief nobody').j.ok], [false, false]);
 });
+
+test('without an operation the answer opens with the tasks of the role, each with its whole command', async () => {
+  const {roleStart} = await lib(), v = await selected(), o = options({command: 'cmd role qa --contexts execution.test', plain: 'cmd role qa', operations: ['qa-verify', 'qa.docs.requested']});
+  const parts = follow(roleStart, v, o);
+  assert.deepStrictEqual(Object.keys(parts[0]).slice(0, 3), ['task', 'task_commands', 'first']);
+  assert.match(parts[0].task, /^Is your task one of these\? Then run its command now/);
+  assert.deepStrictEqual(parts[0].task_commands, ['cmd role qa --operation qa-verify', 'cmd role qa --operation qa.docs.requested']);
+  for (const other of [...parts.slice(1), roleStart(v, {...o, operations: []}), roleStart(v, {...o, text: 'cards'})]) assert.strictEqual(other.task, undefined, 'only at the start, and only when there is something to choose');
+});

@@ -73,11 +73,33 @@ test('S3 a role reads everything it names, and brief returns the command that lo
   assert.ok([...answers.values()].some(a => paths(a).some(p => p.includes('delivery-dev-pr-verify'))), 'the operation comes with it');
   assert.ok([...answers.keys()].some(c => c.endsWith('--text finish')));
   // Asked with a context that is no operation of the role, the answer offers its operations: that command works too.
-  const hint = gardener(root, ['role', 'senior-developer', '--caller', 'gardener', '--contexts', 'execution.test']).json.operations;
-  const [, command, name] = hint.match(/with its name: (.*) --operation <name>\. Names: ([a-z0-9.-]+)/);
-  assert.strictEqual(command.replace(PREFIX, ''), 'role senior-developer --caller gardener');
-  const next = gardener(root, [...command.replace(PREFIX, '').split(' '), '--operation', name]);
+  const hint = gardener(root, ['role', 'senior-developer', '--caller', 'gardener', '--contexts', 'execution.test']).json.task_commands;
+  for (const command of hint) assert.match(command.replace(PREFIX, ''), /^role senior-developer --caller gardener --operation [a-z0-9.-]+$/);
+  const next = gardener(root, hint.at(-1).replace(PREFIX, '').split(' '));
   assert.deepStrictEqual([next.status, next.json.ok], [0, true], next.stdout.slice(0, 300));
+});
+
+test('S3 every task that a role offers loads, and each own module it can run is offered', {skip}, async () => {
+  const at = file => import(require('node:url').pathToFileURL(path.join(root, 'node_modules', '@cadence-garden', 'gardener', 'lib', file)).href);
+  const {loadInstalledPlant} = await at('plant-package.mjs'), {roleOperations} = await at('registry.mjs');
+  const plant = loadInstalledPlant(root), skills = new Map(plant.capabilities().map(c => [c.id, c]));
+  // The packages are checked once; `role` checks them again for every call.
+  assert.ok(plant.verify().valid);
+  const load = o => plant.resolveRole({consumer: root, profile: 'contextual', ...o});
+  let offered = 0;
+  for (const {id: roleId} of plant.roles()) {
+    const modules = load({roleId}).contextProfile.catalog.filter(m => m.id.startsWith(roleId + '.'));
+    const names = roleOperations(root, roleId, modules);
+    for (const name of names) {
+      const c = load(skills.has(name) ? {roleId, capabilityId: name} : {roleId, contexts: [name]});
+      const own = modules.filter(m => m.triggers.includes(name)).map(m => m.id);
+      assert.ok(skills.has(name) ? c.resources.some(r => r.path === skills.get(name).entry) : own.some(m => c.contextProfile.selected.includes(m)), roleId + ' ' + name);
+      offered++;
+    }
+    for (const m of modules) if (!m.triggers.some(t => names.includes(t))) assert.ok(m.triggers.some(t => skills.has(t)), roleId + ' does not offer ' + m.id);
+  }
+  assert.ok(offered > 40, offered + ' tasks offered');
+  assert.ok(roleOperations(root, 'senior-developer').includes('delivery-dev-story-implement'), 'an internal Skill is offered too');
 });
 
 test('S4 the command on the rules card of a helper loads its role with exactly the operation of the brief', {skip}, () => {
