@@ -10,7 +10,8 @@ import {prepare,suggestDest} from '../lib/prepare.mjs';
 import {createGarden,spawnNpm} from '../lib/garden.mjs';
 import {bootstrap,discover,children,delegate,modeReceipt} from '../lib/project.mjs';
 import {projectMode} from '../lib/plant-package.mjs';
-import {loadSkills,loadTaskContext,loadInstalledContext,loadDelegateContext} from '../lib/registry.mjs';
+import {loadSkills,loadTaskContext,loadInstalledContext,loadDelegateContext,projectAdditions} from '../lib/registry.mjs';
+import {notLoaded} from '../lib/contextual-conduct.mjs';
 import {route,extensionIntent} from '../lib/route.mjs';
 import {outputPreflight} from '../lib/output-preflight.mjs';
 import {previewWorkspaceImport,applyWorkspaceImport} from '../lib/workspace-import.mjs';
@@ -213,8 +214,8 @@ try{
   else if(command==='conduct')(()=>{
    const u=unattended(),x=executionModeState({root,unattended:u.active}),c=loadInstalledContext(root,contextFlags());
    if(flags.catalog!==undefined)return read(root,{ok:true,boundaries:BOUNDARIES,catalog:fullCatalog(c,flags.catalog)},{key:'catalog'});
-   const bare=flags.contexts===undefined;
-   const value={identity:IDENTITY,...(x.active||u.active?{active_rules:activeRules(x,u)}:{}),boundaries:BOUNDARIES,route:ROUTE,...(x.active?{execution_mode:x}:{}),...(u.active?{unattended:u}:{}),...(bare?{next:CONDUCT_NEXT}:{loaded:conductLoaded(c)}),ok:true,mode:modeReceipt(root,projectMode(root)),operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),...conductIndex(c),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)};
+   const bare=flags.contexts===undefined,missing=bare?[]:notLoaded(contextFlags().contexts,c.contextProfile.catalog,c.contextProfile.selected||[],(c.roleCatalog||[]).map(r=>r.id));
+   const value={identity:IDENTITY,...(x.active||u.active?{active_rules:activeRules(x,u)}:{}),boundaries:BOUNDARIES,route:ROUTE,...(x.active?{execution_mode:x}:{}),...(u.active?{unattended:u}:{}),...(bare?{next:CONDUCT_NEXT}:{...(missing.length?{not_loaded:missing}:{}),loaded:conductLoaded(c)}),ok:true,mode:modeReceipt(root,projectMode(root)),operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),...conductIndex(c),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)};
    return read(root,value,{pointers:bare});
   })();
   // Migration: move this garden to @cadence-garden/gardener (lib/bridge.mjs).
@@ -244,7 +245,7 @@ try{
   else if(command==='role'){
    if(positional.length!==1)throw Error('role requires one installed role ID.');
    // Gardener-owned roles (agents/<id>) resolve with their Base layer from the installed Assistant Base.
-   if(ownRoleIds().includes(positional[0])){let plant=null,plantError=null;try{plant=isGardenerOnlyGarden(root)?gardenerLayer():loadInstalledPlant(root);}catch(error){plantError=error.message;}read(root,{ok:true,...resolveGardenerRole(root,{roleId:positional[0],contexts:contextFlags().contexts??[],plant,plantError,assistantBase:assistantBaseInstall(root)})});}
+   if(ownRoleIds().includes(positional[0])){let plant=null,plantError=null;try{plant=isGardenerOnlyGarden(root)?gardenerLayer():loadInstalledPlant(root);}catch(error){plantError=error.message;}read(root,{ok:true,...resolveGardenerRole(root,{roleId:positional[0],contexts:contextFlags().contexts??[],plant,plantError,assistantBase:assistantBaseInstall(root),additions:projectAdditions(root)})});}
    else withCaller(root,positional[0],()=>loadInstalledContext(root,{roleId:positional[0],...roleFlags()}));
   }
   else if(command==='interface'){if(positional.length!==1)throw Error('interface requires one installed role ID.');withCaller(root,positional[0],()=>loadInstalledContext(root,{roleId:positional[0],...roleFlags(),profile:'contextual',interfaceOnly:true}));}
