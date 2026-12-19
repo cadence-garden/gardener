@@ -26,12 +26,12 @@ import {hookConfig} from '../lib/hook-config.mjs';
 import {guardCommand} from '../lib/guard.mjs';
 import {IDENTITY,CONDUCT_NEXT} from '../lib/identity.mjs';
 import {checkCaller} from '../lib/callers.mjs';
-import {BOUNDARIES,ROUTE,conductIndex,fullCatalog,fit} from '../lib/conduct-view.mjs';
+import {BOUNDARIES,ROUTE,activeRules,conductIndex,fullCatalog,fit} from '../lib/conduct-view.mjs';
 import {addExtension,catalog as extensionCatalog} from '../lib/add-extension.mjs';
 import {bridgeStatus,preflight,runBridge,PENDING_ACTION,PENDING_FILE,OLD_GARDENER,NEW_GARDENER} from '../lib/bridge.mjs';
 import {plantState,plantDrift} from '../lib/plant-state.mjs';
 import {effectivePreferences,gardenCopy,receivePreferences} from '../lib/preferences.mjs';
-import {delegateTask,confirmQueued,recordEvent,relayAnswer,trackedState,rebuildState,forwardAreaHop,resumeOnStub,escalateToHuman,listOpenQuestionCards,clearHumanMark,closeQuestionCard,getQuestionCard,recordBreach,replacementTicket} from '../lib/assignment.mjs';
+import {delegateTask,chooseRecipient,confirmQueued,recordEvent,relayAnswer,trackedState,rebuildState,forwardAreaHop,resumeOnStub,escalateToHuman,listOpenQuestionCards,clearHumanMark,closeQuestionCard,getQuestionCard,recordBreach,replacementTicket} from '../lib/assignment.mjs';
 import {verifyResult,recordCommentLink,requestRevision,answerAcceptanceQuestion} from '../lib/acceptance.mjs';
 import {ownRoleIds,resolveGardenerRole,assistantBaseInstall} from '../lib/role.mjs';
 import {loadInstalledPlant} from '../lib/plant-package.mjs';
@@ -58,6 +58,21 @@ const contextFlags=()=>({...(flags.profile!==undefined?{profile:flags.profile}:{
 const callerOf=(root,roleId)=>{
  if(typeof roleId!=='string'||ownRoleIds().includes(roleId)||isGardenerOnlyGarden(root))return null;
  return checkCaller(root,loadInstalledPlant(root).roles().find(r=>r.id===roleId),{caller:flags.caller});
+};
+// The role a ticket really goes to: the named recipient, or the owner its document, resource or
+// path resolves to. Names are compared as people write them ("Instance CRUD", "instance_crud").
+const roleKey=name=>String(name).trim().toLowerCase().replace(/[\s_-]+/g,'-');
+const recipientRole=(root,ticket)=>{
+ if(!ticket||typeof ticket!=='object'||isGardenerOnlyGarden(root))return null;
+ let r;try{r=chooseRecipient(root,ticket).recipient;}catch{return null;} // delegateTask reports it
+ const names=[r?.name,r?.id,r?.gardener].filter(n=>typeof n==='string'||typeof n==='number').map(roleKey);
+ return loadInstalledPlant(root).roles().find(x=>names.includes(roleKey(x.id)))?.id??null;
+};
+// `route` answers `publish` for a plain outside write. A garden without that role says so.
+const withPublisher=(root,r)=>{
+ if(r.action!=='publish')return r;
+ const installed=!isGardenerOnlyGarden(root)&&loadInstalledPlant(root).roles().some(x=>x.id===r.owner);
+ return installed?{...r,command:'npm run gardener -- delegate-context '+r.owner}:{...r,owner:'gardener',run_by:'gardener',unavailable:r.owner,meta:{why:`${r.owner} is not installed in this garden: prepare the exact text and its target, say that the write needs ${r.owner}, and do not write it yourself`}};
 };
 const withCaller=(root,roleId,load)=>{const c=callerOf(root,roleId);if(c&&!c.ok)out(c,1);else out({ok:true,...(c?{callerCheck:c.callerCheck}:{}),...load()});};
 const roleFlags=()=>({...contextFlags(),capabilityId:typeof flags.skill==='string'?flags.skill:undefined,...(flags.flow!==undefined?{flowId:flags.flow}:{})});
@@ -180,14 +195,14 @@ try{
    if(action==='config'){const r=hookConfig(root,packageDir,{args:positional.slice(1),flags});out(r,r.ok?0:1);}
    else{const u=unattended();out(gardenerHooks(root,{action,yes:flags.yes===true,unattended:u,park:spec=>park(root,u,spec)}));}}
   else if(command==='guard'){const r=guardCommand(root,{action:positional[0]||'status',yes:flags.yes===true,replace:flags.replace===true});out(r,r.ok?0:1);}
-  // Identity first, then an active test mode, then an active unattended rule: the assistant reads them before any module or status.
+  // Identity first, then one line per active mode (test, unattended), the boundaries and the route command; the full mode rules follow, before any module or status.
   // The hard boundaries and the route command follow within the first part of the output; the
   // texts come before the module index (lib/conduct-view.mjs).
   else if(command==='conduct')(()=>{
    const u=unattended(),x=executionModeState({root,unattended:u.active}),c=loadInstalledContext(root,contextFlags());
    if(flags.catalog!==undefined)return out({ok:true,boundaries:BOUNDARIES,catalog:fullCatalog(c,flags.catalog)});
    const bare=flags.contexts===undefined;
-   const value={identity:IDENTITY,...(x.active?{execution_mode:x}:{}),...(u.active?{unattended:u}:{}),...(bare?{next:CONDUCT_NEXT}:{loaded:conductLoaded(c)}),boundaries:BOUNDARIES,route:ROUTE,ok:true,mode:modeReceipt(root,projectMode(root)),operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),...conductIndex(c),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)};
+   const value={identity:IDENTITY,...(x.active||u.active?{active_rules:activeRules(x,u)}:{}),boundaries:BOUNDARIES,route:ROUTE,...(x.active?{execution_mode:x}:{}),...(u.active?{unattended:u}:{}),...(bare?{next:CONDUCT_NEXT}:{loaded:conductLoaded(c)}),ok:true,mode:modeReceipt(root,projectMode(root)),operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),...conductIndex(c),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)};
    return out(bare?fit(value):value);
   })();
   // Migration: move this garden to @cadence-garden/gardener (lib/bridge.mjs).
@@ -228,7 +243,7 @@ try{
    else{const ticket=selectedJson(root,flags.spec);const r=ticket?.preferences===undefined?{ok:true,...effectivePreferences(root),gardenCopy:{status:'not-in-ticket'}}:receivePreferences(root,ticket.preferences);out(r,r.ok?0:1);}
   }
   else if(command==='garden-preferences'){const ticket=selectedJson(root,flags.spec);const r=ticket?.preferences===undefined?{ok:false,status:'returned-unexecuted',missing:['preferences'],writes:[]}:gardenCopy(root,ticket.preferences,{check:Boolean(flags.check)});out(r,r.ok?0:1);}
-  else if(command==='delegate-task'){const ticket=selectedJson(root,flags.spec),c=typeof ticket?.recipient==='string'?callerOf(root,ticket.recipient):null,r=c&&!c.ok?{...c,requestId:ticket.requestId}:delegateTask({project:root,ticket,testMode:executionModeState(),...(typeof flags.parent==='string'?{parent:selectedJson(root,flags.parent)}:{})});out(c?.ok?{...r,callerCheck:c.callerCheck}:r,r.ok?0:1);}
+  else if(command==='delegate-task'){const ticket=selectedJson(root,flags.spec),c=callerOf(root,recipientRole(root,ticket)),r=c&&!c.ok?{...c,requestId:ticket.requestId}:delegateTask({project:root,ticket,testMode:executionModeState(),...(typeof flags.parent==='string'?{parent:selectedJson(root,flags.parent)}:{})});out(c?.ok?{...r,callerCheck:c.callerCheck}:r,r.ok?0:1);}
   else if(command==='delegate-confirm'){const r=confirmQueued({project:root,requestId:flags['request-id'],receiver:flags.receiver,assignment:flags.assignment,confirmedAt:flags['confirmed-at'],evidence:typeof flags.evidence==='string'?flags.evidence:undefined});out(r,r.ok?0:1);}
   // Intake as code: a delegate's question needs sources_checked with the handoff read; the handoff answers what it holds.
   else if(command==='assignment-event'){const spec=selectedJson(root,flags.spec),r=intakeEvent({project:root,requestId:spec.requestId,event:spec.event,...(typeof flags['run-id']==='string'?{runId:flags['run-id']}:{})});out(r,r.ok?0:1);}
@@ -273,7 +288,7 @@ try{
      if(u.active){const p=park(root,u,{question:'Add '+ext.id+' ('+ext.package+')? It downloads and installs code; run cadence-gardener add '+ext.id+' --yes to agree.',item:ext.package,owner:'user',options:['add','do not add'],source:'route'});routeOut({ok:true,request,...r,consent:'parked',asked:false,parked:p.entry,report:u.report,writes:p.writes,setup:setup(root)});}
      else routeOut({ok:true,request,...r,setup:setup(root)});
     }else{
-    const r=route(request,loadSkills(root));
+    const r=withPublisher(root,route(request,loadSkills(root)));
     // Unattended: the router's question is parked in the run report; the run goes on without it.
     if(u.active&&r.action==='ask'){const question=r.meta?.question||'Which flow should handle this request: '+JSON.stringify(request)+'?';const p=park(root,u,{question,item:r.refs?.map(x=>x.key||x.item||'#'+x.number).join(', ')||null,owner:'user',options:(r.candidates||[]).map(c=>c.skill),source:'route'});routeOut({ok:true,request,...r,action:'park',asked:false,parked:p.entry,report:u.report,writes:p.writes,setup:setup(root)});}
     else routeOut({ok:true,request,...r,setup:setup(root)});

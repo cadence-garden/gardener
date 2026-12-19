@@ -29,16 +29,19 @@ const conduct = (root, args = [], env = {}) => spawnSync(process.execPath, [path
 
 test('the boundaries, Publisher first, and the route command are in the first part of every receipt', {skip: needBase}, t => {
   const root = garden(t);
-  for (const args of [[], ['--profile', 'contextual', '--contexts', 'request.receive,task.delegate,work.accept']]) {
-    const s = conduct(root, args);
-    assert.strictEqual(JSON.parse(s).ok, true, s.slice(0, 300));
-    for (const text of ['Only Publisher writes to providers', 'never call a role marked as called only by Publisher', 'Never bypass a denial', 'gardener -- route']) {
-      const at = s.indexOf(text);
-      assert.ok(at > 0 && at < FIRST_PART, `${args.join(' ') || 'default'}: "${text}" at ${at}`);
+  const contexts = ['--profile', 'contextual', '--contexts', 'request.receive,task.delegate,work.accept'];
+  const unattended = {CADENCE_UNATTENDED: '1', CADENCE_RUN_ID: 'night'}, testMode = {CADENCE_EXECUTION_MODE: 'test', CADENCE_TEST_RUN: 'run'};
+  for (const args of [[], contexts]) for (const [mode, env] of Object.entries({normal: {}, unattended, test: testMode, both: {...unattended, ...testMode}})) {
+    const s = conduct(root, args, env), c = JSON.parse(s);
+    assert.strictEqual(c.ok, true, s.slice(0, 300));
+    const texts = [...c.boundaries, c.route, ...(c.active_rules || [])];
+    assert.strictEqual((c.active_rules || []).length, {normal: 0, unattended: 1, test: 1, both: 2}[mode]);
+    assert.match(c.boundaries[0], /^Only Publisher writes to providers .* never call a role marked as called only by Publisher/);
+    for (const text of texts) {
+      const at = s.indexOf(JSON.stringify(text).slice(1, -1));
+      assert.ok(at > 0 && at + text.length < FIRST_PART, `${mode}, ${args.length ? 'with contexts' : 'default'}: "${text.slice(0, 40)}" ends at ${at + text.length}`);
     }
   }
-  const night = conduct(root, [], {CADENCE_UNATTENDED: '1', CADENCE_RUN_ID: 'night', CADENCE_EXECUTION_MODE: 'test', CADENCE_TEST_RUN: 'run'});
-  assert.ok(night.indexOf('Only Publisher writes') < night.indexOf('"resources"'), 'also before the texts in an unattended test run');
 });
 
 test('the default receipt stays below the size at which a host stores it, also with long project instructions', {skip: needBase}, async t => {

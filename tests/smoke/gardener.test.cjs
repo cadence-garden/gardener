@@ -51,7 +51,8 @@ test('G1 a Gardener-only garden talks: conduct and the Gardener role work with n
   assert.deepStrictEqual(c.unattended, {active: false});
   const night = run(['conduct'], {env: fx.env, extra: {CADENCE_UNATTENDED: '1', CADENCE_RUN_ID: 'only-night'}}).json;
   assert.deepStrictEqual([night.ok, night.unattended.active, night.unattended.runId], [true, true, 'only-night']);
-  assert.deepStrictEqual(Object.keys(night).slice(0, 2), ['identity', 'unattended'], 'an active unattended rule comes right after the identity');
+  assert.deepStrictEqual(Object.keys(night).slice(0, 5), ['identity', 'active_rules', 'boundaries', 'route', 'unattended'], 'an active unattended rule comes right after the identity, its details after the boundaries');
+  assert.match(night.active_rules.join(' '), /^Unattended run: never ask the user/);
   const role = run(['role', 'gardener']).json;
   assert.deepStrictEqual([role.ok, role.role], [true, 'gardener']);
   const po = run(['role', 'product-owner']).json;
@@ -64,7 +65,8 @@ test('T1 test mode: conduct reports it right after the identity; delegate-task r
   const fx = effects(), testEnv = {CADENCE_EXECUTION_MODE: 'test', CADENCE_TEST_RUN: 't1-run'};
   const c = run(['conduct'], {env: fx.env, extra: testEnv}).json;
   assert.strictEqual(c.ok, true, JSON.stringify(c).slice(0, 400));
-  assert.deepStrictEqual(Object.keys(c).slice(0, 2), ['identity', 'execution_mode'], 'an active test mode comes right after the identity');
+  assert.deepStrictEqual(Object.keys(c).slice(0, 5), ['identity', 'active_rules', 'boundaries', 'route', 'execution_mode'], 'an active test mode comes right after the identity, its details after the boundaries');
+  assert.match(c.active_rules.join(' '), /^Test mode: make no writes/);
   assert.deepStrictEqual([c.execution_mode.mode, c.execution_mode.runId, c.execution_mode.module, c.execution_mode.trigger], ['test', 't1-run', 'base-assistant.test-mode', 'execution.test']);
   assert.match(c.execution_mode.rule, /Route by reading only/);
   assert.strictEqual(c.execution_mode.load, 'cadence-gardener role <your role id> --contexts execution.test');
@@ -75,7 +77,8 @@ test('T1 test mode: conduct reports it right after the identity; delegate-task r
   assert.strictEqual(loaded.json.ok, true, loaded.stdout.slice(0, 300));
   assert.match(loaded.stdout, /Base Assistant \u00b7 Test mode|test-mode\.md/, 'the role command resolves the Base test-mode module');
   const both = run(['conduct'], {env: fx.env, extra: {...testEnv, CADENCE_UNATTENDED: '1', CADENCE_RUN_ID: 't1-night'}}).json;
-  assert.deepStrictEqual(Object.keys(both).slice(0, 3), ['identity', 'execution_mode', 'unattended']);
+  assert.deepStrictEqual(Object.keys(both).slice(0, 6), ['identity', 'active_rules', 'boundaries', 'route', 'execution_mode', 'unattended']);
+  assert.strictEqual(both.active_rules.length, 2);
   assert.strictEqual(run(['conduct'], {env: fx.env}).json.execution_mode, undefined, 'outside test mode conduct carries no execution_mode block');
   const noRun = run(['conduct'], {env: fx.env, extra: {CADENCE_EXECUTION_MODE: 'test'}}).json;
   assert.match(noRun.execution_mode.blocked, /CADENCE_TEST_RUN is missing/);

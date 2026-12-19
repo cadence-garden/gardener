@@ -38,7 +38,7 @@ test('a pinned writer session is verified; any other session is refused, with th
   assert.match((await check(root, ROLE, {env: {CLAUDE_CODE_HOST_SESSION_ID: 'w1'}})).callerCheck.status, /^verified/);
   const other = await check(root, ROLE, {caller: 'publisher', env: {CLAUDE_CODE_HOST_SESSION_ID: 'x'}});
   assert.strictEqual(other.ok, false);
-  assert.strictEqual(other.next.only_if_you_are, undefined, 'the flag would not help, so it is not offered');
+  assert.match(other.next.only_if_you_are.publisher, /^after a restart, propose the re-pin .* hooks config propose writer --session x$/, 'the flag would not help; the re-pin does');
   assert.strictEqual((await check(root, ROLE, {caller: 'publisher', env: {}})).callerCheck.status, DECLARED, 'a host that gives no session id proves nothing');
 });
 
@@ -55,4 +55,43 @@ test('the writer setting is evidence for the sole writer only, and a broken conf
   assert.strictEqual((await check(root, role, {env: {CLAUDE_CODE_HOST_SESSION_ID: 'w1'}})).ok, false);
   assert.strictEqual((await check(root, role, {caller: 'qa', env: {CLAUDE_CODE_HOST_SESSION_ID: 'x'}})).callerCheck.status, DECLARED);
   await assert.rejects(check(project(t, '{'), ROLE, {caller: 'publisher', env: {}}), /hooks\/config\.json/);
+});
+
+// One table for both: the hook that stops the write and the check that refuses the role.
+let hook = null; try { hook = require(path.join(path.dirname(require.resolve('@cadence-garden/assistant-base/package.json')), 'hooks', 'sole-writer.cjs')); } catch {}
+test('the caller check and the sole-writer hook name the same writer', {skip: !hook && process.env.CADENCE_REQUIRE_BASE !== '1' && 'Assistant Base not installed'}, async t => {
+  const {writerEvidence} = await import('../lib/callers.mjs');
+  const later = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10), past = '2020-01-01';
+  const sessions = {writerSessions: ['pinned']}, dirs = {writerDirs: ['writer']}, off = expires => ({off: {expires, reason: 'a test of the waiver'}});
+  const table = [
+    // soleWriter, host session id, own session id, start folder, is
+    [undefined, 'a', 'b', null, 'unknown'],
+    [sessions, 'pinned', 'b', null, 'writer'],
+    [sessions, 'a', 'pinned', null, 'writer'],
+    [sessions, undefined, 'pinned', null, 'writer'],
+    [sessions, 'a', 'b', null, 'other'],
+    [sessions, 'a', 'b', '.', 'other'],
+    [{...sessions, ...off(later)}, 'a', 'b', null, 'unknown'],
+    [{...sessions, ...off(past)}, 'a', 'b', null, 'other'],
+    [{...sessions, off: true}, 'a', 'b', null, 'other'],
+    [dirs, 'a', 'b', 'writer', 'writer'],
+    [dirs, 'a', 'b', '.', 'other'],
+    [dirs, 'a', 'b', 'writer/sub', 'other'],
+    [{...dirs, ...off(later)}, 'a', 'b', '.', 'unknown'],
+    [{...sessions, ...dirs}, 'a', 'pinned', '.', 'writer'],
+    [{...sessions, ...dirs}, 'a', 'b', '.', 'other'],
+  ];
+  for (const [soleWriter, host, own, start, is] of table) {
+    const cfg = soleWriter ? {soleWriter} : {}, root = project(t, cfg), scope = path.join(root, 'node_modules/@cadence-garden');
+    fs.mkdirSync(scope, {recursive: true}); fs.symlinkSync(path.dirname(require.resolve('@cadence-garden/assistant-base/package.json')), path.join(scope, 'assistant-base'), 'junction');
+    const env = {...(host ? {CLAUDE_CODE_HOST_SESSION_ID: host} : {}), CLAUDE_CODE_SESSION_ID: own, ...(start ? {CLAUDE_PROJECT_DIR: path.join(root, start)} : {})};
+    const name = JSON.stringify([soleWriter, host, own, start]);
+    assert.strictEqual(writerEvidence(root, env).is, is, name);
+    const d = hook.decide({tool_name: 'Bash', tool_input: {command: 'gh issue create --title x --body y'}, session_id: own}, cfg, env, new Date(), root);
+    assert.strictEqual(d.decision, {writer: 'allow', other: 'deny', unknown: 'pass'}[is], name + ' hook: ' + d.reason);
+  }
+});
+
+test('a hook config that is not an object is named in the error', async t => {
+  for (const text of ['null', '[]', '"x"']) await assert.rejects(check(project(t, text), ROLE, {caller: 'publisher', env: {}}), /hooks\/config\.json must hold a JSON object/);
 });

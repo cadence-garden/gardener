@@ -3,6 +3,8 @@
 // other caller with the handoff to Publisher, and Publisher's own path still works end to end.
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 const {skip, buildGarden, gardener, spec, snapshot, changed, cleanEnv} = require('./support.cjs');
 
 let root;
@@ -37,6 +39,37 @@ test('the way on works: Publisher loads, takes the handoff, and calls the role i
   }
   const loaded = run(['role', 'instance-crud', '--contexts', 'crud-comment', '--caller', 'publisher']).json;
   assert.ok(loaded.resources.some(r => r.path === 'agents/instance-crud/modules/crud-comment.md'), 'its module is loaded');
+});
+
+test('a ticket reaches the same refusal under any spelling and through a document, resource or path owner', {skip}, () => {
+  const base = JSON.parse(fs.readFileSync(path.join(root, ticket('spelled', 'x')), 'utf8')), {recipient, ...owned} = base;
+  const write = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), {recursive: true}); fs.writeFileSync(path.join(root, rel), text); };
+  write('docs/owned.md', '---\nowner: Instance CRUD\n---\n# Owned\n');
+  write('.cadence/projects.yaml', 'projects:\n  demo:\n    name: Demo\n    gardener: instance-crud\n    repositories:\n      main:\n        url: https://github.com/example/demo\n');
+  const tickets = [...['Instance CRUD', 'Instance-CRUD', 'instance_crud', 'instance-crud ', ' INSTANCE  crud'].map(r => ({...base, recipient: r})),
+    {...owned, document: 'docs/owned.md'}, {...owned, resource: 'https://github.com/example/demo'}];
+  tickets.forEach((t, i) => {
+    const r = run(['delegate-task', '--spec', spec(root, `spelled-${i}.json`, {...t, requestId: 'spelled-' + i})]).json;
+    assert.strictEqual(r.status, 'wrong-caller', JSON.stringify(t.recipient ?? t.document ?? t.resource) + ': ' + JSON.stringify(r).slice(0, 200));
+    assert.strictEqual(r.requestId, 'spelled-' + i);
+  });
+  fs.rmSync(path.join(root, '.cadence/projects.yaml'));
+  const open = run(['delegate-task', '--spec', spec(root, 'open.json', {...base, requestId: 'open', recipient: 'QA'})]).json;
+  assert.strictEqual(open.status, 'pending-confirmation', JSON.stringify(open).slice(0, 200));
+});
+
+test('the default receipt stays under its limit with a process Plant too', {skip}, async () => {
+  const {RECEIPT_LIMIT} = await import('../../lib/conduct-view.mjs');
+  const size = run(['conduct']).stdout.length;
+  assert.ok(size <= RECEIPT_LIMIT, `${size} characters`);
+});
+
+test('route hands a plain outside write to Publisher and a review to its Flow', {skip}, () => {
+  for (const request of ['create a GitHub issue', 'Post a comment saying thanks', 'open a pull request for this branch']) {
+    const r = run(['route', request]).json;
+    assert.deepStrictEqual([r.action, r.owner, r.command], ['publish', 'publisher', 'npm run gardener -- delegate-context publisher'], request + ': ' + JSON.stringify(r).slice(0, 300));
+  }
+  assert.strictEqual(run(['route', 'Please review PR 7.']).json.skill, 'peer-review-scrum');
 });
 
 test('conduct marks the role, and other roles need no caller', {skip}, () => {
