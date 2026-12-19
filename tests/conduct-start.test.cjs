@@ -111,6 +111,55 @@ test('a text of the project for a later moment comes with that moment', {skip: n
   assert.ok(!JSON.stringify(asked).includes('policy.md'), 'a text of the start is not repeated');
 });
 
+test('long texts of the project push out no protection and no part of an operation', {skip: needBase}, t => {
+  const root = garden(t), file = path.join(root, 'package.json'), pkg = JSON.parse(fs.readFileSync(file, 'utf8')), run = runner(root);
+  const calls = [START, ['conduct', '--contexts', 'request.receive,work.start,artifact.publish,agent.delegate,task.delegate'], ['conduct', '--text', 'helpers']];
+  const own = args => follow(run, args).map(p => p.j.resources.filter(r => r.layer !== 'project').map(r => [r.path, r.content]));
+  const read = () => calls.map(a => own(a)), set = list => { pkg.cadence.projectAdditions = list.map(([name, length]) => {
+    fs.writeFileSync(path.join(root, 'docs', name), 'A rule of "this" garden.\n'.repeat(length / 25));
+    return {path: 'docs/' + name, contexts: ['gardener.work', 'gardener.delegate'], required: true};
+  }); fs.writeFileSync(file, JSON.stringify(pkg)); };
+  set([]); const before = read();
+  // One long text, and the same amount in many short ones.
+  for (const list of [[['long.md', 50000]], Array.from({length: 20}, (_, i) => [`short-${i}.md`, 2500])]) {
+    set(list);
+    assert.deepStrictEqual(read().map(x => x.flat()), before.map(x => x.flat()), 'the texts of the packages are the same, whole and in the same order');
+    const parts = follow(run, START), one = parts[0].j;
+    assert.deepStrictEqual(parts.map(p => p.s.length).filter(n => n > 24001), []);
+    assert.deepStrictEqual(parts[0].j.resources.filter(r => r.layer !== 'project').map(r => [r.path, r.content]), before[0][0], 'the first answer holds what it held without them');
+    assert.strictEqual(parts.at(-1).j.last, 'Before you ask anyone a question, run: npm run gardener -- conduct --text questions. Before you say that it is done, run: npm run gardener -- conduct --text finish');
+    for (const [name] of list) assert.ok((one.read_files || []).some(f => f.startsWith(`docs/${name} `)) || parts.some(p => p.j.resources.some(r => r.path === 'docs/' + name)), name + ' is printed or named');
+  }
+});
+
+test('the named commands keep the flags of the call, and the moments every work meets are named', {skip: needBase}, t => {
+  const run = runner(garden(t)), one = run(['conduct', '--unattended', '--run-id', 'night', '--contexts', 'request.receive,work.start']).j;
+  const lines = [...one.by_need, ...one.last.split('. ')];
+  for (const l of lines) assert.match(l, /conduct --unattended --run-id night( --|$)/, l);
+  for (const id of ['publish', 'results', 'helpers', 'questions', 'finish']) assert.ok(lines.some(l => l.endsWith('--text ' + id)), id);
+  assert.strictEqual(run(words(one.by_need.find(l => l.endsWith('--text results')).split(': ').at(-1))).code, 0);
+});
+
+test('a broken mode of the project shows at the start, and the default says nothing', {skip: needBase}, t => {
+  const root = garden(t), run = runner(root);
+  assert.ok(!('operatingMode' in run(START).j));
+  const file = path.join(root, '.cadence', 'custom', 'gardener', 'settings.json');
+  fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, '{"mode":"gone"}');
+  const mode = run(START).j.operatingMode;
+  assert.deepStrictEqual([mode?.fallback, typeof mode?.note], [true, 'string']);
+});
+
+test('a group asked together with operations comes, and a low limit of the host is kept', {skip: needBase}, t => {
+  const root = garden(t), run = runner(root);
+  assert.deepStrictEqual(run(['conduct', '--contexts', 'work.start', '--text', 'publish']).j, run(['conduct', '--text', 'publish']).j);
+  const low = args => { const r = spawnSync(process.execPath, [path.join(repo, 'bin', 'cadence-gardener.mjs'), ...args], {cwd: root, encoding: 'utf8', env: {...process.env, CADENCE_OUTPUT_LIMIT: '6000'}}); return {s: r.stdout, code: r.status, j: JSON.parse(r.stdout)}; };
+  const parts = follow(low, START), full = run([...START, '--full']).j.resources;
+  assert.deepStrictEqual(parts.map(p => p.s.length).filter(n => n > 6001), []);
+  const got = parts.flatMap(p => p.j.resources.filter(r => r.layer !== 'project')).map(r => r.content).join('');
+  assert.ok(got.includes(full.find(r => base(r) === 'assistant-core.md').content), 'the pieces join to the whole text');
+  for (const l of parts[0].j.by_need.filter(x => x.includes('--text'))) for (const p of follow(low, words(l.split(': ').at(-1)))) assert.ok(p.s.length <= 6001, `${l}: ${p.s.length}`);
+});
+
 // Bridge 0.6.14 (lib/bridge.mjs, confirm) makes exactly this call and reads ok, error,
 // resources[].path and mode.plant.
 test('conduct --full keeps what the migration bridge reads', {skip: needBase}, t => {

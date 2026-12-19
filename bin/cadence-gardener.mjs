@@ -53,7 +53,7 @@ for(let i=0;i<rest.length;i++){const a=rest[i];if(a.startsWith('--')){const key=
 const out=(value,code=0)=>{process.stdout.write(JSON.stringify(value)+'\n');process.exitCode=code;};
 const commandPrefix=root=>{let script=false;try{script=Boolean(JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).scripts?.gardener);}catch{}return script?'npm run gardener -- ':'npx --no-install cadence-gardener ';};
 // The command that was run, without the flags that choose one part of its answer.
-const sameCommand=root=>{const args=process.argv.slice(2);for(const flag of ['--from','--of','--text']){const at=args.indexOf(flag);if(at>=0)args.splice(at,2);}return commandPrefix(root)+args.map(a=>/^[\w./,:@=-]+$/.test(a)?a:JSON.stringify(a)).join(' ');};
+const sameCommand=(root,without=[])=>{const args=process.argv.slice(2);for(const flag of ['--from','--of','--text',...without]){const at=args.indexOf(flag);if(at>=0)args.splice(at,2);}return commandPrefix(root)+args.map(a=>/^[\w./,:@=-]+$/.test(a)?a:JSON.stringify(a)).join(' ');};
 const partFlags=()=>({...(flags.from!==undefined?{from:/^\d+$/.test(flags.from)?Number(flags.from):NaN}:{}),...(flags.of!==undefined?{of:String(flags.of)}:{})});
 // An answer an assistant reads: within the size a host shows, or with its first lines naming what
 // is missing and how to read it (lib/readable.mjs). --full prints it whole, for a program.
@@ -272,21 +272,21 @@ try{
   // The hard boundaries and the route command follow within the first part of the output; the
   // texts come before the module index (lib/conduct-view.mjs).
   else if(command==='conduct')(()=>{
-   // `--text <group>`: the texts of one later moment, whatever was loaded before.
-   if(flags.text!==undefined&&flags.contexts===undefined)flags.contexts=(groupContexts(String(flags.text))??['request.receive']).join(',');
+   // `--text <group>`: the texts of one later moment, whatever was loaded before or is asked with it.
+   if(flags.text!==undefined)flags.contexts=(groupContexts(String(flags.text))??['request.receive']).join(',');
    const u=unattended(),x=executionModeState({root,unattended:u.active}),c=loadInstalledContext(root,contextFlags());
    if(flags.catalog!==undefined)return read(root,{ok:true,boundaries:BOUNDARIES,catalog:fullCatalog(c,flags.catalog)},{key:'catalog'});
    const bare=flags.contexts===undefined,missing=bare?[]:notLoaded(contextFlags().contexts,c.contextProfile.catalog,c.contextProfile.selected||[],(c.roleCatalog||[]).map(r=>r.id));
    const value={identity:IDENTITY,...(x.active||u.active?{active_rules:activeRules(x,u)}:{}),boundaries:BOUNDARIES,route:ROUTE,...(x.active?{execution_mode:x}:{}),...(u.active?{unattended:u}:{}),...(bare?{next:CONDUCT_NEXT}:{...(missing.length?{not_loaded:missing}:{}),loaded:conductLoaded(c)}),ok:true,mode:modeReceipt(root,projectMode(root)),operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),...conductIndex(c),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)};
    if(bare||flags.full===true)return read(root,value,{pointers:bare});
    // An assistant gets what it acts on; the status and receipt fields stay in --full, for programs.
-   const {identity,active_rules,boundaries,route,execution_mode,unattended:night,not_loaded,update_check,bridge,gardenerOnly}=value,gone=c.gardenerContext.unavailable;
+   const {identity,active_rules,boundaries,route,execution_mode,unattended:night,not_loaded,update_check,bridge,gardenerOnly,operatingMode:mode}=value,gone=c.gardenerContext.unavailable;
    const records=recordsRuns(root);
    // Texts of the project that belong to this moment, and not already to the start of work.
    const texts=contexts=>loadInstalledContext(root,{profile:'contextual',contexts}).resources.filter(x=>x.layer==='project'),mine=flags.text===undefined?[]:momentContexts(String(flags.text));
    const started=mine.length?new Set(texts(['request.receive','work.start']).map(x=>x.absolute)):null,own=started?texts(mine).filter(x=>!started.has(x.absolute)):[];
-   const r=conductStart(value,{head:{identity:{identity,...(active_rules?{active_rules}:{})},rest:{boundaries,route,...(execution_mode?{execution_mode}:{}),...(u.active?{unattended:night}:{}),...(not_loaded?{not_loaded}:{}),...(gone?.length?{gardenerContext:{unavailable:gone,unavailableReason:c.gardenerContext.unavailableReason}}:{}),...(gardenerOnly?{gardenerOnly}:{}),...(update_check?.prompt?{update_check}:{}),...(bridge?.next?{bridge}:{})}},
-    asked:sameOperation(contextFlags().contexts,[...c.gardenerContext.catalog,...c.contextProfile.catalog]),boundary:boundaryText(root),own,keep:records?['finish','run-log']:[],run:commandPrefix(root)+'conduct',command:sameCommand(root),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
+   const r=conductStart(value,{head:{identity:{identity,...(active_rules?{active_rules}:{})},rest:{boundaries,route,...(execution_mode?{execution_mode}:{}),...(u.active?{unattended:night}:{}),...(mode.fallback||mode.active!=='accountable'?{operatingMode:mode}:{}),...(not_loaded?{not_loaded}:{}),...(gone?.length?{gardenerContext:{unavailable:gone,unavailableReason:c.gardenerContext.unavailableReason}}:{}),...(gardenerOnly?{gardenerOnly}:{}),...(update_check?.prompt?{update_check}:{}),...(bridge?.next?{bridge}:{})}},
+    asked:sameOperation(contextFlags().contexts,[...c.gardenerContext.catalog,...c.contextProfile.catalog]),boundary:boundaryText(root),own,keep:records?['finish']:[],run:sameCommand(root,['--contexts']),command:sameCommand(root),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
    return out(r,r.ok?0:1);
   })();
   // Migration: move this garden to @cadence-garden/gardener (lib/bridge.mjs).
