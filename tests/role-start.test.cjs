@@ -144,6 +144,8 @@ test('without an operation the answer opens with the tasks of the role, each wit
   const parts = follow(roleStart, v, o);
   assert.deepStrictEqual(Object.keys(parts[0]).slice(0, 3), ['task', 'task_commands', 'first']);
   assert.match(parts[0].task, /^Is your task one of these\? Then run its command now/);
+  assert.match(parts[0].first, /^If no task in task_commands fits: before you change anything, run: cmd role qa --contexts execution\.test --from /);
+  assert.strictEqual(parts[0].last, parts[0].first, 'one way on, with its condition');
   assert.deepStrictEqual(parts[0].task_commands, ['cmd role qa --operation qa-verify', 'cmd role qa --operation qa.docs.requested']);
   for (const other of [...parts.slice(1), roleStart(v, {...o, operations: []}), roleStart(v, {...o, text: 'cards'})]) assert.strictEqual(other.task, undefined, 'only at the start, and only when there is something to choose');
 });
