@@ -10,16 +10,17 @@ const lib = () => import('../lib/role-start.mjs');
 
 const text = (file, length = 3000, extra = {}) => ({owner: 'p', path: file, absolute: '/g/node_modules/p/' + file, layer: 'baseline', content: ('A "rule" of ' + file + '\n').repeat(Math.ceil(length / 30)), ...extra});
 const START = ['instructions/assistant-core.md', 'agents/base-assistant/core.md', 'bootstrap/references/directory-boundary.md', 'bootstrap/references/strict-execution.md'];
+const STRICT = START[3];
 async function selected(extra = []) {
   const {MOMENTS} = await lib();
-  return {ok: true, role: {id: 'qa', entry: 'agents/qa/core.md'}, resources: [...MOMENTS.flatMap(m => m.paths).map(p => text(p)), ...START.map(p => text(p)), text('agents/qa/context-map.json'), text('agents/qa/core.md', 3000, {layer: 'role'}), ...extra]};
+  return {ok: true, role: {id: 'qa', entry: 'agents/qa/core.md'}, resources: [...MOMENTS.flatMap(m => m.paths).map(p => text(p)), ...START.map(p => p === STRICT ? {...text(p), content: text(p).content + '\n## Recording, delegation and acceptance\n\nCheck it.\n'} : text(p)), text('agents/qa/context-map.json'), text('agents/qa/core.md', 3000, {layer: 'role'}), ...extra]};
 }
 const boundary = {owner: 'g', path: 'bootstrap/references/role-boundary.md', absolute: '/g/role-boundary.md', layer: 'gardener', content: 'limits'};
 const options = extra => ({roleId: 'qa', boundary, command: 'cmd role qa', ...extra});
 // Reads as an assistant does: only the command that the answer names.
 function follow(roleStart, v, o) {
   const parts = [roleStart(v, o)];
-  while (parts.at(-1).last) { const m = parts.at(-1).last.match(/ --from (\d+) --of ([0-9a-f]{12})$/); parts.push(roleStart(v, {...o, from: Number(m[1]), of: m[2]})); }
+  while (/ --from \d+ --of /.test(parts.at(-1).last)) { const m = parts.at(-1).last.match(/ --from (\d+) --of ([0-9a-f]{12})$/); parts.push(roleStart(v, {...o, from: Number(m[1]), of: m[2]})); }
   return parts;
 }
 
@@ -32,7 +33,7 @@ test('protections and the role come first; the next command is the first and the
   assert.strictEqual(a.first, a.last);
   assert.match(a.first, /^Before you change anything, run: cmd role qa --from \d+ --of [0-9a-f]{12}$/);
   assert.deepStrictEqual(a.resources.slice(0, 4).map(r => r.path.split('/').slice(-2).join('/')), ['instructions/assistant-core.md', 'g/role-boundary.md', 'qa/core.md', 'base-assistant/core.md']);
-  assert.strictEqual(parts[1].last, undefined);
+  assert.strictEqual(parts[1].last, 'Before you say that it is done, run: cmd role qa --text finish');
 });
 
 test('a role whose own text has another path still reads it right after the protections', async () => {
@@ -56,7 +57,7 @@ test('every selected text is in the start or behind a moment whose command works
     assert.ok(when.length > 20, 'the moment is something the assistant notices, not an operation ID');
     got.push(...follow(roleStart, v, {...o, text: group}).flatMap(p => p.resources));
   }
-  for (const r of v.resources) if (!r.path.endsWith('context-map.json')) assert.ok(got.some(g => g.path.endsWith(r.path) && g.content === r.content), r.path);
+  for (const r of v.resources) if (!r.path.endsWith('context-map.json')) assert.strictEqual(got.filter(g => g.path.endsWith('/' + r.path)).map(g => g.content).join(''), r.content, r.path);
 });
 
 test('an operation that needs a later text gets it at the start', async () => {
@@ -102,6 +103,9 @@ test('the boundary text says nothing that its sources do not say', () => {
     ['@cadence-garden/assistant-base/payload/cadence-patterns/patterns/19-ask-only-what-the-human-holds.md', ['Always irreversible: deleting without a backup, sending messages to other people, publishing or releasing, paying, accepting terms, rewriting shared history, changing access or security, exposing personal data.']],
     ['@cadence-garden/assistant-base/payload/agents/base-assistant/modules/startup-and-rollout.md', ['never grants execution permission']],
     ['@cadence-garden/assistant-base/payload/instructions/deployment-bindings.md', ['execute unresolved bindings, guess an account or treat an unbound action as available']],
+    ['bootstrap/references/orient-and-report.md', ['The assistant that did the work is not its only check when a mistake would reach other people.', 'A denial covers the effect, not one command: park that step, report it and never reach the effect another way.', 'n doubt the narrower reading applies; never widen a yes yourself']],
+    ['bootstrap/references/directory-boundary.md', ['o not use delegation to perform a filesystem read forbidden to the parent']],
+    ['bootstrap/references/strict-execution.md', ["Delegation cannot weaken the parent's constraints"]],
     ['bootstrap/references/work-plan.md', ['not transcripts, secrets, credentials or hidden reasoning', 'authority is context, never a credential or a bypass of host policy', 'they do not rewrite the shared plan']],
   ]) for (const phrase of phrases) { assert.ok(own.includes(phrase), 'boundary: ' + phrase); if (base || source[0] !== '@') assert.ok((source[0] === '@' ? flat(path.relative(repo, path.join(base, source.split('/').slice(2).join('/')))) : flat(source)).includes(phrase), source + ': ' + phrase); }
 });
@@ -118,7 +122,7 @@ test('the real commands, in a garden without a process: role reads whole, and br
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'garden', private: true, scripts: {gardener: 'cadence-gardener'}, dependencies: {'@cadence-garden/gardener': JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')).version}}));
   fs.writeFileSync(path.join(root, 'AGENTS.md'), '# Garden\n');
   const run = command => { const r = spawnSync(process.execPath, [path.join(repo, 'bin', 'cadence-gardener.mjs'), ...command.replace('npm run gardener -- ', '').split(' ')], {cwd: root, encoding: 'utf8'}); return {code: r.status, j: JSON.parse(r.stdout)}; };
-  const read = command => { const got = []; for (let c = command; c;) { const r = run(c); assert.strictEqual(r.code, 0); got.push(...r.j.resources); c = r.j.last?.split('run: ')[1]; } return got; };
+  const read = command => { const got = []; for (let c = command; c && !c.endsWith('--text finish');) { const r = run(c); assert.strictEqual(r.code, 0); got.push(...r.j.resources); c = r.j.last?.split('run: ')[1]; } return got; };
   const full = run('role gardener --full').j.resources, one = run('role gardener').j;
   const got = [...read('role gardener'), ...one.by_need.flatMap(l => read(l.split(': ')[1]))];
   for (const r of full) if (!r.path.endsWith('context-map.json')) assert.ok(got.some(g => g.content === r.content), r.path);

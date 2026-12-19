@@ -81,7 +81,10 @@ the check fails.
 A host shows only the first part of a long command output. The answers an assistant reads
 (`conduct`, `role`, `interface`, `delegate-context`, `context`, `helper`, `skills` and
 `conduct --catalog`) therefore stay below 24,000 characters, with the texts before the module
-index. When something does not fit, the answer starts with `INCOMPLETE`: `read_next` lists the
+index. `role` and `conduct --contexts` print what the first step needs: the protections, then whole
+operations. `by_need` names the command for every later moment (`--text`), and `last` the command
+to run next, or before the work is called done. In the other answers, when something does not fit,
+the answer starts with `INCOMPLETE`: `read_next` lists the
 commands that print the rest, and `read_files` the long project files to read directly. When the
 texts change in between, the next command says so and names the command to start again with.
 `CADENCE_OUTPUT_LIMIT` lowers the limit for a host that shows less (6,000 at the least); a lower

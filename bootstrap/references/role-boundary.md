@@ -9,7 +9,11 @@ These apply from the first action on. The texts they come from follow at their o
   publishing or releasing, paying, accepting terms, rewriting shared history, changing
   access or security, exposing personal data.
 - Never bypass a denial, weaken security, read secrets or change installed dependencies.
+  A denial covers the effect, not one command: park that step, report it and never reach
+  the effect another way. In doubt the narrower reading applies; never widen a yes yourself.
 - Stay inside the explicit consumer root; external paths need explicit authorization.
+  Do not use delegation to perform a filesystem read forbidden to the parent. Delegation
+  cannot weaken the parent's constraints.
 - Only Publisher (`publisher`, the garden's publication assistant) performs publications.
   Reading and local work (garden files, local git commits) stay free; a push to a remote
   is a publication. Every delegate composes the content, freezes the authority and sends
@@ -23,6 +27,7 @@ These apply from the first action on. The texts they come from follow at their o
 - Review approval does not itself grant merge authority; a stale approval is not a gate.
   Whoever receives delegated work never requests its merge, even after review approval.
   No unreviewed revision may pass on an earlier acceptance. Do not emulate missing
-  delegates or bypass required reviews.
+  delegates or bypass required reviews. The assistant that did the work is not its only
+  check when a mistake would reach other people.
 - Store concise facts, not transcripts, secrets, credentials or hidden reasoning. Recorded
   authority is context, never a credential or a bypass of host policy.

@@ -4,14 +4,10 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
-const {spawnSync} = require('node:child_process');
 const repo = path.resolve(__dirname, '..');
 const HOST_LIMIT = 30000; // Claude Code stores a longer command output in a file
 
-let hasBase = true; try { require.resolve('@cadence-garden/assistant-base/python'); } catch { hasBase = false; }
-const needBase = !hasBase && process.env.CADENCE_REQUIRE_BASE !== '1' && 'Assistant Base not installed';
 const lib = () => import('../lib/readable.mjs');
 
 const text = (name, length, layer = 'gardener') => ({path: name, layer, absolute: '/x/' + name, content: ('A "rule" of ' + name + ' \u{1F33F}\\\n').repeat(Math.ceil(length / 20))});
@@ -116,36 +112,4 @@ test('a role answer puts its texts before the catalogs and lists no module of an
   assert.deepStrictEqual(Object.keys(r), ['ok', 'role', 'resources', 'contextProfile', 'gardenerContext']);
   assert.deepStrictEqual(r.contextProfile.catalog, [{id: 'work', triggers: ['work.start']}, {id: 'dev.build', triggers: ['build']}]);
   assert.deepStrictEqual([r.contextProfile.revision, r.contextProfile.selected, r.contextProfile.full], ['r', ['work'], 'npm run gardener -- conduct --catalog [<role or module id>]']);
-});
-
-function garden(t) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'readable-'));
-  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
-  const scope = path.join(root, 'node_modules', '@cadence-garden');
-  fs.mkdirSync(scope, {recursive: true}); fs.mkdirSync(path.join(root, 'docs'));
-  fs.symlinkSync(repo, path.join(scope, 'gardener'), 'junction');
-  fs.symlinkSync(path.dirname(require.resolve('@cadence-garden/assistant-base/package.json')), path.join(scope, 'assistant-base'), 'junction');
-  const add = (name, length) => { fs.writeFileSync(path.join(root, 'docs', name), 'A rule of "this" garden.\n'.repeat(length / 25)); return {path: 'docs/' + name, contexts: ['gardener.work'], required: true}; };
-  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'garden', private: true, scripts: {gardener: 'cadence-gardener'}, dependencies: {'@cadence-garden/gardener': JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')).version},
-    cadence: {projectAdditions: [add('plan.md', 300000), add('policy.md', 5000)]}}));
-  fs.writeFileSync(path.join(root, 'AGENTS.md'), '# Garden\n');
-  return root;
-}
-
-test('conduct with contexts, in a garden with its own texts: every named command works and the parts equal --full', {skip: needBase}, t => {
-  const root = garden(t);
-  const run = args => { const r = spawnSync(process.execPath, [path.join(repo, 'bin', 'cadence-gardener.mjs'), ...args], {cwd: root, encoding: 'utf8', maxBuffer: 1e8}); return {s: r.stdout, code: r.status, j: JSON.parse(r.stdout)}; };
-  for (const args of [['conduct', '--contexts', 'request.receive,work.start']]) { // `role` has its own test: role-start.test.cjs
-    const full = run([...args, '--full']).j, one = run(args), parts = [one];
-    for (const c of one.j.read_next) { assert.ok(c.startsWith('npm run gardener -- ' + args[0])); parts.push(run(c.replace('npm run gardener -- ', '').split(' '))); }
-    for (const p of parts) { assert.strictEqual(p.code, 0); assert.ok(p.s.length <= 24001, `${p.s.length} characters`); }
-    assert.ok(one.s.indexOf('INCOMPLETE') < 400);
-    const got = joined(parts.map(p => p.j));
-    assert.deepStrictEqual(got.map(r => [r.path, r.omitted ? fs.readFileSync(r.absolute, 'utf8') : r.content]), full.resources.map(r => [r.path, r.content]));
-    assert.deepStrictEqual(Object.keys(full).filter(k => !(k in one.j)), []);
-    for (const name of one.j.later) { const file = path.resolve(root, name); assert.strictEqual(fs.readFileSync(file, 'utf8'), full.resources.find(r => path.resolve(r.absolute) === file).content, name + ' is the text it names'); }
-    if (args[0] === 'conduct') assert.deepStrictEqual(one.j.read_files, ['docs/plan.md']);
-  }
-  const wrong = run(['conduct', '--contexts', 'work.start', '--from', '3', '--of', '000000000000']);
-  assert.deepStrictEqual([wrong.code, wrong.j.ok], [1, false]);
 });

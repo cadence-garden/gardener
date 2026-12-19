@@ -11,7 +11,7 @@ import {createGarden,spawnNpm} from '../lib/garden.mjs';
 import {bootstrap,discover,children,delegate,modeReceipt} from '../lib/project.mjs';
 import {projectMode} from '../lib/plant-package.mjs';
 import {loadSkills,loadTaskContext,loadInstalledContext,loadDelegateContext,projectAdditions} from '../lib/registry.mjs';
-import {notLoaded} from '../lib/contextual-conduct.mjs';
+import {notLoaded,sameOperation} from '../lib/contextual-conduct.mjs';
 import {route,extensionIntent} from '../lib/route.mjs';
 import {outputPreflight} from '../lib/output-preflight.mjs';
 import {previewWorkspaceImport,applyWorkspaceImport} from '../lib/workspace-import.mjs';
@@ -19,7 +19,7 @@ import {preflightJournalMirror} from '../lib/journal-mirror.mjs';
 import {projectRoot,output} from '../lib/files.mjs';
 import {checkDaily,approveUpdate,approveMajorUpgrade} from '../lib/daily-updates.mjs';
 import {planMigration,applyMigration} from '../lib/migration-map.mjs';
-import {extensionCommand,extensionSummary} from '../lib/extensions.mjs';
+import {extensionCommand,extensionModules,extensionSummary} from '../lib/extensions.mjs';
 import {installedExtensions,CORE_COMMANDS,gardenerLayer,isGardenerOnlyGarden} from '../lib/registry.mjs';
 import {doctor} from '../lib/doctor.mjs';
 import {gardenerHooks,packageDir} from '../lib/gardener-hooks.mjs';
@@ -30,6 +30,7 @@ import {checkCaller} from '../lib/callers.mjs';
 import {BOUNDARIES,ROUTE,activeRules,conductIndex,fullCatalog} from '../lib/conduct-view.mjs';
 import {answerLimit,readable,textsFirst} from '../lib/readable.mjs';
 import {boundaryText,roleStart} from '../lib/role-start.mjs';
+import {conductStart,groupContexts} from '../lib/conduct-start.mjs';
 import {addExtension,catalog as extensionCatalog} from '../lib/add-extension.mjs';
 import {bridgeStatus,preflight,runBridge,PENDING_ACTION,PENDING_FILE,OLD_GARDENER,NEW_GARDENER} from '../lib/bridge.mjs';
 import {plantState,plantDrift} from '../lib/plant-state.mjs';
@@ -90,12 +91,14 @@ const withPublisher=(root,r)=>{
  return installed?{...r,command:'npm run gardener -- delegate-context '+r.owner}:{...r,owner:'gardener',run_by:'gardener',unavailable:r.owner,meta:{why:`${r.owner} is not installed in this garden: prepare the exact text and its target, say that the write needs ${r.owner}, and do not write it yourself`}};
 };
 const withCaller=(root,roleId,load,show=(value)=>read(root,view(root,value,roleId)))=>{const c=callerOf(root,roleId);if(c&&!c.ok)out(c,1);else show({ok:true,...(c?{callerCheck:c.callerCheck}:{}),...load()});};
+// With an extension that records runs, the record starts before the first effect.
+const recordsRuns=root=>extensionModules(installedExtensions(root)).some(m=>m.triggers.includes('run.record'));
 // What a role reads at its start (lib/role-start.mjs). --full prints everything, for a program.
 const showRole=(root,roleId)=>value=>{
  if(flags.full===true)return out(value);
  const contexts=contextFlags().contexts??[],own=(value.contextProfile?.catalog||[]).filter(m=>m.id.startsWith(roleId+'.')).flatMap(m=>m.triggers);
  const named=typeof flags.skill==='string'||contexts.some(c=>own.includes(c)||c.startsWith(roleId+'.'));
- const r=roleStart(value,{roleId,contexts,operations:named||ownRoleIds().includes(roleId)?[]:loadSkills(root).filter(s=>s.owner===roleId&&s.routable).map(s=>s.name),boundary:boundaryText(root),command:sameCommand(root),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
+ const r=roleStart(value,{roleId,contexts,operations:named||ownRoleIds().includes(roleId)?[]:loadSkills(root).filter(s=>s.owner===roleId&&s.routable).map(s=>s.name),boundary:boundaryText(root),keep:recordsRuns(root)?['finish']:[],command:sameCommand(root),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
  out(r,r.ok?0:1);
 };
 // `--operation <id>` is the one form for the operation of a task: a Skill of the role is loaded
@@ -269,11 +272,19 @@ try{
   // The hard boundaries and the route command follow within the first part of the output; the
   // texts come before the module index (lib/conduct-view.mjs).
   else if(command==='conduct')(()=>{
+   // `--text <group>`: the texts of one later moment, whatever was loaded before.
+   if(flags.text!==undefined&&flags.contexts===undefined)flags.contexts=(groupContexts(String(flags.text))??['request.receive']).join(',');
    const u=unattended(),x=executionModeState({root,unattended:u.active}),c=loadInstalledContext(root,contextFlags());
    if(flags.catalog!==undefined)return read(root,{ok:true,boundaries:BOUNDARIES,catalog:fullCatalog(c,flags.catalog)},{key:'catalog'});
    const bare=flags.contexts===undefined,missing=bare?[]:notLoaded(contextFlags().contexts,c.contextProfile.catalog,c.contextProfile.selected||[],(c.roleCatalog||[]).map(r=>r.id));
    const value={identity:IDENTITY,...(x.active||u.active?{active_rules:activeRules(x,u)}:{}),boundaries:BOUNDARIES,route:ROUTE,...(x.active?{execution_mode:x}:{}),...(u.active?{unattended:u}:{}),...(bare?{next:CONDUCT_NEXT}:{...(missing.length?{not_loaded:missing}:{}),loaded:conductLoaded(c)}),ok:true,mode:modeReceipt(root,projectMode(root)),operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),...conductIndex(c),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)};
-   return read(root,value,{pointers:bare});
+   if(bare||flags.full===true)return read(root,value,{pointers:bare});
+   // An assistant gets what it acts on; the status and receipt fields stay in --full, for programs.
+   const {identity,active_rules,boundaries,route,execution_mode,unattended:night,not_loaded,update_check,bridge,gardenerOnly}=value,gone=c.gardenerContext.unavailable;
+   const records=recordsRuns(root);
+   const r=conductStart(value,{head:{identity:{identity,...(active_rules?{active_rules}:{})},rest:{boundaries,route,...(execution_mode?{execution_mode}:{}),...(u.active?{unattended:night}:{}),...(not_loaded?{not_loaded}:{}),...(gone?.length?{gardenerContext:{unavailable:gone,unavailableReason:c.gardenerContext.unavailableReason}}:{}),...(gardenerOnly?{gardenerOnly}:{}),...(update_check?.prompt?{update_check}:{}),...(bridge?.next?{bridge}:{})}},
+    asked:sameOperation(contextFlags().contexts,[...c.gardenerContext.catalog,...c.contextProfile.catalog]),boundary:boundaryText(root),keep:records?['finish','run-log']:[],run:commandPrefix(root)+'conduct',command:sameCommand(root),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
+   return out(r,r.ok?0:1);
   })();
   // Migration: move this garden to @cadence-garden/gardener (lib/bridge.mjs).
   else if(command==='bridge'&&OLD_GARDENER===NEW_GARDENER)out({ok:true,state:'not-needed',message:'This garden already runs '+NEW_GARDENER+'; there is nothing to migrate. The migration runs from an earlier Gardener.'});
