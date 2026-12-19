@@ -10,9 +10,11 @@ handle midnight and daylight-saving transitions.
 
 Present `update_check.message` when updates are available, including each
 current → available version, concise registry-backed changes and the restart
-impact. When the project records a standing permission for updates, check that the
-offer meets its conditions (for example the project's own acceptance checks passed for
-these exact versions, and a way back exists), install it and report. Without one, ask
+impact. When the project records a standing permission for updates, install the offer without asking only when all of
+these hold: it meets the permission's conditions, the project's acceptance checks passed
+for these exact versions, and the current files and lock are kept as the way back. Then
+run `doctor` and the project's own checks; when one fails, restore the kept files and
+report. If any of these is missing, treat the offer as not covered. Without one, ask
 once: offer a standing permission together with this update. Do not ask again for a
 later offer the permission covers. Entry alone authorizes no installation, service
 stop/restart or background schedule. Missing release
@@ -84,7 +86,7 @@ On demand, `cadence-gardener migrate` builds the same plan (the previous version
 comes from the last installed update, or `--from package@version`). It writes
 nothing to project files. The approval or standing permission for the update covers its exact replacements:
 keep a copy of the files, apply them with `cadence-gardener migrate --apply PLAN_ID`
-(optionally `--files a,b`) and report. Decide a removed id from its map and the
+(optionally `--files a,b`), run `doctor`, restore the copy when it reports a new problem, and report. Decide a removed id from its map and the
 project's records; ask only when neither settles it. Apply refuses all writes when any planned file changed
 since the plan and reads each written file back. Removed ids are never edited
 automatically; report the prerequisites even when nothing needs replacing.

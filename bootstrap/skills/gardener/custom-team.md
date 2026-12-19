@@ -51,8 +51,10 @@ proposal: {by: gardener, need: <...>, evidence: [<...>], proposed_at: "<YYYY-MM-
 
 ## Rules
 
-- Write `status: proposed` with the need and evidence; build the behavior document and switch to `active` when the
-  need is evidenced and inside the authorized work. Report it with how to retire it.
+- Write `status: proposed` with the need and evidence; build the behavior document and switch to
+`active` when the need is evidenced, the role is inside the authorized work and another
+assistant has reviewed the document. Without that review it stays `proposed`. Report it
+with how to retire it.
 - A step with `gate: human` names which case of the closed list it serves; without one,
   the role that owns the step decides.
 - Reuse the installed Plant's roles wherever they fit;

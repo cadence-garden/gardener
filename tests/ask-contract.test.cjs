@@ -23,7 +23,7 @@ test('the removed stops stay removed', () => {
 });
 
 test('never wait, ask once, answer delegates', () => {
-  assert.match(read('bootstrap/core.md'), /Work never waits for an answer/);
+  assert.match(read('bootstrap/core.md'), /Work never waits for an answer, only for its checks/);
   assert.match(read('bootstrap/core.md'), /Answer delegates' questions yourself/);
   assert.match(read('bootstrap/core.md'), /ask once/i);
   assert.match(read('bootstrap/references/orient-and-report.md'), /Do not repeat an open question in later turns/);

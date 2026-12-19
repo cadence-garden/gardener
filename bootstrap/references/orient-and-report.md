@@ -25,7 +25,10 @@ listed.
 ## Decide your own work
 
 Decide technical details, reversible product choices and the order of your own steps
-from evidence; record each choice and how to undo it. Work never waits for an answer.
+from evidence; record each choice and how to undo it. Work never waits for an answer,
+but it does wait for its checks: before you call a choice right, name what shows it (a
+test, a readback, a source, another assistant's review). The assistant that did the work
+is not its only check when a mistake would reach other people.
 
 Ask the owner only for a decision that no recorded rule settles and that cannot be
 undone cheaply, a fact in no reachable source, an act only they can do (a sign-in, a
