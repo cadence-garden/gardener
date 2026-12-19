@@ -25,6 +25,7 @@ import {gardenerHooks,packageDir} from '../lib/gardener-hooks.mjs';
 import {hookConfig} from '../lib/hook-config.mjs';
 import {guardCommand} from '../lib/guard.mjs';
 import {IDENTITY,CONDUCT_NEXT} from '../lib/identity.mjs';
+import {BOUNDARIES,ROUTE,conductIndex,fullCatalog,fit} from '../lib/conduct-view.mjs';
 import {addExtension,catalog as extensionCatalog} from '../lib/add-extension.mjs';
 import {bridgeStatus,preflight,runBridge,PENDING_ACTION,PENDING_FILE,OLD_GARDENER,NEW_GARDENER} from '../lib/bridge.mjs';
 import {plantState,plantDrift} from '../lib/plant-state.mjs';
@@ -172,7 +173,15 @@ try{
    else{const u=unattended();out(gardenerHooks(root,{action,yes:flags.yes===true,unattended:u,park:spec=>park(root,u,spec)}));}}
   else if(command==='guard'){const r=guardCommand(root,{action:positional[0]||'status',yes:flags.yes===true,replace:flags.replace===true});out(r,r.ok?0:1);}
   // Identity first, then an active test mode, then an active unattended rule: the assistant reads them before any module or status.
-  else if(command==='conduct')(()=>{const u=unattended(),x=executionModeState({root,unattended:u.active}),c=loadInstalledContext(root,contextFlags());return out({identity:IDENTITY,...(x.active?{execution_mode:x}:{}),...(u.active?{unattended:u}:{}),...(flags.contexts===undefined?{next:CONDUCT_NEXT}:{loaded:conductLoaded(c)}),ok:true,mode:modeReceipt(root,projectMode(root)),...c,operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)});})();
+  // The hard boundaries and the route command follow within the first part of the output; the
+  // texts come before the module index (lib/conduct-view.mjs).
+  else if(command==='conduct')(()=>{
+   const u=unattended(),x=executionModeState({root,unattended:u.active}),c=loadInstalledContext(root,contextFlags());
+   if(flags.catalog!==undefined)return out({ok:true,boundaries:BOUNDARIES,catalog:fullCatalog(c,flags.catalog)});
+   const bare=flags.contexts===undefined;
+   const value={identity:IDENTITY,...(x.active?{execution_mode:x}:{}),...(u.active?{unattended:u}:{}),...(bare?{next:CONDUCT_NEXT}:{loaded:conductLoaded(c)}),boundaries:BOUNDARIES,route:ROUTE,ok:true,mode:modeReceipt(root,projectMode(root)),operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),...conductIndex(c),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)};
+   return out(bare?fit(value):value);
+  })();
   // Migration: move this garden to @cadence-garden/gardener (lib/bridge.mjs).
   else if(command==='bridge'&&OLD_GARDENER===NEW_GARDENER)out({ok:true,state:'not-needed',message:'This garden already runs '+NEW_GARDENER+'; there is nothing to migrate. The migration runs from an earlier Gardener.'});
   else if(command==='bridge'){if(flags.run){const r=runBridge(root);out(r,r.ok?0:1);}else if(flags.preflight){const {inventory,...r}=preflight(root);out({...r,summary:{customAssistants:inventory.customAssistants.map(a=>a.id),skills:inventory.skills.length,files:inventory.files.length,dependents:inventory.dependents.map(d=>({name:d.name,declared:Boolean(d.declared),bridgeData:d.source,successor:d.bridge?.successor??null})),assistantBase:inventory.assistantBase,unauthoredRoles:inventory.unauthoredRoles.map(r=>({id:r.id,decision:r.decision})),followUps:inventory.unauthoredRoles.filter(r=>r.decision==='migrate').map(r=>({id:r.id,path:r.from+'/',action:PENDING_ACTION,record:PENDING_FILE})),unfinished:inventory.work.open.length}},r.ok?0:1);}else out(bridgeStatus(root));}
