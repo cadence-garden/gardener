@@ -118,17 +118,28 @@ test('S3 every task that a role offers loads, and each own module it can run is 
   assert.ok(roleOperations(root, 'senior-developer').includes('delivery-dev-story-implement'), 'an internal Skill is offered too');
 });
 
-test('S3 a planned task loads, says so and names its Skill; one without steps names the way on', {skip}, () => {
-  const op = 'delivery-dev-design-tokens', b = gardener(root, ['brief', 'senior-developer', '--operation', op]);
-  assert.strictEqual(b.status, 0, b.stdout);
-  const {json} = gardener(root, b.json.command.replace(PREFIX, '').split(' ')), said = json.planned;
-  assert.ok(paths(json).some(p => p.endsWith('/modules/design-tokens.md')), 'its module is loaded');
-  assert.match(said, /^delivery-dev-design-tokens is marked as planned in its package/);
-  const named = /Read also (\S+)\. /.exec(said);
-  assert.ok(named ? fs.existsSync(path.join(root, named[1])) : paths(json).some(p => p.endsWith(`/${op}/SKILL.md`)), said);
-  const none = gardener(root, ['role', 'backlog-curator', '--operation', 'promote-spikes']);
-  assert.strictEqual(none.status, 1);
-  assert.match(none.json.error, /^promote-spikes is planned: .*Load the role without --operation/);
+test('S3 every planned Skill of an installed role loads with --operation, as a guide; an unknown one is refused with the way on', {skip}, async () => {
+  const {loadInstalledPlant} = await import(require('node:url').pathToFileURL(path.join(root, 'node_modules', '@cadence-garden', 'gardener', 'lib', 'plant-package.mjs')).href);
+  const plant = loadInstalledPlant(root), roles = new Map(plant.roles().map(r => [r.id, r]));
+  const planned = plant.capabilities().filter(c => /^planned\b/i.test(c.status || '') && roles.has(c.actor));
+  assert.ok(planned.length > 30, planned.length + ' planned Skills');
+  for (const c of planned) {
+    const caller = roles.get(c.actor).callers?.[0], by = caller ? ['--caller', caller] : [], ask = [c.actor, '--operation', c.id];
+    if (caller) for (const command of ['role', 'brief']) assert.notStrictEqual(gardener(root, [command, ...ask]).status, 0, c.id + ': only its callers');
+    const b = gardener(root, ['brief', ...ask, ...by]);
+    assert.deepStrictEqual([b.status, b.json.writes], [0, []], c.id + ': ' + b.stdout.slice(0, 300));
+    const r = gardener(root, b.json.command.replace(PREFIX, '').split(' '));
+    assert.strictEqual(r.status, 0, c.id + ': ' + r.stdout.slice(0, 300));
+    assert.ok(r.stdout.length <= LIMIT);
+    assert.ok(r.json.planned.startsWith(c.id + ' is marked as planned') && r.json.planned.includes('the mark stops no work'), c.id);
+    assert.ok(Object.keys(r.json).indexOf('planned') < 5, 'near the top');
+    assert.ok(paths(r.json).some(p => p.endsWith('/' + c.entry)) || r.json.first.startsWith('The steps of your task are not all in this answer. ') && r.json.first.includes(c.entry), c.id + ': its text, or where it is');
+  }
+  for (const command of ['role', 'brief']) {
+    const none = gardener(root, [command, 'qa', '--operation', 'no-such-task']);
+    assert.strictEqual(none.status, 1);
+    assert.match(none.json.error, /^Unknown operation of qa: no-such-task\. Run .*role qa: its answer lists the tasks of this role\.$/);
+  }
   assert.strictEqual(gardener(root, ['role', 'senior-developer', '--operation', 'delivery-dev-pr-verify']).json.planned, undefined);
 });
 

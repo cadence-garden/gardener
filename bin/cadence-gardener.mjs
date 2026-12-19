@@ -92,25 +92,24 @@ const withPublisher=(root,r)=>{
 const withCaller=(root,roleId,load,show=(value)=>read(root,view(root,value,roleId)))=>{const c=callerOf(root,roleId);if(c&&!c.ok)out(c,1);else show({ok:true,...(c?{callerCheck:c.callerCheck}:{}),...load()});};
 // With an extension that records runs, the record starts before the first effect.
 const recordsRuns=root=>extensionModules(installedExtensions(root)).some(m=>m.triggers.includes('run.record'));
-// A task that its package marks as planned: the answer says so and names the text of its Skill, when
-// the module does not bring it.
-const PLANNED=/^planned\b/i;
-const plannedTask=(root,roleId,contexts,value)=>{
- if(!contexts.length||isGardenerOnlyGarden(root))return {};
- const plant=loadInstalledPlant(root),skill=plant.capabilities().find(c=>contexts.includes(c.id)&&c.actor===roleId&&PLANNED.test(c.status||''));
- if(!skill)return {};
- let file=null;if(skill.entry&&!value.resources.some(r=>r.path===skill.entry))try{file=path.relative(root,plant.resource(skill.entry,skill.owner)).split(path.sep).join('/');}catch{}
- return {planned:`${skill.id} is marked as planned in its package, so its steps may be incomplete.${file?` Read also ${file}.`:''} Go as far as the texts go, and say in your result what was missing.`};
+// A Skill that its package marks as planned loads like any other, as a guide: the answer says so and
+// has its text. Only loading: as a task of its own (`route`, a ticket) it is refused as before.
+const plannedSkill=(root,roleId,ids)=>isGardenerOnlyGarden(root)?undefined:loadInstalledPlant(root).capabilities().find(c=>ids.includes(c.id)&&c.actor===roleId&&/^planned\b/i.test(c.status||''));
+const withPlanned=(root,roleId,contexts,value)=>{
+ const skill=plannedSkill(root,roleId,[...contexts,...(typeof flags.operation==='string'?[flags.operation]:[])]);if(!skill)return {value,planned:{}};
+ const resources=[...value.resources];
+ if(skill.entry&&!resources.some(r=>r.path===skill.entry)){const absolute=loadInstalledPlant(root).resource(skill.entry,skill.owner);resources.push({owner:skill.owner,path:skill.entry,absolute,layer:'task',content:fs.readFileSync(absolute,'utf8')});}
+ return {value:{...value,resources},planned:{planned:`${skill.id} is marked as planned in its package. Use its text as a guide; the mark stops no work. Say in your result what was missing.`}};
 };
 // What a role reads at its start (lib/role-start.mjs). --full prints everything, for a program.
-const showRole=(root,roleId)=>value=>{
- const missing=missingRules(root,roleId);
+const showRole=(root,roleId)=>loaded=>{
+ const contexts=contextFlags().contexts??[],{value,planned}=withPlanned(root,roleId,contexts,loaded),missing={...missingRules(root,roleId),...planned};
  if(flags.full===true)return out({...value,...missing});
- const contexts=contextFlags().contexts??[],own=ownRoleIds().includes(roleId)?readRoleMap(roleId).map.modules.flatMap(m=>m.triggers):(value.contextProfile?.catalog||[]).filter(m=>m.id.startsWith(roleId+'.')).flatMap(m=>m.triggers);
- const named=typeof flags.skill==='string'||contexts.some(c=>own.includes(c)||c.startsWith(roleId+'.'));
+ const own=ownRoleIds().includes(roleId)?readRoleMap(roleId).map.modules.flatMap(m=>m.triggers):(value.contextProfile?.catalog||[]).filter(m=>m.id.startsWith(roleId+'.')).flatMap(m=>m.triggers);
+ const named=typeof flags.skill==='string'||planned.planned!==undefined||contexts.some(c=>own.includes(c)||c.startsWith(roleId+'.'));
  const role={...value,resources:[...value.resources,rulesText(root)]},additions=projectAdditions(root),operation=value.capability?.id;
  const rules=ownRules(additions,{roleId,contexts,operation,ownsOperation:id=>loadSkills(root).some(s=>s.name===id&&s.owner===roleId),files:wanted=>projectFiles(root,additions.map(({capabilityId,...a})=>capabilityId===operation?a:{...a,capabilityId}),{roleId,contexts:wanted})});
- const r=roleStart(role,{roleId,rules,missing:{...missing,...plannedTask(root,roleId,contexts,value)},bare:sameCommand(root,['--contexts','--operation','--skill']),contexts,operations:named?[]:ownRoleIds().includes(roleId)?[...new Set(own)]:roleOperations(root,roleId,value.contextProfile?.catalog),boundary:boundaryText(root),keep:recordsRuns(root)?['finish']:[],command:sameCommand(root),plain:sameCommand(root,['--contexts']),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
+ const r=roleStart(role,{roleId,rules,missing,bare:sameCommand(root,['--contexts','--operation','--skill']),contexts,operations:named?[]:ownRoleIds().includes(roleId)?[...new Set(own)]:roleOperations(root,roleId,value.contextProfile?.catalog),boundary:boundaryText(root),keep:recordsRuns(root)?['finish']:[],command:sameCommand(root),plain:sameCommand(root,['--contexts']),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
  out(r,r.ok?0:1);
 };
 // `--operation <id>` is the one form for the operation of a task: a Skill of the role is loaded
@@ -124,14 +123,14 @@ const operationFlags=(root,roleId,operation)=>{
  catch(error){
   if(/does not own the selected/.test(error.message))throw Error(`${operation} is not an operation of ${roleId}: another role owns it.`);
   if(/^Selected capability is absent/.test(error.message)){
-   // A planned Skill loads by its module, and the answer says so (plannedTask). Any other Skill that
-   // this garden cannot run is an error.
+   const known=id=>{try{loadInstalledContext(root,{roleId,contexts:[id]});return true;}catch(e){if(/^Unknown contextual operation/.test(e.message))return false;throw e;}};
+   // A planned Skill loads with its module, if it has one; withPlanned adds its text.
+   if(plannedSkill(root,roleId,[operation]))return known(operation)?{contexts:operation}:{};
    const skill=isGardenerOnlyGarden(root)?undefined:loadInstalledPlant(root).capabilities().find(c=>c.id===operation);
-   if(skill&&!PLANNED.test(skill.status||''))throw Error(`${operation} is not runnable in this garden.`);
-   if(skill)try{loadInstalledContext(root,{roleId,contexts:[operation]});}catch(e){
-    if(!/^Unknown contextual operation/.test(e.message))throw e;
-    throw Error(`${operation} is planned: the package has no steps of ${roleId} for it yet. Load the role without --operation, and say in the result what was missing.`);
-   }
+   if(skill&&skill.actor!==roleId)throw Error(`${operation} is not an operation of ${roleId}: another role owns it.`);
+   // A Skill that this garden has not enabled is an error; its module alone would be half of it.
+   if(skill)throw Error(`${operation} is not runnable in this garden.`);
+   if(!known(operation))throw Error(`Unknown operation of ${roleId}: ${operation}. Run ${commandPrefix(root)}role ${roleId}: its answer lists the tasks of this role.`);
    return {contexts:operation};
   }
   throw error;
@@ -169,7 +168,7 @@ function brief(root,[roleId,...more]){
 function sendTicket(root){
  const ticket=selectedJson(root,flags.spec),role=recipientRole(root,ticket),c=callerOf(root,role);
  if(c&&!c.ok)return out({...c,requestId:ticket.requestId},1);
- let load=null;if(role)try{load=firstAction(root,role,ticket.operation);}catch(error){return out({ok:false,status:'returned-unexecuted',requestId:ticket.requestId,error:error.message,responsibility:'sender',writes:[]},1);}
+ let load=null;if(role)try{if(typeof ticket.operation==='string'&&plannedSkill(root,role,[ticket.operation]))throw Error(`${ticket.operation} is not runnable in this garden.`);load=firstAction(root,role,ticket.operation);}catch(error){return out({ok:false,status:'returned-unexecuted',requestId:ticket.requestId,error:error.message,responsibility:'sender',writes:[]},1);}
  const r=delegateTask({project:root,ticket,testMode:executionModeState(),...(typeof flags.parent==='string'?{parent:selectedJson(root,flags.parent)}:{})});
  out({...r,...(load&&r.status==='pending-confirmation'?{delegateMarker:r.delegateMarker&&r.delegateMarker+markedOperation(ticket.operation),firstAction:`Before your first action run: ${load}`}:{}),...(r.status==='pending-confirmation'?{limit:limitLine(ticket.limit)}:{}),...(c?.ok?{callerCheck:c.callerCheck}:{})},r.ok?0:1);
 }
