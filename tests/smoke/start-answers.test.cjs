@@ -74,7 +74,7 @@ test('S3 a role reads everything it names, and brief returns the command that lo
   assert.ok([...answers.keys()].some(c => c.endsWith('--text finish')));
   // Asked with a context that is no operation of the role, the answer offers its operations: that command works too.
   const hint = gardener(root, ['role', 'senior-developer', '--caller', 'gardener', '--contexts', 'execution.test']).json.task_commands;
-  for (const command of hint) assert.match(command.replace(PREFIX, ''), /^role senior-developer --caller gardener --operation [a-z0-9.-]+$/);
+  for (const command of hint) assert.match(command.replace(PREFIX, ''), /^role senior-developer --caller gardener --operation [a-z0-9.-]+ --contexts execution\.test$/);
   const next = gardener(root, hint.at(-1).replace(PREFIX, '').split(' '));
   assert.deepStrictEqual([next.status, next.json.ok], [0, true], next.stdout.slice(0, 300));
 });

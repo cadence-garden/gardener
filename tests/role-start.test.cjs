@@ -197,6 +197,9 @@ test('the real commands, in a garden without a process: role reads whole, and br
 
 test('without an operation the answer opens with the tasks of the role, each with its whole command', async () => {
   const {roleStart} = await lib(), v = await selected(), o = options({command: 'cmd role qa --contexts execution.test', plain: 'cmd role qa', operations: ['qa-verify', 'qa.docs.requested']});
+  const tested = roleStart(v, {...o, testing: true, notice: {test_mode: {content: 'T'}}});
+  assert.deepStrictEqual(Object.keys(tested).slice(0, 3), ['test_mode', 'task', 'task_commands'], 'the text of test mode comes before the tasks');
+  assert.deepStrictEqual(tested.task_commands, ['cmd role qa --operation qa-verify --contexts execution.test', 'cmd role qa --operation qa.docs.requested --contexts execution.test']);
   const parts = follow(roleStart, v, o);
   assert.deepStrictEqual(Object.keys(parts[0]).slice(0, 3), ['task', 'task_commands', 'first']);
   assert.match(parts[0].task, /^Is your task one of these\? Then run its command now/);

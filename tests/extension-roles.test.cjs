@@ -167,7 +167,7 @@ test('conduct CLI: a receipt without --contexts says next to load contexts; with
   const root = garden([DISPATCH]);
   const run = (...args) => JSON.parse(spawnSync(process.execPath, [path.join(repo, 'bin', 'cadence-gardener.mjs'), 'conduct', ...args], {cwd: root, encoding: 'utf8'}).stdout);
   const bare = run();
-  assert.deepStrictEqual(Object.keys(bare).slice(0, 4), ['identity', 'boundaries', 'route', 'next']);
+  assert.deepStrictEqual(Object.keys(bare).slice(0, 5), ['identity', 'test', 'boundaries', 'route', 'next']);
   assert.match(bare.next, /conduct --profile contextual --contexts <ids>/);
   assert.match(bare.next, /request\.receive/);
   const loaded = run('--profile', 'contextual', '--contexts', 'request.receive');

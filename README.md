@@ -136,7 +136,11 @@ test-mode run the Gardener reports the chain it would run and executes nothing:
 - `conduct` says so in one line right after the identity (`active_rules`); after the boundaries
   comes an `execution_mode` block (before an `unattended` block), naming the Assistant Base module `base-assistant.test-mode` to load first: its
   installed file (`resource`), or `cadence-gardener role <role id> --contexts execution.test`
-  (any installed role resolves it). Reads and read-only commands are expected; nothing else runs;
+  (any installed role resolves it). Only the commands that this module lists run;
+- in a test the first answer of `role` and `conduct` has the whole text of that module (`test_mode`) before every other text.
+  Outside a test it opens with one line (`test`) that names the command for it, because only the
+  first line of a task may say that it is a test. `role <role id> --operation <operation>` takes
+  `--contexts execution.test` too;
 - `conduct` leaves the daily update check out, so it writes no file and asks no registry. The same holds without
   the variable when the command asks for `--contexts execution.test`;
 - `delegate-task` resolves the recipient and returns `status: test-handoff` with the handoff
