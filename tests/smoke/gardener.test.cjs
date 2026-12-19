@@ -288,3 +288,16 @@ test('a process package added after the hooks: a helper of one of its roles gets
   assert.ok(config().roles.includes('senior-developer'), 'the next bootstrap brings the list up to date');
   assert.deepStrictEqual([named('senior-developer'), named('helper-1')], [true, false]);
 });
+
+test('the role command on the card works from a writer folder, without the npm script and with a package.json there', {skip}, () => {
+  const garden = buildGarden(), writer = path.join(garden, 'workspaces', 'writer');
+  fs.mkdirSync(writer, {recursive: true}); fs.writeFileSync(path.join(writer, 'package.json'), '{"name":"writer","private":true}\n');
+  assert.strictEqual(gardener(garden, ['hooks', 'install', '--yes']).status, 0);
+  const input = {session_id: 'writer-card', hook_event_name: 'UserPromptSubmit', prompt: 'Cadence delegate: role=gardener parent=top\nwork'};
+  const r = spawnSync(process.execPath, [path.join(garden, 'node_modules/@cadence-garden/assistant-base/hooks/rules-card.cjs'), '--garden', '../..'], {input: JSON.stringify(input), encoding: 'utf8', env: cleanEnv({CLAUDE_PROJECT_DIR: writer})});
+  const [, folder, command] = /run in (.+?): (.+?) \(once/.exec(JSON.parse(r.stdout).hookSpecificOutput.additionalContext);
+  // As the helper does it: from its own folder, in one call.
+  const out = spawnSync(`cd "${folder}" && ${command}`, {cwd: writer, shell: true, encoding: 'utf8', env: cleanEnv()});
+  assert.strictEqual(out.status, 0, out.stdout + out.stderr);
+  assert.ok(!/"ok":false/.test(out.stdout), out.stdout.slice(0, 300));
+});
