@@ -41,3 +41,12 @@ test('setup texts bring back no location or routine install stop', () => {
     for (const r of [/approval of that location/i, /location approval/i, /ask for explicit confirmation before installing/i, /confirm with the user, then run/i]) assert.doesNotMatch(read(f), r, f);
   }
 });
+
+test('no shipped assistant text still carries the withdrawn asking rule', () => {
+  const files = [];
+  const walk = d => { for (const e of fs.readdirSync(d, {withFileTypes: true})) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(md|json)$/.test(e.name)) files.push(p); } };
+  for (const d of ['agents', 'bootstrap', 'layer/payload']) walk(path.join(root, d));
+  const withdrawn = /ask(s)? one focused question[.;]|only for what only the (user|owner|human) holds|one thing needed from|offer 3.5 (concrete )?options/i;
+  assert.ok(files.length > 20);
+  for (const f of files) assert.doesNotMatch(fs.readFileSync(f, 'utf8').replace(/\s+/g, ' '), withdrawn, path.relative(root, f));
+});
