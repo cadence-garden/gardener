@@ -254,17 +254,20 @@ How it behaves:
 - A trailer finding says: remove the trailer, and configure your agent not to add attribution
   trailers.
 
-`guard install` sets the global `core.hooksPath`, so it asks first:
+The guard is off until you install it. `guard install` sets `core.hooksPath` for every repository
+of your user account, so it asks first. It writes to git's second global file, by default
+`~/.config/git/config`, because some tools rewrite `~/.gitconfig` and would drop the setting:
 
 ```
 npx cadence-gardener guard install          # shows the plan
 npx cadence-gardener guard install --yes    # copies the hooks to .cadence/guard/hooks and sets core.hooksPath
-npx cadence-gardener guard status
+npx cadence-gardener guard status           # what git really uses, and from which file
 npx cadence-gardener guard remove --yes
 ```
 
 If `core.hooksPath` already points somewhere else, the guard does not replace it without
-`--replace`. Git's `--no-verify` skips the guard.
+`--replace`. Git's `--no-verify` skips the guard. `cadence-gardener doctor` reports the guard as
+`active`, `outdated` or `off`, and warns when a garden that set it up has it off.
 
 ## Your own assistants and skills
 

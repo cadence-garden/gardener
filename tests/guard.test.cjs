@@ -17,9 +17,9 @@ const ID = ['someone-bot', 'bot@example.com'];
 const idEnv = {GIT_AUTHOR_NAME: ID[0], GIT_AUTHOR_EMAIL: ID[1], GIT_COMMITTER_NAME: ID[0], GIT_COMMITTER_EMAIL: ID[1]};
 // The guard command itself (lib/guard.mjs), not the whole CLI: it needs no Assistant Base, so these
 // tests also run in the bare test job. git runs with the temporary global config.
-const {guardCommand} = require('../lib/guard.mjs');
+const {guardCommand, guardReport} = require('../lib/guard.mjs');
 const run = (cmd, args, opts = {}) => spawnSync(cmd, args, {...opts, env: {...process.env, ...gitEnv}});
-const cli = ([, action, ...flags]) => guardCommand(garden, {action, yes: flags.includes('--yes'), replace: flags.includes('--replace'), run});
+const cli = ([, action, ...flags]) => guardCommand(garden, {action, yes: flags.includes('--yes'), replace: flags.includes('--replace'), run, env: {...process.env, ...gitEnv}});
 const git = (cwd, args, env = {}) => spawnSync('git', args, {cwd, encoding: 'utf8', env: {...process.env, ...gitEnv, ...idEnv, ...env}});
 const cfgFile = path.join(garden, '.cadence', 'guard', 'config.json');
 const setVisibility = (url, visibility) => {
@@ -49,6 +49,41 @@ test('guard install asks first, then sets core.hooksPath; refuses another path w
   fs.mkdirSync(path.dirname(cfgFile), {recursive: true});
   fs.writeFileSync(cfgFile, JSON.stringify({terms: [{id: 'employer', pattern: 'acmecorp'}, {id: 'scope', pattern: '@secretscope/'}],
     classes: {'never-anywhere': ['employer'], 'not-public': ['scope']}, identity: `${ID[0]} <${ID[1]}>`, noTrailers: true, allowlist: {'docs/allowed.md': ['see acmecorp history']}}));
+});
+
+test('the setting goes to the second global file and survives a rewritten .gitconfig; status, remove and doctor follow the value git uses', () => {
+  const home = path.join(root, 'home'), g = path.join(root, 'garden2');
+  fs.mkdirSync(home); fs.mkdirSync(g); fs.writeFileSync(path.join(g, 'package.json'), '{"name":"g2","private":true}');
+  const env = {...process.env, HOME: home, USERPROFILE: home, GIT_CONFIG_NOSYSTEM: '1'};
+  delete env.GIT_CONFIG_GLOBAL; delete env.XDG_CONFIG_HOME;
+  // Outside a repository, as for the machine as a whole.
+  const run2 = (cmd, args, o = {}) => spawnSync(cmd, args, {...o, cwd: root, env});
+  const guard = (action, f = {}) => guardCommand(g, {action, run: run2, env, ...f});
+  const own = path.join(home, '.gitconfig'), second = path.join(home, '.config', 'git', 'config');
+  fs.writeFileSync(own, '[user]\n\tname = a\n');
+  assert.deepStrictEqual(guardReport(g, {run: run2}), {report: {state: 'off', hooksPath: null, config: false}, warnings: []}, 'never set up: the state, no warning');
+  const r = guard('install', {yes: true});
+  assert.strictEqual(r.state, 'installed');
+  assert.ok(r.writes.some(w => w.endsWith('/.config/git/config core.hooksPath')), JSON.stringify(r.writes));
+  assert.match(fs.readFileSync(second, 'utf8'), /hooksPath/); assert.doesNotMatch(fs.readFileSync(own, 'utf8'), /hooksPath/);
+  fs.writeFileSync(own, '[user]\n\tname = b\n');
+  assert.strictEqual(guard('status').active, true, 'a rewritten .gitconfig does not switch it off');
+  assert.strictEqual(guardReport(g, {run: run2}).report.state, 'active');
+  assert.match(guardReport(g, {run: run2}).warnings.join(), /secret-shaped values only/);
+  // Another path in .gitconfig wins over the second file.
+  fs.writeFileSync(own, '[core]\n\thooksPath = /elsewhere\n');
+  const s = guard('status');
+  assert.strictEqual(s.active, false); assert.match(s.warnings.join(), /points elsewhere \(\/elsewhere, set in .*\.gitconfig\)/);
+  assert.match(guardReport(g, {run: run2}).warnings.join(), /set up in this garden but off/);
+  assert.strictEqual(guard('install', {yes: true}).state, 'conflict');
+  assert.strictEqual(guard('install', {yes: true, replace: true}).state, 'installed');
+  assert.strictEqual(guard('status').active, true);
+  fs.appendFileSync(path.join(g, '.cadence', 'guard', 'hooks', 'pre-push'), '\n# old\n');
+  assert.strictEqual(guardReport(g, {run: run2}).report.state, 'outdated');
+  assert.strictEqual(guard('remove', {yes: true}).state, 'removed');
+  assert.strictEqual(guard('status').hooksPath, null, 'removed from both files');
+  assert.match(guardReport(g, {run: run2}).warnings.join(), /but off/, 'its files are still here');
+  assert.strictEqual(guardReport(g, {run: () => ({error: new Error('git is missing')})}).report.state, 'unknown');
 });
 
 test('never-anywhere and secrets block everywhere; message names file:line, not the term', () => {
