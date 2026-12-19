@@ -22,7 +22,7 @@ import {planMigration,applyMigration} from '../lib/migration-map.mjs';
 import {extensionCommand,extensionSummary} from '../lib/extensions.mjs';
 import {installedExtensions,CORE_COMMANDS,gardenerLayer,isGardenerOnlyGarden} from '../lib/registry.mjs';
 import {doctor} from '../lib/doctor.mjs';
-import {gardenerHooks,packageDir} from '../lib/gardener-hooks.mjs';
+import {commandPrefix,gardenerHooks,packageDir} from '../lib/gardener-hooks.mjs';
 import {hookConfig} from '../lib/hook-config.mjs';
 import {guardCommand} from '../lib/guard.mjs';
 import {IDENTITY,CONDUCT_NEXT} from '../lib/identity.mjs';
@@ -53,9 +53,8 @@ const out=(value,code=0)=>{process.stdout.write(JSON.stringify(value)+'\n');proc
 // is missing and how to read it (lib/readable.mjs). --full prints it whole, for a program.
 const read=(root,value,{key='resources',pointers=false}={})=>{
  if(flags.full===true||!Array.isArray(value[key]))return out(value);
- let script=false;try{script=Boolean(JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).scripts?.gardener);}catch{}
  const args=process.argv.slice(2);for(const flag of ['--from','--of']){const at=args.indexOf(flag);if(at>=0)args.splice(at,2);}
- const command=(script?'npm run gardener -- ':'npx --no-install cadence-gardener ')+args.map(a=>/^[\w./,:@=-]+$/.test(a)?a:JSON.stringify(a)).join(' ');
+ const command=commandPrefix(root)+args.map(a=>/^[\w./,:@=-]+$/.test(a)?a:JSON.stringify(a)).join(' ');
  const r=readable(value,{key,command,pointers,root,limit:answerLimit(),...(flags.from!==undefined?{from:/^\d+$/.test(flags.from)?Number(flags.from):NaN}:{}),...(flags.of!==undefined?{of:String(flags.of)}:{})});
  out(r,r.ok===false?1:0);
 };
