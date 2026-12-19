@@ -67,7 +67,7 @@ Every message to a delegate is a card (Assistant Base communication contract,
 
 1. **The brief.** Its first line is the `delegateMarker` that `delegate-task` returns
    (`Cadence delegate: role=<role> parent=<gardener>`). Its second line is the `firstAction`
-   that `delegate-task` returns: the command that loads the role. Then comes a
+   that `delegate-task` returns for an installed role: the command that loads it. Then comes a
    `## Request card` table with From → to, Request, Reply required and Callback. For a helper
    without a ticket, `npm run gardener -- brief <role> --operation <id>` returns both lines.
    A message to a session that already works carries the command without the marker.
