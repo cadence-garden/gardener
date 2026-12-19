@@ -10,7 +10,7 @@ import {prepare,suggestDest} from '../lib/prepare.mjs';
 import {createGarden,spawnNpm} from '../lib/garden.mjs';
 import {bootstrap,discover,children,delegate,modeReceipt} from '../lib/project.mjs';
 import {projectMode} from '../lib/plant-package.mjs';
-import {loadSkills,loadTaskContext,loadInstalledContext,loadDelegateContext,projectAdditions} from '../lib/registry.mjs';
+import {loadSkills,roleOperations,loadTaskContext,loadInstalledContext,loadDelegateContext,projectAdditions} from '../lib/registry.mjs';
 import {notLoaded,sameOperation} from '../lib/contextual-conduct.mjs';
 import {route,extensionIntent} from '../lib/route.mjs';
 import {outputPreflight} from '../lib/output-preflight.mjs';
@@ -93,23 +93,13 @@ const withCaller=(root,roleId,load,show=(value)=>read(root,view(root,value,roleI
 // With an extension that records runs, the record starts before the first effect.
 const recordsRuns=root=>extensionModules(installedExtensions(root)).some(m=>m.triggers.includes('run.record'));
 // What a role reads at its start (lib/role-start.mjs). --full prints everything, for a program.
-// What `--operation` takes for this role: its Skills that can run, and the operations of its own
-// modules. Without this list a helper whose brief names no operation would miss the text of its task.
-const roleTasks=(root,roleId)=>{
- if(ownRoleIds().includes(roleId))return [...new Set(readRoleMap(roleId).map.modules.flatMap(m=>m.triggers))];
- const plant=loadInstalledPlant(root),skills=plant.capabilities(),mine=skills.filter(c=>c.actor===roleId&&c.status==='active').map(c=>c.id),other=new Set(skills.filter(c=>!mine.includes(c.id)).map(c=>c.id));
- const map=plant.roles().find(r=>r.id===roleId);
- if(!map||map.abstract||!map.contextMap)return mine;
- const modules=JSON.parse(fs.readFileSync(plant.resource(map.contextMap,map.owner),'utf8')).modules||[];
- return [...new Set([...mine,...modules.filter(m=>!m.when).flatMap(m=>m.triggers).filter(t=>!other.has(t))])];
-};
 const showRole=(root,roleId)=>value=>{
  if(flags.full===true)return out(value);
- const contexts=contextFlags().contexts??[],own=roleTasks(root,roleId);
+ const contexts=contextFlags().contexts??[],own=ownRoleIds().includes(roleId)?readRoleMap(roleId).map.modules.flatMap(m=>m.triggers):(value.contextProfile?.catalog||[]).filter(m=>m.id.startsWith(roleId+'.')).flatMap(m=>m.triggers);
  const named=typeof flags.skill==='string'||contexts.some(c=>own.includes(c)||c.startsWith(roleId+'.'));
  const role={...value,resources:[...value.resources,rulesText(root)]},additions=projectAdditions(root),operation=value.capability?.id;
  const rules=ownRules(additions,{roleId,contexts,operation,ownsOperation:id=>loadSkills(root).some(s=>s.name===id&&s.owner===roleId),files:wanted=>projectFiles(root,additions.map(({capabilityId,...a})=>capabilityId===operation?a:{...a,capabilityId}),{roleId,contexts:wanted})});
- const r=roleStart(role,{roleId,rules,bare:sameCommand(root,['--contexts','--operation','--skill']),contexts,operations:named?[]:roleTasks(root,roleId),boundary:boundaryText(root),keep:recordsRuns(root)?['finish']:[],command:sameCommand(root),plain:sameCommand(root,['--contexts']),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
+ const r=roleStart(role,{roleId,rules,bare:sameCommand(root,['--contexts','--operation','--skill']),contexts,operations:named?[]:ownRoleIds().includes(roleId)?[...new Set(own)]:roleOperations(root,roleId,value.contextProfile?.catalog),boundary:boundaryText(root),keep:recordsRuns(root)?['finish']:[],command:sameCommand(root),plain:sameCommand(root,['--contexts']),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
  out(r,r.ok?0:1);
 };
 // `--operation <id>` is the one form for the operation of a task: a Skill of the role is loaded

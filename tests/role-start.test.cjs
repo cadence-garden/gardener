@@ -88,13 +88,6 @@ test('the steps of the task stand in the first answer, or its first line says th
   }
 });
 
-test('without a task the answer opens with the tasks of the role and the one command that loads them', async () => {
-  const {roleStart} = await lib(), [a] = follow(roleStart, await selected(), options({operations: ['qa.one', 'qa.two'], plain: 'cmd role qa'}));
-  assert.strictEqual(Object.keys(a)[0], 'your_task');
-  assert.match(a.your_task, /run this now, with its name, .*: cmd role qa --operation <name>\. Names: qa\.one, qa\.two$/);
-  assert.match(a.first, /^If no name in your_task fits: before you change anything, run: /);
-});
-
 test('a long rule of the person comes in pieces and its headings stand in the first answer', async () => {
   const {roleStart, ownRules} = await lib(), content = Array.from({length: 20}, (_, i) => `## Topic ${i}\n` + 'A rule. '.repeat(190)).join('\n');
   const rule = {owner: 'project', path: 'own.md', absolute: '/g/own.md', layer: 'project', content};
@@ -186,4 +179,15 @@ test('the real commands, in a garden without a process: role reads whole, and br
   assert.strictEqual(run(b.j.command).j.role, 'interpreter');
   assert.strictEqual(run('role interpreter --operation no.such').j.ok, false);
   assert.deepStrictEqual([run('brief interpreter --operation no.such').j.ok, run('brief nobody').j.ok], [false, false]);
+});
+
+test('without an operation the answer opens with the tasks of the role, each with its whole command', async () => {
+  const {roleStart} = await lib(), v = await selected(), o = options({command: 'cmd role qa --contexts execution.test', plain: 'cmd role qa', operations: ['qa-verify', 'qa.docs.requested']});
+  const parts = follow(roleStart, v, o);
+  assert.deepStrictEqual(Object.keys(parts[0]).slice(0, 3), ['task', 'task_commands', 'first']);
+  assert.match(parts[0].task, /^Is your task one of these\? Then run its command now/);
+  assert.match(parts[0].first, /^If no task in task_commands fits: before you change anything, run: cmd role qa --contexts execution\.test --from /);
+  assert.strictEqual(parts[0].last, parts[0].first, 'one way on, with its condition');
+  assert.deepStrictEqual(parts[0].task_commands, ['cmd role qa --operation qa-verify', 'cmd role qa --operation qa.docs.requested']);
+  for (const other of [...parts.slice(1), roleStart(v, {...o, operations: []}), roleStart(v, {...o, text: 'cards'})]) assert.strictEqual(other.task, undefined, 'only at the start, and only when there is something to choose');
 });
