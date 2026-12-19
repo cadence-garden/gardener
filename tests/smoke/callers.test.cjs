@@ -37,7 +37,7 @@ test('the way on works: Publisher loads, takes the handoff, and calls the role i
     assert.strictEqual(json.ok, true, args[0] + ': ' + json.error);
     assert.strictEqual(json.callerCheck.status, 'declared, not verified', args[0]);
   }
-  const loaded = run(['role', 'instance-crud', '--contexts', 'crud-comment', '--caller', 'publisher']).json;
+  const loaded = run(['role', 'instance-crud', '--contexts', 'crud-comment', '--caller', 'publisher', '--full']).json;
   assert.ok(loaded.resources.some(r => r.path === 'agents/instance-crud/modules/crud-comment.md'), 'its module is loaded');
 });
 
