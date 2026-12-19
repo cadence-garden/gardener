@@ -52,8 +52,9 @@ Scrum", is `extension.add`. It is also the route in a Gardener-only garden, wher
 1. Run `cadence-gardener add <extension>` (for example `agentic-scrum`). It checks
    that the package is reachable and returns a consent receipt (package, version,
    registry). Nothing is written.
-2. Show the receipt to the owner. Only after the owner explicitly agrees to download
-   that code, run it again with `--yes`.
+2. Compare the receipt with the request. When the owner named this extension, run it
+   again with `--yes` and report the receipt. When the owner did not name it, show the
+   receipt and ask first: it downloads code.
 3. Relay a `no-access`, `unknown` or `check-failed` result as given. Never ask for,
    read or handle a registry token.
 4. After an install, run `bootstrap`, then `doctor`, and report the result.
@@ -76,16 +77,17 @@ Run `npm run gardener -- plant-state` (read-only), or before install
 
 ## 2. Initialize
 
-1. Apply the consumer-operation check, then ask for explicit confirmation before
-   installing: it downloads code. A project without its own `AGENTS.md` needs one
+1. Apply the consumer-operation check, then install when the user asked to set up this project: that request covers the
+   dependencies its `package.json` declares. Without such a request ask first: it
+   downloads code. A project without its own `AGENTS.md` needs one
    first; create it only with the user.
 2. Install the dependencies declared in `package.json` with
    `npm install --ignore-scripts` within the bootstrap scope. On failure, report
    completed effects and the recovery checkpoint.
 3. **Reconcile before any retry.** The next run reads `plant-state` again. When it
    lists `reconcile` effects of a failed or interrupted install:
-   - with a lockfile present, confirm with the user, then run
-     `npm ci --ignore-scripts` against that lockfile;
+   - with a lockfile present, run `npm ci --ignore-scripts` against that lockfile and
+     read `plant-state` back;
    - without a lockfile, report the partially installed packages and ask before
      reinstalling.
    Never retry blindly.

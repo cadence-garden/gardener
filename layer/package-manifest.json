@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "name": "@cadence-garden/gardener",
-  "version": "0.1.20",
+  "version": "0.1.21",
   "entrypoints": {},
   "baseline": [],
   "ordinaryContext": [],
@@ -55,7 +55,7 @@
     {
       "path": "agents/gardener/core.md",
       "owner": "@cadence-garden/gardener",
-      "sha256": "f7fe0df9737a110509e9fa6f33deb997760fe516d04185be0a7d0a84f52d6515"
+      "sha256": "f368a65f83a68bdc9e4021b425245628e27362c99ce12d5b2b85825a5374c0ff"
     },
     {
       "path": "agents/gardener/interface.md",
@@ -75,7 +75,7 @@
     {
       "path": "agents/gardener/modules/orient-and-report.md",
       "owner": "@cadence-garden/gardener",
-      "sha256": "1b6bd862533b97884790199957cfc7e449012897933a943f5dd844f2f496d7d0"
+      "sha256": "4e4c1eedd4694e7dafa9370fa75bb5c0d8e60bd38c214a4efa1f2582e4cb5a22"
     },
     {
       "path": "agents/gardener/modules/plant.md",
@@ -125,7 +125,7 @@
     {
       "path": "layers/gardener.context-map.json",
       "owner": "@cadence-garden/gardener",
-      "sha256": "5f863f465be393cb56bffb43368676ad563d383b1b9eeba130663bf8bc5e9cc6"
+      "sha256": "f393f3cfff2adda485a17500a4e1296fe19cb99eae071fbc40016695f2bbe3e2"
     },
     {
       "path": "layers/interpreter.context-map.json",

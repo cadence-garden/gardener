@@ -167,7 +167,7 @@ test('conduct CLI: a receipt without --contexts says next to load contexts; with
   const root = garden([DISPATCH]);
   const run = (...args) => JSON.parse(spawnSync(process.execPath, [path.join(repo, 'bin', 'cadence-gardener.mjs'), 'conduct', ...args], {cwd: root, encoding: 'utf8'}).stdout);
   const bare = run();
-  assert.deepStrictEqual(Object.keys(bare).slice(0, 2), ['identity', 'next']);
+  assert.deepStrictEqual(Object.keys(bare).slice(0, 4), ['identity', 'boundaries', 'route', 'next']);
   assert.match(bare.next, /conduct --profile contextual --contexts <ids>/);
   assert.match(bare.next, /request\.receive/);
   const loaded = run('--profile', 'contextual', '--contexts', 'request.receive');
@@ -178,7 +178,8 @@ test('conduct CLI: a receipt with --contexts opens with loaded (the requested co
   const {spawnSync} = require('node:child_process');
   const root = garden([DISPATCH]);
   const r = JSON.parse(spawnSync(process.execPath, [path.join(repo, 'bin', 'cadence-gardener.mjs'), 'conduct', '--profile', 'contextual', '--contexts', 'request.receive,task.delegate'], {cwd: root, encoding: 'utf8'}).stdout);
-  assert.deepStrictEqual(Object.keys(r).slice(0, 2), ['identity', 'loaded']);
+  // Its texts do not fit into one answer, so the note and the commands for the rest come first.
+  assert.deepStrictEqual(Object.keys(r).slice(0, 6), ['identity', 'incomplete', 'boundaries', 'route', 'read_next', 'loaded']);
   assert.deepStrictEqual(r.loaded.contexts, ['request.receive', 'task.delegate']);
   for (const m of ['gardener.orient', 'gardener.delegate', 'x.dispatch', 'x.helper']) assert.ok(r.loaded.modules.includes(m), m);
   assert.deepStrictEqual(r.loaded.modules.filter(m => r.gardenerContext.selected.includes(m)), r.gardenerContext.selected);
