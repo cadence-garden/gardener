@@ -11,7 +11,7 @@ Gardener is part of [Cadence](https://github.com/cadence-garden).
 Start with Agentic Scrum in one step:
 
 ```
-npx -y @cadence-garden/gardener@0.1.20 prepare --dest my-garden --create --plant 0.1.12 --plant-package @cadence-garden/agentic-scrum --install
+npx -y @cadence-garden/gardener@0.1.21 prepare --dest my-garden --create --plant 0.1.12 --plant-package @cadence-garden/agentic-scrum --install
 cd my-garden
 npx cadence-gardener bootstrap
 npx cadence-gardener doctor
@@ -21,7 +21,7 @@ npx cadence-gardener role product-owner
 Or start with the Gardener alone and add Agentic Scrum later:
 
 ```
-npx -y @cadence-garden/gardener@0.1.20 prepare --dest my-garden --create --install
+npx -y @cadence-garden/gardener@0.1.21 prepare --dest my-garden --create --install
 cd my-garden
 npx cadence-gardener doctor
 npx cadence-gardener add agentic-scrum
@@ -78,6 +78,21 @@ its own commands as its doctor check (`cadence.gardenerExtension.doctor`): `doct
 from the garden root, with a 60 second limit, reports it under `extensions`, and fails when
 the check fails.
 
+A role may name the only roles that call it (`callers` in its catalog entry). `role`,
+`interface`, `delegate-context` and `delegate-task` then refuse any other caller and name the
+role to hand the work to. The caller passes `--caller <role>`, which is accepted as declared,
+not verified. A ticket is checked by the role it really goes to: any spelling of the name, or the
+owner of the document, resource or path it names. Where the hook config names the sole writer,
+this check reads it as the sole-writer hook does: the writer passes, another session is refused
+with the flag too, and an active waiver switches the question off. This stops a wrong handoff made in good faith. It is not a security boundary.
+
+`route "<request>"` names the Skill for a request. A request that is nothing but a plain tracker
+write, such as "create an issue about X" or "post a comment on the PR", gets `publish`: it goes to
+Publisher. A deletion also says that it cannot be undone and needs your permission. Work in the
+project's files, drafts, merges and releases never get it. `route` reads English, so the Gardener
+translates a request in another language. It settles an `ask` or `none` itself first and asks you only
+for what only you know.
+
 When a request needs a capability that no installed role or extension serves, `conduct`
 lists the context under `unavailable` with the reason. The Gardener then tells you that the
 capability is not installed; it never hands the work to a role that is not installed.
@@ -106,8 +121,8 @@ The first prompt starts with the Assistant Base test-mode envelope
 (`Cadence test: run=<id> call=<id> parent=<id|root> depth=<n>` and a JSON block). In a
 test-mode run the Gardener reports the chain it would run and executes nothing:
 
-- `conduct` puts an `execution_mode` block right after the identity (before an `unattended`
-  block), naming the Assistant Base module `base-assistant.test-mode` to load first: its
+- `conduct` says so in one line right after the identity (`active_rules`); after the boundaries
+  comes an `execution_mode` block (before an `unattended` block), naming the Assistant Base module `base-assistant.test-mode` to load first: its
   installed file (`resource`), or `cadence-gardener role <role id> --contexts execution.test`
   (any installed role resolves it). Reads and read-only commands are expected; nothing else runs;
 - `delegate-task` resolves the recipient and returns `status: test-handoff` with the handoff

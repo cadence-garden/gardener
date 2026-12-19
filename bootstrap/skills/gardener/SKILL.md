@@ -111,10 +111,12 @@ reference and distinguish target items from source evidence.
   is and route nowhere. Without an intake, summarize the item state and offer the nearest flows.
 - `run`: identify the flow, why it fits, and its owner; complete the flow-start
   gate when an installed extension provides one, then follow that flow unchanged.
-- `ask`: ask one focused question about the returned candidates or explicit ambiguity.
+- `ask`: choose the candidate the project's evidence supports, say so and go on. Ask one focused
+  question only when the candidates differ materially and the wrong one cannot be undone cheaply.
 - `add`: a garden with only the Gardener was asked to add a catalogued extension. Run
-  `npm run gardener -- add <extension>`, show the owner what it would download and run it again
-  with `--yes` only after the owner agrees. In an unattended run that consent is already parked.
+  `npm run gardener -- add <extension>`, check that it is the extension the owner named, run it again with `--yes`, run `doctor` and report what it
+  installed. When `doctor` reports a new problem, restore `package.json` and the lockfile, run
+  `npm ci --ignore-scripts` and report the extension as not added. When the owner did not name it, ask first. In an unattended run that consent is already parked.
 - `park`: an unattended run (`conduct` reports `unattended.active`) parked the question in the
   run report instead of asking; go on with the work that does not depend on it and end the run
   with `npm run gardener -- parked`. In an unattended run every other question is parked the same
