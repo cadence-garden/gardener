@@ -111,3 +111,26 @@ test('hooks config propose: a pending change, its question, withdraw; writer fol
   const r = cli(['hooks', 'config', 'propose', 'runner', 'run.cjs', '--expires', new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), '--reason', 'model-run runner']);
   assert.match(r.summary, /waiver claudeRunners\.allow for [0-9a-f]{64} until .* \(reason: model-run runner \(run\.cjs\)\)/);
 });
+
+test('hooks install registers the command that loads a role and leaves the garden\'s own card lines alone', {skip: needBase}, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'role-command-')), file = path.join(root, '.cadence', 'hooks', 'config.json');
+  const pkg = scripts => fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'g', private: true, ...(scripts ? {scripts} : {})}));
+  const cli = args => JSON.parse(spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cadence-gardener.mjs'), ...args], {cwd: root, encoding: 'utf8', env: {...process.env, CADENCE_UNATTENDED: ''}}).stdout);
+  const cfg = () => JSON.parse(fs.readFileSync(file, 'utf8')), own = {writeChannel: 'the Writer', commitIdentity: 'X', lines: ['my last line']};
+  pkg(); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, JSON.stringify({rulesCard: own}));
+  cli(['hooks', 'install', '--yes']);
+  assert.deepStrictEqual(cfg().roleCommand, {command: 'npx --no-install cadence-gardener role {role}', layer: 'gardener'});
+  pkg({gardener: 'cadence-gardener'});
+  assert.strictEqual(cli(['hooks', 'status']).roleCommand.state, 'stale');
+  cli(['hooks', 'install', '--yes']);
+  assert.strictEqual(cfg().roleCommand.command, 'npm run gardener -- role {role}');
+  assert.deepStrictEqual(cfg().rulesCard, own, 'the garden\'s own lines are unchanged');
+  const st = cli(['hooks', 'status']);
+  assert.deepStrictEqual([st.state, st.roleCommand.state], ['ok', 'ok']);
+  // What a helper of this garden gets, from the installed hook.
+  const hook = path.join(path.dirname(require.resolve('@cadence-garden/assistant-base/package.json')), 'hooks', 'rules-card.cjs');
+  const out = spawnSync(process.execPath, [hook], {encoding: 'utf8', env: {...process.env, CLAUDE_PROJECT_DIR: root}, input: JSON.stringify({session_id: 'S', hook_event_name: 'UserPromptSubmit', prompt: 'Cadence delegate: role=qa parent=gardener operation=review.start\nwork'})}).stdout;
+  const lines = JSON.parse(out).hookSpecificOutput.additionalContext.split('\n');
+  assert.match(lines[1], /run: npm run gardener -- role qa --operation review\.start \(/);
+  assert.strictEqual(lines.at(-1), '- my last line', 'no line of the garden is lost');
+});
