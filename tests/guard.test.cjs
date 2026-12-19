@@ -168,7 +168,7 @@ test('the other hooks of each repository keep running through the pass-through',
 test('without node the shell hook stops a push that must wait and logs the line itself', () => {
   // A PATH with the few tools the shell hook uses and no node.
   const bin = path.join(root, 'no-node-bin'); fs.mkdirSync(bin);
-  for (const tool of ['dirname', 'mkdir', 'date', 'cat', 'git']) {
+  for (const tool of ['dirname', 'mkdir', 'date', 'cat', 'git', 'tr']) {
     const at = spawnSync('sh', ['-c', 'command -v ' + tool], {encoding: 'utf8'}).stdout.trim();
     fs.writeFileSync(path.join(bin, tool), '#!/bin/sh\nexec "' + at + '" "$@"\n'); fs.chmodSync(path.join(bin, tool), 0o755);
   }
@@ -181,10 +181,10 @@ test('without node the shell hook stops a push that must wait and logs the line 
   assert.ok(lines.length > before);
   assert.deepStrictEqual((({hook, decision, reason}) => ({hook, decision, reason}))(lastLog()), {hook: 'outflow-guard', decision: 'error-closed', reason: 'node not found'});
   // A push to a repository that is not on the list goes on, with a warning.
-  const list = path.join(garden, '.cadence', 'guard', 'public-remotes'), kept = fs.readFileSync(list, 'utf8');
-  fs.writeFileSync(list, 'acme/open-*\n');
+  const list = path.join(garden, '.cadence', 'guard', 'known-remotes'), kept = fs.readFileSync(list, 'utf8');
+  fs.writeFileSync(list, 'in acme/*\nprivate acme/private\n');
   const send = url => spawnSync(sh, ['-c', 'PATH="$1"; exec /bin/sh "$2" origin "$3"', 'sh', spawnSync(sh, ['-c', 'cd "$1" && pwd', 'sh', bin], {encoding: 'utf8'}).stdout.trim(), shim.replaceAll('\\', '/'), url], {encoding: 'utf8', input: ''});
-  for (const url of ['https://github.com/acme/private.git', 'https://github.com/other/open-x.git']) { const x = send(url); assert.strictEqual(x.status, 0, url + x.stderr); assert.match(x.stderr, /goes on unchecked \(node not found\)/); }
+  for (const url of ['https://github.com/acme/private.git', 'git@github.com:Acme/Private.git', 'https://github.com/other/open-x.git']) { const x = send(url); assert.strictEqual(x.status, 0, url + x.stderr); assert.match(x.stderr, /goes on unchecked \(node not found\)/); }
   for (const url of ['https://github.com/acme/open-x.git', 'git@github.com:acme/open-x', 'https://github.com/acme/open-x']) assert.strictEqual(send(url).status, 1, url);
   fs.writeFileSync(list, kept);
   assert.strictEqual(cli(['guard', 'remove', '--yes']).state, 'removed');
@@ -264,6 +264,7 @@ test('the commands in a refusal correct the push as they are written', () => {
     'the last commit': [add('a'), add('b', other)],
     'an older commit': [add('a'), add('b', other), add('c')],
     'the first new commit': [add('z'), 'git push -q origin main', add('a', other), add('b')],
+    'the first commit of the repository': [add('a', other), add('b')],
     'a trailer': [add('a'), add('b', '', 'b\n\nCo-Authored-By: Bot <b@example.com>'), add('c')],
     'both': [add('a'), add('b', other, 'b\n\nCo-Authored-By: Bot <b@example.com>')],
   })) {
@@ -276,9 +277,9 @@ test('the commands in a refusal correct the push as they are written', () => {
     const again = s.sh(w, 'git push -q origin main'); assert.strictEqual(again.status, 0, name + again.stderr);
     assert.match(s.sh(w, 'git log --format=%s').stdout, /b\n/, 'the work is still there');
   }
-  for (const last of [true, false]) {
-    const w = s.work('term-' + last);
-    s.sh(w, [add('a'), 'echo "at acmecorp" > t.txt && git add . && git commit -qm t', ...(last ? [] : [add('c')])].join(' && '));
+  for (const [last, first] of [[true, false], [false, false], [false, true]]) {
+    const w = s.work(`term-${last}-${first}`);
+    s.sh(w, [...(first ? [] : [add('a')]), 'echo "at acmecorp" > t.txt && git add . && git commit -qm t', ...(last ? [] : [add('c')])].join(' && '));
     const r = s.sh(w, 'git push -q origin main');
     assert.match(r.stderr, /t\.txt:1 {2}term/); assert.doesNotMatch(r.stderr, /acmecorp/);
     fs.writeFileSync(path.join(w, 't.txt'), 'at work\n');
@@ -289,11 +290,18 @@ test('the commands in a refusal correct the push as they are written', () => {
 
 test('when the guard itself fails: a private push goes on with a warning, a public one waits', () => {
   const s = scoped('fail', at => ({terms: TERMS, repositories: [at + '/*'], public: [at + '/open-*']}));
+  fs.writeFileSync(path.join(s.g, '.cadence', 'guard', 'visibility-cache.json'), JSON.stringify({[s.at + '/closed.git']: {visibility: 'private', checked: new Date().toISOString()}}));
   s.guard('install', {yes: true});
-  const a = s.work('open-a'), b = s.work('closed'), one = 'echo a > a.txt && git add . && git commit -qm one && git push -q origin main';
+  const a = s.work('open-a'), b = s.work('closed'), u = s.work('unknown'), one = 'echo a > a.txt && git add . && git commit -qm one && git push -q origin main';
   const broken = {CADENCE_HOOK_FORCE_ERROR: 'outflow-guard'};
   const w = s.sh(a, one, broken);
   assert.notStrictEqual(w.status, 0); assert.match(w.stderr, /twice: forced test error/); assert.match(w.stderr, /go on with other work/);
+  const n = s.sh(u, one, broken);
+  assert.notStrictEqual(n.status, 0, 'nobody knows whether it is public: it waits'); assert.match(n.stderr, /not known to be private/);
+  const file = path.join(s.g, '.cadence', 'guard', 'config.json'), good = fs.readFileSync(file);
+  fs.writeFileSync(file, '{"terms": [');
+  assert.notStrictEqual(s.sh(u, 'git push -q origin main').status, 0, 'a typing error in the configuration');
+  fs.writeFileSync(file, good);
   const g = s.sh(b, one, broken);
   assert.strictEqual(g.status, 0, g.stderr); assert.match(g.stderr, /goes on unchecked/);
   assert.deepStrictEqual([s.log().decision, s.log().attempts], ['error-open', 2]);
@@ -332,6 +340,25 @@ test('guard check: the staged change and the new commits, before any push', () =
     assert.strictEqual(c.ok, false); assert.ok(c.how.some(l => /--reset-author/.test(l)), c.how.join());
     assert.strictEqual(s.guard('check', {check: {cwd: w, remote: 'none'}}).checked, false);
     assert.strictEqual(s.guard('check', {check: {cwd: w, remote: 'https://github.com/else/where'}}).checked, false);
+  } finally { for (const k of Object.keys(process.env)) if (!(k in keep)) delete process.env[k]; Object.assign(process.env, keep); }
+});
+
+test('a repository that became public: before a term passes as private, GitHub is asked again', () => {
+  const s = scoped('fresh', () => ({terms: TERMS, repositories: ['acme/*'], public: []}));
+  const w = s.work('w'), gh = path.join(s.base, 'gh.cjs'), said = path.join(s.base, 'said'), count = path.join(s.base, 'count'), keep = {...process.env};
+  fs.writeFileSync(gh, `const fs=require('fs');fs.appendFileSync(${JSON.stringify(count)},'x');const v=fs.readFileSync(${JSON.stringify(said)},'utf8');if(!v)process.exit(1);console.log(v)`);
+  const cache = () => fs.writeFileSync(path.join(s.g, '.cadence', 'guard', 'visibility-cache.json'), JSON.stringify({'acme/soon': {visibility: 'private', checked: new Date().toISOString()}}));
+  const asked = () => { try { return fs.readFileSync(count, 'utf8').length; } catch { return 0; } };
+  s.sh(w, `git config url.${s.at}/w.git.insteadOf https://github.com/acme/soon.git && echo fine > a.txt && git add . && git commit -qm one`);
+  for (const k of Object.keys(process.env)) if (!(k in s.env)) delete process.env[k];
+  Object.assign(process.env, s.env, {CADENCE_GH: gh});
+  try {
+    const check = answer => { cache(); fs.writeFileSync(said, answer); return s.guard('check', {check: {cwd: w, remote: 'https://github.com/acme/soon.git'}}); };
+    assert.strictEqual(check('public').ok, true); assert.strictEqual(asked(), 0, 'nothing found, nothing asked');
+    s.sh(w, 'echo acmecorp > b.txt && git add . && git commit -qm two');
+    const open = check('public'); assert.strictEqual(open.ok, false, JSON.stringify(open)); assert.deepStrictEqual(open.stops.map(f => f.where), ['b.txt:1']); assert.strictEqual(asked(), 1);
+    const closed = check('private'); assert.strictEqual(closed.ok, true, JSON.stringify(closed)); assert.strictEqual(closed.note, undefined);
+    const silent = check(''); assert.strictEqual(silent.ok, true); assert.match(silent.note, /did not answer whether acme\/soon is still private/);
   } finally { for (const k of Object.keys(process.env)) if (!(k in keep)) delete process.env[k]; Object.assign(process.env, keep); }
 });
 

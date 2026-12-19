@@ -8,8 +8,8 @@
 //   - optional: author and committer must equal config.identity; config.noTrailers forbids trailers.
 // A term that is only part of a longer word, and the terms listed in config.warn, give a warning line.
 // Each stop names the commit, file and line, never the term, and gives the command that corrects it.
-// When the guard itself fails it tries once more. Then a push to a public repository waits, as it cannot be
-// taken back; any other push goes on with a warning and a log line.
+// When the guard itself fails it tries once more. Then a push waits, as it cannot be taken back, unless the
+// repository is known to be private; that push goes on with a warning and a log line.
 // The terms come from the garden's own config (.cadence/guard/config.json); the package ships none.
 // Then it chains to a repo-local .git/hooks/pre-push. `cadence-gardener guard check` runs the same check early.
 const fs = require('node:fs');
@@ -98,20 +98,22 @@ function named(patterns, url) {
   return (patterns || []).some(g => g === '*' || (slug && globRe(g).test(slug)) || globRe(g).test(raw));
 }
 const inScope = (cfg, url) => !cfg.repositories || named(cfg.repositories, url);
-// .cadence/guard/public-remotes: one pattern per line, the repositories whose push waits when the guard
-// cannot check it. Plain text, so that the shell hook reads it without node.
-const waitsFile = () => path.join(guardDir(), 'public-remotes');
-function waitLines(cfg) {
-  if (!cfg.repositories) return ['*'];
-  let cache = {}; try { cache = JSON.parse(fs.readFileSync(path.join(guardDir(), 'visibility-cache.json'), 'utf8')); } catch { /* none yet */ }
-  return [...new Set([...cfg.public, ...Object.entries(cache).filter(([k, v]) => v.visibility === 'public' && (named(cfg.repositories, k) || named(cfg.repositories, 'github.com/' + k))).map(([k]) => k)])].sort();
+// .cadence/guard/known-remotes, for the time when the guard cannot check: "in <pattern>" for each pattern of
+// config.repositories, "private <name>" for each of those repositories that GitHub called private. A push
+// to one that is in and not private waits. Plain lower-case text: the shell hook reads it without node.
+const knownFile = () => path.join(guardDir(), 'known-remotes');
+function knownLines(cfg, dir = guardDir()) {
+  let cache = {}; try { cache = JSON.parse(fs.readFileSync(path.join(dir, 'visibility-cache.json'), 'utf8')); } catch { /* none yet */ }
+  const closed = Object.entries(cache).filter(([k, v]) => ['private', 'internal'].includes(v.visibility) && !named(cfg.public, k) && !named(cfg.public, 'github.com/' + k)).map(([k]) => 'private ' + k.replaceAll('\\', '/').replace(/\.git\/?$/, ''));
+  return [...(cfg.repositories || ['*']).map(g => 'in ' + g), ...closed.sort()].map(l => l.toLowerCase());
 }
-function keepWaits(cfg) {
-  try { const text = waitLines(cfg).join('\n') + '\n'; let old = null; try { old = fs.readFileSync(waitsFile(), 'utf8'); } catch { /* none yet */ } if (old !== text) fs.writeFileSync(waitsFile(), text); } catch { /* best effort */ }
+function keepKnown(cfg) {
+  try { const text = knownLines(cfg).join('\n') + '\n'; let old = null; try { old = fs.readFileSync(knownFile(), 'utf8'); } catch { /* none yet */ } if (old !== text) fs.writeFileSync(knownFile(), text); } catch { /* best effort */ }
 }
 function mustWait(url) {
-  let lines; try { lines = fs.readFileSync(waitsFile(), 'utf8').split(/\r?\n/).filter(Boolean); } catch { return true; }
-  return named(lines, url);
+  let lines; try { lines = fs.readFileSync(knownFile(), 'utf8').split(/\r?\n/); } catch { return true; }
+  const list = word => lines.filter(l => l.startsWith(word + ' ')).map(l => l.slice(word.length + 1)), all = list('in');
+  return (!all.length || named(all, url)) && !named(list('private'), url);
 }
 
 // --- remote visibility -------------------------------------------------------------------------
@@ -121,14 +123,14 @@ function githubSlug(url) {
 }
 // Cache: .cadence/guard/visibility-cache.json  {key: {visibility, checked}}; key = owner/repo or the raw URL.
 // Unknown (no GitHub slug, lookup failed, no cache entry) is treated as public.
-function visibilityOf(url, ttl, lookup = ghLookup, known = () => false) {
+function visibilityOf(url, ttl, lookup = ghLookup, known = () => false, again = false) {
   const file = path.join(guardDir(), 'visibility-cache.json');
   let cache = {}; try { cache = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
   const slug = githubSlug(url);
   const key = slug || String(url);
   const hit = cache[key];
   if (known(url)) return {visibility: 'public', source: 'config'};
-  if (hit && (hit.pinned || Date.now() - Date.parse(hit.checked) < ttl)) return {visibility: hit.visibility, source: 'cache'};
+  if (hit && (hit.pinned || !again && Date.now() - Date.parse(hit.checked) < ttl)) return {visibility: hit.visibility, source: 'cache'};
   if (!slug) return {visibility: 'public', source: 'unknown-host-default'};
   const v = lookup(slug);
   if (v !== 'private' && v !== 'internal' && v !== 'public') return hit ? {visibility: hit.visibility, source: 'old-cache'} : {visibility: 'public', source: 'lookup-failed-default'};
@@ -239,24 +241,26 @@ function fixes(findings, ctx) {
   const who = /^(.*) <(.*)>$/.exec(ctx.identity || ''), me = who ? `git -c user.name=${q(who[1])} -c user.email=${q(who[2])}` : 'git';
   const order = ctx.order || [], rank = f => order.indexOf(f.full); // newest first
   const oldest = list => list.reduce((a, b) => (rank(b) > rank(a) ? b : a));
+  // The first commit of a repository has none before it.
+  const before = f => git(['rev-parse', '--verify', '-q', f.commit + '~1'], {allowFail: true}).status === 0 ? f.commit + '~1' : '--root';
   const onlyTip = list => list.every(f => rank(f) === 0);
   const form = findings.filter(f => f.kind !== 'term'), terms = findings.filter(f => f.kind === 'term');
   if (form.length) {
     const keys = [...new Set(form.flatMap(f => f.keys || []))], named = form.some(f => f.kind === 'identity');
     const amend = keys.length ? `git log -1 --format=%B | grep -viE '^(${keys.join('|')}):' | git commit --amend -q${named ? ' --reset-author' : ''} -F -` : 'git commit --amend -q --no-edit --reset-author';
     out.push(`${named ? `The commits must be by ${ctx.identity}` : 'The commits must carry no trailers'}${named && keys.length ? ', without trailers' : ''}. This corrects them${keys.length ? ' (in a Bash shell)' : ''}:`,
-      onlyTip(form) ? `  ${amend.replaceAll('git commit', me + ' commit')}` : `  ${me} rebase -r ${oldest(form).commit}~1 --exec "${amend}"`);
+      onlyTip(form) ? `  ${amend.replaceAll('git commit', me + ' commit')}` : `  ${me} rebase -r ${before(oldest(form))} --exec "${amend}"`);
   }
   const files = terms.filter(f => f.file), messages = terms.filter(f => !f.file);
   if (files.length) {
     const names = [...new Set(files.map(f => f.file))], old = oldest(files);
     out.push(`Reword ${files.length === 1 ? 'the line' : 'the lines'} above${files.some(f => /\/secret\//.test(f.detail)) ? ', and replace the key itself: treat it as known' : ''}. Then put the change into the commit it came from:`,
       onlyTip(files) ? `  git add ${names.map(q).join(' ')} && git commit --amend -q --no-edit`
-        : `  git add ${names.map(q).join(' ')} && git commit -q --fixup=${old.commit} && GIT_SEQUENCE_EDITOR=: git rebase -i -r --autosquash ${old.commit}~1`);
+        : `  git add ${names.map(q).join(' ')} && git commit -q --fixup=${old.commit} && GIT_SEQUENCE_EDITOR=: git rebase -i -r --autosquash ${before(old)}`);
     if (files.some(f => f.where.endsWith(':path'))) out.push('  A finding at ":path" is in the file name: use git mv.');
   }
   if (messages.length) out.push('A commit message holds a listed term. Write it again without that word:',
-    onlyTip(messages) ? '  git commit --amend -m "<new message>"' : `  GIT_SEQUENCE_EDITOR="sed -i '1s/^pick/reword/'" GIT_EDITOR="<command that writes the new message>" git rebase -i -r ${oldest(messages).commit}~1`);
+    onlyTip(messages) ? '  git commit --amend -m "<new message>"' : `  GIT_SEQUENCE_EDITOR="sed -i '1s/^pick/reword/'" GIT_EDITOR="<command that writes the new message>" git rebase -i -r ${before(oldest(messages))}`);
   out.push('Then push again. To check without pushing: cadence-gardener guard check');
   return out;
 }
@@ -270,9 +274,18 @@ const warnText = warnings => ['Cadence outflow guard: the push goes on. These pl
 
 // Judges what a push would send. spec: {url, remoteName, args} (the revisions) and/or staged: true.
 function judge(cfg, spec) {
-  const vis = cfg.rules.some(r => r.cls === 'not-public') ? visibilityOf(spec.url, cfg.ttl, ghLookup, u => named(cfg.public, u)) : {visibility: 'unchecked', source: 'no not-public terms'};
-  const isPublic = vis.visibility !== 'private' && vis.visibility !== 'internal', slug = githubSlug(spec.url);
-  let commits = spec.args ? readCommits(spec.args) : [], findings = scan(commits, cfg, isPublic, slug);
+  const ask = again => cfg.rules.some(r => r.cls === 'not-public') ? visibilityOf(spec.url, cfg.ttl, ghLookup, u => named(cfg.public, u), again) : {visibility: 'unchecked', source: 'no not-public terms'};
+  const slug = githubSlug(spec.url), closed = v => v.visibility === 'private' || v.visibility === 'internal', notPublic = f => f.kind === 'term' && f.detail.startsWith('not-public/');
+  let vis = ask(false), note = null, asked = vis.source === 'gh';
+  // A private repository may have become public since it was asked about: before a term passes for that
+  // reason, GitHub is asked again. Without an answer the last one counts, and the push says so.
+  const visible = list => {
+    if (!asked && closed(vis) && list.some(f => f.sure && notPublic(f))) { vis = ask(true); asked = true; }
+    if (!closed(vis)) return list;
+    if (vis.source === 'old-cache' && list.some(f => f.sure && notPublic(f))) note = `GitHub did not answer whether ${slug || 'the repository'} is still private. It was at the last answer, so that counts.`;
+    return list.filter(f => !notPublic(f));
+  };
+  let commits = spec.args ? readCommits(spec.args) : [], findings = visible(scan(commits, cfg, true, slug));
   if (findings.length && spec.args && spec.url) {
     const there = onServer(spec.url);
     if (there.length) {
@@ -282,9 +295,10 @@ function judge(cfg, spec) {
   }
   if (spec.staged) {
     const ident = k => git(['var', k]).stdout.trim().replace(/ \d+ [+-]\d+$/, '');
-    findings.push(...scan([{sha: 'staged', author: ident('GIT_AUTHOR_IDENT'), committer: ident('GIT_COMMITTER_IDENT'), trailers: '', message: '', patch: git(['-c', 'core.quotepath=off', 'diff', '--cached', '--no-color', '--no-ext-diff', '--no-renames', '-U0']).stdout}], cfg, isPublic, slug));
+    findings.push(...scan([{sha: 'staged', author: ident('GIT_AUTHOR_IDENT'), committer: ident('GIT_COMMITTER_IDENT'), trailers: '', message: '', patch: git(['-c', 'core.quotepath=off', 'diff', '--cached', '--no-color', '--no-ext-diff', '--no-renames', '-U0']).stdout}], cfg, true, slug));
+    findings = visible(findings);
   }
-  return {stops: findings.filter(f => f.sure), warnings: findings.filter(f => !f.sure), commits, visibility: vis.visibility, source: vis.source};
+  return {stops: findings.filter(f => f.sure), warnings: findings.filter(f => !f.sure), commits, visibility: vis.visibility, source: vis.source, note};
 }
 
 // {top, common}: asked once. A bare repository has no top folder.
@@ -342,7 +356,7 @@ function attempt(remoteName, remoteUrl, stdinText) {
   if (!args) return {untouched: true}; // only deletions
   let r;
   try { r = judge(cfg, {url: remoteUrl, remoteName, args}); } catch (e) { if (/longer than/.test(e.message)) throw e; r = judge(cfg, {url: remoteUrl, remoteName, args: known()}); }
-  keepWaits(cfg);
+  keepKnown(cfg);
   return {...r, cfg};
 }
 
@@ -357,7 +371,7 @@ function main() {
     const wait = mustWait(remoteUrl), why = String(failure.message);
     log(wait ? 'error-closed' : 'error-open', why, {repo: repo(), remote: remoteName, attempts: 2});
     if (wait) {
-      process.stderr.write(`\n\u2716 Cadence outflow guard could not check this push, twice: ${why}\n  It goes to a public repository and could not be taken back, so nothing was sent.\n` +
+      process.stderr.write(`\n\u2716 Cadence outflow guard could not check this push, twice: ${why}\n  This repository is not known to be private, and a push to a public one cannot be taken back, so nothing was sent.\n` +
         '  Push again; go on with other work meanwhile. If it fails again, cadence-gardener guard status and guard check (in the garden) say what is wrong.\n');
       return 1;
     }
@@ -373,6 +387,7 @@ function main() {
     }
     const quiet = skipped();
     if (quiet.length) { base.skippedHooks = quiet; process.stderr.write(`Cadence outflow guard: this repository's own ${quiet.join(', ')} hook does not run while the guard is on. Add it to passThrough in .cadence/guard/config.json and run cadence-gardener guard install --yes.\n`); }
+    if (r.note) process.stderr.write(`Cadence outflow guard: ${r.note}\n`);
     if (r.warnings.length) process.stderr.write(warnText(r.warnings));
     log('pass', r.warnings.length ? 'warnings only' : 'clean', base);
   }
@@ -400,9 +415,9 @@ function early({cwd, remote = 'origin', base = null, head = 'HEAD'} = {}) {
     const r = judge(cfg, {url, args, staged});
     const how = r.stops.length ? fixes(r.stops, {identity: cfg.identity, order: [...(staged ? ['staged'] : []), ...r.commits.map(c => c.sha)]}) : [];
     const inStage = staged && r.stops.some(f => f.commit === 'staged');
-    return {ok: !r.stops.length, checked: true, visibility: r.visibility, commits: r.commits.length, staged, stops: r.stops.map(plain), warnings: r.warnings.map(plain), ...(how.length ? {how: inStage ? [`Not committed yet: correct the staged change${cfg.identity ? ` and commit as ${cfg.identity}` : ''}.`, ...(r.stops.some(f => f.commit !== 'staged') ? how : [])] : how} : {})};
+    return {ok: !r.stops.length, checked: true, visibility: r.visibility, commits: r.commits.length, staged, ...(r.note ? {note: r.note} : {}), stops: r.stops.map(plain), warnings: r.warnings.map(plain), ...(how.length ? {how: inStage ? [`Not committed yet: correct the staged change${cfg.identity ? ` and commit as ${cfg.identity}` : ''}.`, ...(r.stops.some(f => f.commit !== 'staged') ? how : [])] : how} : {})};
   } finally { at = null; }
 }
 
 if (require.main === module) process.exitCode = main() && 9; // 9: stop (the shell hook tells it from a crash)
-module.exports = {githubSlug, readCommits, addedLines, allowed, scan, outgoing, visibilityOf, loadConfig, judge, early, named, waitLines, fixes, ownWord, setRepository: d => { at = d; }};
+module.exports = {githubSlug, readCommits, addedLines, allowed, scan, outgoing, visibilityOf, loadConfig, judge, early, named, knownLines, mustWait, fixes, ownWord, setRepository: d => { at = d; }};

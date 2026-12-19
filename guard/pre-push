@@ -1,8 +1,8 @@
 #!/bin/sh
 # Cadence outflow guard: installed by `cadence-gardener guard install`. The check is pre-push.cjs; it
-# answers 0 (go on) or 9 (stop). Any other end means that the check itself broke: it runs once more,
-# then a push to a repository listed in ../public-remotes waits, as it cannot be taken back, and every
-# other push goes on with a warning. Without that list every push waits.
+# answers 0 (go on) or 9 (stop). Any other end means that the check itself broke: it runs once more.
+# Then the push waits, as it cannot be taken back, unless ../known-remotes calls the repository private
+# or does not name it; such a push goes on with a warning. Without that file every push waits.
 here=${0%/*}
 refs=
 while IFS= read -r ref; do refs="$refs$ref
@@ -18,12 +18,16 @@ if command -v node >/dev/null 2>&1; then
   reason="the check ended with $rc"
 fi
 wait=1
-if [ -f "$here/../public-remotes" ]; then
+if [ -f "$here/../known-remotes" ]; then
   wait=0
-  while IFS= read -r name; do
+  url=$(printf '%s' "$2" | tr 'A-Z\\' 'a-z/' 2>/dev/null)
+  [ -n "$url" ] || url=$2
+  while read -r word name; do
     [ -n "$name" ] || continue
-    case "$2" in $name|*[/:]$name|*[/:]$name.git) wait=1 ;; esac
-  done < "$here/../public-remotes"
+    case "$url" in
+      $name|$name.git|*[/:]$name|*[/:]$name.git) case "$word" in in) [ $wait -eq 2 ] || wait=1 ;; private) wait=2 ;; esac ;;
+    esac
+  done < "$here/../known-remotes"
 fi
 [ $wait -eq 1 ] && decision=error-closed || decision=error-open
 # The garden is three folders up.
@@ -32,7 +36,7 @@ mkdir -p "$here/../../hooks" 2>/dev/null &&
   printf '{"time":"%s","hook":"outflow-guard","decision":"%s","reason":"%s","remote":"%s"}\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$decision" "$reason" "$1" >> "$log" 2>/dev/null
 if [ $wait -eq 1 ]; then
-  echo "Cadence outflow guard could not check this push ($reason). It goes to a public repository and could not be taken back, so nothing was sent. Put node on PATH, then push again; go on with other work meanwhile." >&2
+  echo "Cadence outflow guard could not check this push ($reason). This repository is not known to be private, and a push to a public one cannot be taken back, so nothing was sent. Put node on PATH, then push again; go on with other work meanwhile." >&2
   exit 1
 fi
 echo "Cadence outflow guard: the push goes on unchecked ($reason)." >&2

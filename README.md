@@ -232,7 +232,8 @@ certainly wrong:
 - **never-anywhere** terms, in each of those repositories. Secret-shaped values (GitHub, npm,
   Anthropic and AWS tokens, private keys) are always in this class.
 - **not-public** terms, when the repository is public. Public means GitHub visibility through
-  `gh`, cached; when the visibility is unknown, the repository counts as public.
+  `gh`, cached; when the visibility is unknown, the repository counts as public. Before such a term
+  passes because the repository is private, GitHub is asked again, as it may have become public.
 - **Identity and trailers.** Optionally, a fixed commit identity, and no trailers.
 
 It does not stop:
@@ -273,9 +274,9 @@ npx cadence-gardener guard check --repo <clone>   # the staged change and the co
 `--base` and `--head` choose other commits, `--remote` another remote. It exits with 1 when a push would stop.
 
 **When the guard itself fails**, or takes too long (`timeoutSeconds`, 30 for one git call), it tries once
-more. Then a push to a public repository waits, because it cannot be taken back. Every other
-push goes on with a warning and a log line. The same holds when `node` is missing. Without
-`repositories`, every push waits in that case.
+more. Then the push waits, because a push to a public repository cannot be taken back. Only a push to
+a repository that GitHub called private goes on, with a warning and a log line. The same holds when
+`node` is missing.
 
 **Your repositories' own hooks keep running.** The guard then runs the repository's own
 `.git/hooks/pre-push`. `core.hooksPath` would stop the other hooks (`pre-commit`, `commit-msg` and

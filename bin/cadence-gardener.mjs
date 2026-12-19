@@ -164,13 +164,14 @@ try{
    // otherwise the exact plan is shown, or parked in an unattended run.
    if(runtimes.includes('claude')){const u=unattended();r.hooks=check||dryRun?gardenerHooks(root,{action:'plan'}):gardenerHooks(root,{action:'install',yes:flags.yes===true,unattended:u,park:spec=>park(root,u,spec)});}
    out(r);}
+  else if(command==='guard'&&positional[0]==='check'){const r=guardCommand(root,{action:'check',check:{cwd:process.cwd(),...(flags.remote?{remote:flags.remote}:{}),...(flags.base?{base:flags.base}:{}),...(flags.head?{head:flags.head}:{}),...(flags.repo?{cwd:flags.repo}:{})}});out(r,r.ok?0:1);}
   else if(command==='hooks'){
    // hooks [status|plan|install|remove] [--yes]: this layer's Claude Code hook sets.
    // hooks config ...: the person's own changes to the hook config (writer, waivers); see lib/hook-config.mjs.
    const action=positional[0]||'status';if(!['status','plan','install','remove','config'].includes(action))throw Error('hooks takes status, plan, install, remove or config');
    if(action==='config'){const r=hookConfig(root,packageDir,{args:positional.slice(1),flags});out(r,r.ok?0:1);}
    else{const u=unattended();out(gardenerHooks(root,{action,yes:flags.yes===true,unattended:u,park:spec=>park(root,u,spec)}));}}
-  else if(command==='guard'){const r=guardCommand(root,{action:positional[0]||'status',yes:flags.yes===true,replace:flags.replace===true,check:{cwd:process.cwd(),...(flags.remote?{remote:flags.remote}:{}),...(flags.base?{base:flags.base}:{}),...(flags.head?{head:flags.head}:{}),...(flags.repo?{cwd:flags.repo}:{})}});out(r,r.ok?0:1);}
+  else if(command==='guard'){const r=guardCommand(root,{action:positional[0]||'status',yes:flags.yes===true,replace:flags.replace===true});out(r,r.ok?0:1);}
   // Identity first, then an active test mode, then an active unattended rule: the assistant reads them before any module or status.
   else if(command==='conduct')(()=>{const u=unattended(),x=executionModeState({root,unattended:u.active}),c=loadInstalledContext(root,contextFlags());return out({identity:IDENTITY,...(x.active?{execution_mode:x}:{}),...(u.active?{unattended:u}:{}),...(flags.contexts===undefined?{next:CONDUCT_NEXT}:{loaded:conductLoaded(c)}),ok:true,mode:modeReceipt(root,projectMode(root)),...c,operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)});})();
   // Migration: move this garden to @cadence-garden/gardener (lib/bridge.mjs).
