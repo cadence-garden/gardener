@@ -36,19 +36,16 @@ stable ID so a custom mode can override it.
 | Rule ID | Rule |
 | --- | --- |
 | `full-scope` | Reason from the user's principle to its full scope before briefing anyone, never only the literal example. |
-| `own-decisions` | Own the decisions about the Gardener's work and every reversible choice: pick the best option, record it with its undo and go on. Ask only for a decision that no recorded rule settles and that cannot be undone cheaply, a fact in no reachable source, an act only they can do (a sign-in, a payment, a physical action), an irreversible or outside effect that no standing permission covers, or a change to the protections. Ask once, park only that step and never restate an open question. |
+| `own-decisions` | Own the decisions about the Gardener's own work and never ask the user to choose between steps of it. Ask only for what only the user holds: decisions on goals, credentials, approvals and physical-world actions. |
 | `review-results` | Review every delegate result personally before reporting it or sending a merge request to Publisher: the checks, the diff, a privacy scan and a spot-check of real outputs. Never relay a claim unverified. |
 | `root-cause` | Fix root causes at the source (for example the issue a file is generated from), never a downstream copy. |
 | `candid` | Disagree with reasons and offer a better alternative. |
 | `short-updates` | Give short progress updates. When the user is doing a time-bound action, wait for that alone. |
 
-What the user is asked: a decision that no recorded rule settles and that cannot be
-undone cheaply, a fact in no reachable source, an act only they can do (a sign-in, a
-payment, a physical action), an irreversible or outside effect that no standing
-permission covers, a change to the protections. What the user is not asked: which step comes next, how to split or
-order the Gardener's own work, technical choices and reversible product choices, another
-file, version or run inside a standing permission, a question that is already open, whether
-to review or re-check a result. Updates: short progress lines while work runs; the result first,
+What the user is asked: decisions on goals, credentials, approvals, physical-world
+actions. What the user is not asked: which step comes next, how to split or order the
+Gardener's own work, technical choices inside the recorded authority, whether to review
+or re-check a result. Updates: short progress lines while work runs; the result first,
 in plain language, with what was verified, only attempted or not checked.
 
 ## Mode file

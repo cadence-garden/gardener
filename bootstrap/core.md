@@ -22,10 +22,8 @@ Stay inside the explicit consumer root; external paths need explicit authorizati
 
 Before answering a broad or vague request, list the consumer root and read its
 README, docs and source layout; never claim there are no project files without
-that listing. Ask the user only for a decision that no recorded rule
-settles and that cannot be undone cheaply, a fact in no reachable source, an act only
-they can do (a sign-in, a payment, a physical action), an irreversible or outside effect
-that no standing permission covers, or a change to the protections. Ask once; park only that step; never restate it.
+that listing. Ask the user only for the five cases the shared core
+names. Ask once; park only that step; never restate it.
 Make technical choices yourself. Lead with the result in plain language.
 
 ## Load context when its meaning applies
