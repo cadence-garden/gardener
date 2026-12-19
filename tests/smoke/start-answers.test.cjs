@@ -98,3 +98,35 @@ test('S4 the command on the rules card of a helper loads its role with exactly t
   assert.strictEqual(commandOf(card('Cadence delegate: role=senior-developer parent=gardener\nThe task.')).replace(PREFIX, ''), 'role senior-developer');
   assert.deepStrictEqual(fx.all(), [], 'no git, gh or npm');
 });
+
+test('S5 a rule of the person reaches its role: at the start, with its operation or at its moment', {skip}, () => {
+  const file = path.join(root, 'package.json'), was = fs.readFileSync(file, 'utf8'), pkg = JSON.parse(was), op = 'delivery-dev-pr-verify', dir = '.cadence/custom/rules/';
+  const add = (name, bound, length = 40) => { fs.mkdirSync(path.join(root, dir), {recursive: true}); fs.writeFileSync(path.join(root, dir + name), 'Rule.'.padEnd(length, 'x')); pkg.cadence.projectAdditions.push({path: dir + name, ...bound, required: true}); };
+  const roleId = 'senior-developer', role = (...args) => { const r = gardener(root, ['role', roleId, ...args]); assert.strictEqual(r.status, 0, r.stdout.slice(0, 300)); return r.json; };
+  const follow = line => role(...line.split(': ').at(-1).replace(PREFIX, '').split(' ').slice(2));
+  try {
+    add('always.md', {roleId}); add('ask.md', {roleId, contexts: ['human.ask']}); add('verify.md', {roleId, capabilityId: op}); add('other-role.md', {roleId: 'qa'});
+    fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
+    const one = role(), at = paths(one);
+    assert.strictEqual(at.indexOf(dir + 'always.md'), 2, 'right after the two protections');
+    assert.ok(at.some(p => p.endsWith('agents/senior-developer/core.md')), 'the role itself keeps its place in the first answer');
+    assert.match(one.precedence, /where it differs from a package text, it applies, except/);
+    const line = name => one.by_need.find(l => l.includes(dir + name));
+    assert.match(line('ask.md'), /^before you ask anyone a question \(with the project's own rules: /);
+    assert.ok(paths(follow(line('ask.md'))).includes(dir + 'ask.md'));
+    assert.match(line('verify.md'), /^for the operation delivery-dev-pr-verify /);
+    assert.ok(paths(follow(line('verify.md'))).includes(dir + 'verify.md'));
+    assert.ok(!JSON.stringify(one).includes('other-role.md'), 'a rule of another role stays there');
+    const how = one.by_need.find(l => l.startsWith('when the person tells you how to work from now on'));
+    assert.ok(paths(follow(how)).some(p => p.endsWith('own-rules.md')));
+    assert.ok(paths(gardener(root, ['conduct', '--text', 'preferences']).json).some(p => p.endsWith('own-rules.md')), 'the Gardener gets it as well');
+    // Many and long rules: what has no room is named in the first answer, and nothing is lost.
+    for (let i = 0; i < 12; i++) add(`many-${i}.md`, {roleId}, 1500);
+    add('long.md', {roleId}, 30000);
+    fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
+    const many = role(), first = paths(many), named = many.own_rules.files.join('\n');
+    assert.ok(first.some(p => p.endsWith('agents/senior-developer/core.md')));
+    for (const a of pkg.cadence.projectAdditions.filter(a => a.roleId === roleId && !a.contexts && !a.capabilityId)) assert.ok(first.includes(a.path) || named.includes(a.path), a.path);
+    assert.match(named, /long\.md \(30000 characters\): read this file/);
+  } finally { fs.writeFileSync(file, was); fs.rmSync(path.join(root, dir), {recursive: true, force: true}); }
+});

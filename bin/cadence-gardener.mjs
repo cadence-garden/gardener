@@ -29,7 +29,7 @@ import {IDENTITY,CONDUCT_NEXT} from '../lib/identity.mjs';
 import {checkCaller} from '../lib/callers.mjs';
 import {BOUNDARIES,ROUTE,activeRules,conductIndex,fullCatalog} from '../lib/conduct-view.mjs';
 import {answerLimit,readable,textsFirst} from '../lib/readable.mjs';
-import {boundaryText,roleStart} from '../lib/role-start.mjs';
+import {boundaryText,ownRules,roleStart,rulesText} from '../lib/role-start.mjs';
 import {conductStart,groupContexts,momentContexts} from '../lib/conduct-start.mjs';
 import {addExtension,catalog as extensionCatalog} from '../lib/add-extension.mjs';
 import {bridgeStatus,preflight,runBridge,PENDING_ACTION,PENDING_FILE,OLD_GARDENER,NEW_GARDENER} from '../lib/bridge.mjs';
@@ -37,7 +37,7 @@ import {plantState,plantDrift} from '../lib/plant-state.mjs';
 import {effectivePreferences,gardenCopy,receivePreferences} from '../lib/preferences.mjs';
 import {delegateMarker,delegateTask,chooseRecipient,confirmQueued,recordEvent,relayAnswer,trackedState,rebuildState,forwardAreaHop,resumeOnStub,escalateToHuman,listOpenQuestionCards,clearHumanMark,closeQuestionCard,getQuestionCard,recordBreach,replacementTicket} from '../lib/assignment.mjs';
 import {verifyResult,recordCommentLink,requestRevision,answerAcceptanceQuestion} from '../lib/acceptance.mjs';
-import {ownRoleIds,resolveGardenerRole,assistantBaseInstall} from '../lib/role.mjs';
+import {ownRoleIds,resolveGardenerRole,assistantBaseInstall,projectFiles} from '../lib/role.mjs';
 import {loadInstalledPlant} from '../lib/plant-package.mjs';
 import {interpretCheckCli} from '../lib/interpret-check.mjs';
 import {unattendedState,park,parkedReport} from '../lib/unattended.mjs';
@@ -97,7 +97,9 @@ const showRole=(root,roleId)=>value=>{
  if(flags.full===true)return out(value);
  const contexts=contextFlags().contexts??[],own=(value.contextProfile?.catalog||[]).filter(m=>m.id.startsWith(roleId+'.')).flatMap(m=>m.triggers);
  const named=typeof flags.skill==='string'||contexts.some(c=>own.includes(c)||c.startsWith(roleId+'.'));
- const r=roleStart(value,{roleId,contexts,operations:named||ownRoleIds().includes(roleId)?[]:loadSkills(root).filter(s=>s.owner===roleId&&s.routable).map(s=>s.name),boundary:boundaryText(root),keep:recordsRuns(root)?['finish']:[],command:sameCommand(root),plain:sameCommand(root,['--contexts']),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
+ const role={...value,resources:[...value.resources,rulesText(root)]},additions=projectAdditions(root),operation=value.capability?.id;
+ const rules=ownRules(additions,{roleId,contexts,operation,ownsOperation:id=>loadSkills(root).some(s=>s.name===id&&s.owner===roleId),files:wanted=>projectFiles(root,additions.map(({capabilityId,...a})=>capabilityId===operation?a:{...a,capabilityId}),{roleId,contexts:wanted})});
+ const r=roleStart(role,{roleId,rules,bare:sameCommand(root,['--contexts','--operation','--skill']),contexts,operations:named||ownRoleIds().includes(roleId)?[]:loadSkills(root).filter(s=>s.owner===roleId&&s.routable).map(s=>s.name),boundary:boundaryText(root),keep:recordsRuns(root)?['finish']:[],command:sameCommand(root),plain:sameCommand(root,['--contexts']),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
  out(r,r.ok?0:1);
 };
 // `--operation <id>` is the one form for the operation of a task: a Skill of the role is loaded
@@ -283,7 +285,7 @@ try{
    const records=recordsRuns(root);
    // Texts of the project that belong to this moment, and not already to the start of work.
    const texts=contexts=>loadInstalledContext(root,{profile:'contextual',contexts}).resources.filter(x=>x.layer==='project'),mine=flags.text===undefined?[]:momentContexts(String(flags.text));
-   const started=mine.length?new Set(texts(['request.receive','work.start']).map(x=>x.absolute)):null,own=started?texts(mine).filter(x=>!started.has(x.absolute)):[];
+   const started=mine.length?new Set(texts(['request.receive','work.start']).map(x=>x.absolute)):null,own=[...(flags.text==='preferences'?[rulesText(root)]:[]),...(started?texts(mine).filter(x=>!started.has(x.absolute)):[])];
    const r=conductStart(value,{head:{identity:{identity,...(active_rules?{active_rules}:{})},rest:{boundaries,route,...(execution_mode?{execution_mode}:{}),...(u.active?{unattended:night}:{}),...(mode.fallback||mode.active!=='accountable'?{operatingMode:mode}:{}),...(not_loaded?{not_loaded}:{}),...(gone?.length?{gardenerContext:{unavailable:gone,unavailableReason:c.gardenerContext.unavailableReason}}:{}),...(gardenerOnly?{gardenerOnly}:{}),...(update_check?.prompt?{update_check}:{}),...(bridge?.next?{bridge}:{})}},
     asked:sameOperation(contextFlags().contexts,[...c.gardenerContext.catalog,...c.contextProfile.catalog]),boundary:boundaryText(root),own,keep:records?['finish']:[],run:sameCommand(root,['--contexts']),command:sameCommand(root),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
    return out(r,r.ok?0:1);

@@ -306,6 +306,13 @@ to you: Gardener never changes it on its own. The only writes come from commands
 `.cadence/custom/gardener/modes/<id>.json`, and the one-time migration moves your existing
 custom assistants into the folder. None of them ever overwrites a file of yours.
 
+## Your own rules for an assistant
+
+Tell an assistant how it shall work from now on. It stores your rule under
+`.cadence/custom/rules/` and registers it in `package.json`. From then on the rule comes at the
+start of that assistant, right after the protections, or at the moment you named. Where your
+rule differs from a text of a package, your rule applies; it cannot switch off a protection.
+
 ## Not included
 
 Assistant authoring and an optional runs UI are not part of this package.
