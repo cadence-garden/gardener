@@ -78,6 +78,12 @@ its own commands as its doctor check (`cadence.gardenerExtension.doctor`): `doct
 from the garden root, with a 60 second limit, reports it under `extensions`, and fails when
 the check fails.
 
+A role may name the only roles that call it (`callers` in its catalog entry). `role`,
+`interface`, `delegate-context` and `delegate-task` then refuse any other caller and name the
+role to hand the work to. The caller passes `--caller <role>`, which is accepted as declared,
+not verified. Where the hook config pins writer sessions and no writer folder, a command from
+another session is refused with the flag too. This stops a wrong handoff made in good faith. It is not a security boundary.
+
 When a request needs a capability that no installed role or extension serves, `conduct`
 lists the context under `unavailable` with the reason. The Gardener then tells you that the
 capability is not installed; it never hands the work to a role that is not installed.

@@ -32,7 +32,7 @@ test('the boundaries, Publisher first, and the route command are in the first pa
   for (const args of [[], ['--profile', 'contextual', '--contexts', 'request.receive,task.delegate,work.accept']]) {
     const s = conduct(root, args);
     assert.strictEqual(JSON.parse(s).ok, true, s.slice(0, 300));
-    for (const text of ['Only Publisher writes to providers', 'never call its executor, Instance CRUD', 'Never bypass a denial', 'gardener -- route']) {
+    for (const text of ['Only Publisher writes to providers', 'never call a role marked as called only by Publisher', 'Never bypass a denial', 'gardener -- route']) {
       const at = s.indexOf(text);
       assert.ok(at > 0 && at < FIRST_PART, `${args.join(' ') || 'default'}: "${text}" at ${at}`);
     }

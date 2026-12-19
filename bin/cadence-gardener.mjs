@@ -25,6 +25,7 @@ import {gardenerHooks,packageDir} from '../lib/gardener-hooks.mjs';
 import {hookConfig} from '../lib/hook-config.mjs';
 import {guardCommand} from '../lib/guard.mjs';
 import {IDENTITY,CONDUCT_NEXT} from '../lib/identity.mjs';
+import {checkCaller} from '../lib/callers.mjs';
 import {BOUNDARIES,ROUTE,conductIndex,fullCatalog,fit} from '../lib/conduct-view.mjs';
 import {addExtension,catalog as extensionCatalog} from '../lib/add-extension.mjs';
 import {bridgeStatus,preflight,runBridge,PENDING_ACTION,PENDING_FILE,OLD_GARDENER,NEW_GARDENER} from '../lib/bridge.mjs';
@@ -52,6 +53,13 @@ const requested=typeof flags.project==='string'?flags.project:process.cwd();
 // installed extensions'), so a report names modules without searching the full output.
 const conductLoaded=c=>({contexts:contextFlags().contexts??[],modules:[...new Set([...(c.contextProfile?.selected||[]),...(c.gardenerContext?.selected||[])])],...(c.gardenerContext?.unavailable?.length?{unavailable:c.gardenerContext.unavailable}:{})});
 const contextFlags=()=>({...(flags.profile!==undefined?{profile:flags.profile}:{}),...(flags.contexts!==undefined?{contexts:typeof flags.contexts==='string'?flags.contexts.split(','):null}:{})});
+// A role whose catalog entry names its callers (lib/callers.mjs): the answer for anyone else, or
+// the receipt line for an accepted caller. Roles of a garden without a process Plant have none.
+const callerOf=(root,roleId)=>{
+ if(typeof roleId!=='string'||ownRoleIds().includes(roleId)||isGardenerOnlyGarden(root))return null;
+ return checkCaller(root,loadInstalledPlant(root).roles().find(r=>r.id===roleId),{caller:flags.caller});
+};
+const withCaller=(root,roleId,load)=>{const c=callerOf(root,roleId);if(c&&!c.ok)out(c,1);else out({ok:true,...(c?{callerCheck:c.callerCheck}:{}),...load()});};
 const roleFlags=()=>({...contextFlags(),capabilityId:typeof flags.skill==='string'?flags.skill:undefined,...(flags.flow!==undefined?{flowId:flags.flow}:{})});
 function selectedJson(root,relative){
  if(typeof relative!=='string'||!relative.endsWith('.json'))throw Error('Select a consumer-relative JSON specification or reviewed plan.');
@@ -210,17 +218,17 @@ try{
    if(positional.length!==1)throw Error('role requires one installed role ID.');
    // Gardener-owned roles (agents/<id>) resolve with their Base layer from the installed Assistant Base.
    if(ownRoleIds().includes(positional[0])){let plant=null,plantError=null;try{plant=isGardenerOnlyGarden(root)?gardenerLayer():loadInstalledPlant(root);}catch(error){plantError=error.message;}out({ok:true,...resolveGardenerRole(root,{roleId:positional[0],contexts:contextFlags().contexts??[],plant,plantError,assistantBase:assistantBaseInstall(root)})});}
-   else out({ok:true,...loadInstalledContext(root,{roleId:positional[0],...roleFlags()})});
+   else withCaller(root,positional[0],()=>loadInstalledContext(root,{roleId:positional[0],...roleFlags()}));
   }
-  else if(command==='interface'){if(positional.length!==1)throw Error('interface requires one installed role ID.');out({ok:true,...loadInstalledContext(root,{roleId:positional[0],...roleFlags(),profile:'contextual',interfaceOnly:true})});}
-  else if(command==='delegate-context'){if(positional.length!==1)throw Error('delegate-context requires one installed role ID.');out({ok:true,...loadDelegateContext(root,{roleId:positional[0],...roleFlags()})});}
+  else if(command==='interface'){if(positional.length!==1)throw Error('interface requires one installed role ID.');withCaller(root,positional[0],()=>loadInstalledContext(root,{roleId:positional[0],...roleFlags(),profile:'contextual',interfaceOnly:true}));}
+  else if(command==='delegate-context'){if(positional.length!==1)throw Error('delegate-context requires one installed role ID.');withCaller(root,positional[0],()=>loadDelegateContext(root,{roleId:positional[0],...roleFlags()}));}
   else if(command==='preferences'){
    // With --spec, the incoming ticket's preferences refresh a missing/stale garden copy and apply to this request.
    if(flags.spec===undefined)out({ok:true,...effectivePreferences(root)});
    else{const ticket=selectedJson(root,flags.spec);const r=ticket?.preferences===undefined?{ok:true,...effectivePreferences(root),gardenCopy:{status:'not-in-ticket'}}:receivePreferences(root,ticket.preferences);out(r,r.ok?0:1);}
   }
   else if(command==='garden-preferences'){const ticket=selectedJson(root,flags.spec);const r=ticket?.preferences===undefined?{ok:false,status:'returned-unexecuted',missing:['preferences'],writes:[]}:gardenCopy(root,ticket.preferences,{check:Boolean(flags.check)});out(r,r.ok?0:1);}
-  else if(command==='delegate-task'){const r=delegateTask({project:root,ticket:selectedJson(root,flags.spec),testMode:executionModeState(),...(typeof flags.parent==='string'?{parent:selectedJson(root,flags.parent)}:{})});out(r,r.ok?0:1);}
+  else if(command==='delegate-task'){const ticket=selectedJson(root,flags.spec),c=typeof ticket?.recipient==='string'?callerOf(root,ticket.recipient):null,r=c&&!c.ok?{...c,requestId:ticket.requestId}:delegateTask({project:root,ticket,testMode:executionModeState(),...(typeof flags.parent==='string'?{parent:selectedJson(root,flags.parent)}:{})});out(c?.ok?{...r,callerCheck:c.callerCheck}:r,r.ok?0:1);}
   else if(command==='delegate-confirm'){const r=confirmQueued({project:root,requestId:flags['request-id'],receiver:flags.receiver,assignment:flags.assignment,confirmedAt:flags['confirmed-at'],evidence:typeof flags.evidence==='string'?flags.evidence:undefined});out(r,r.ok?0:1);}
   // Intake as code: a delegate's question needs sources_checked with the handoff read; the handoff answers what it holds.
   else if(command==='assignment-event'){const spec=selectedJson(root,flags.spec),r=intakeEvent({project:root,requestId:spec.requestId,event:spec.event,...(typeof flags['run-id']==='string'?{runId:flags['run-id']}:{})});out(r,r.ok?0:1);}
