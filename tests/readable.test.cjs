@@ -77,6 +77,12 @@ test('a long project file is named for reading; a long package text is split and
   assert.strictEqual(got[2].content, big.content);
 });
 
+test('a text without a known file is never named as a path', async () => {
+  const {readable} = await lib(), {absolute, ...bare} = text('b.md', 20000);
+  const r = readable(value([text('a.md', 11000), {...bare, owner: 'base', layer: 'base', content: bare.content.slice(0, 9000)}, text('c.md', 9000)]), {key: 'resources', command: 'cmd', root: '/x'});
+  assert.ok(r.later.includes('b.md of base, with read_next only'), JSON.stringify(r.later));
+});
+
 test('a long file that is only named shows its headings and their lines', async () => {
   const {readable} = await lib();
   const plan = {...text('plan.md', 100, 'project'), content: '# Plan\n' + 'x\n'.repeat(30000) + '## Now\nact\n### Detail\n## Historical section index\n'};
@@ -137,6 +143,7 @@ test('conduct with contexts and role, in a garden with its own texts: every name
     const got = joined(parts.map(p => p.j));
     assert.deepStrictEqual(got.map(r => [r.path, r.omitted ? fs.readFileSync(r.absolute, 'utf8') : r.content]), full.resources.map(r => [r.path, r.content]));
     assert.deepStrictEqual(Object.keys(full).filter(k => !(k in one.j)), []);
+    for (const name of one.j.later) { const file = path.resolve(root, name); assert.strictEqual(fs.readFileSync(file, 'utf8'), full.resources.find(r => path.resolve(r.absolute) === file).content, name + ' is the text it names'); }
     if (args[0] === 'conduct') assert.deepStrictEqual(one.j.read_files, ['docs/plan.md']);
   }
   const wrong = run(['conduct', '--contexts', 'work.start', '--from', '3', '--of', '000000000000']);
