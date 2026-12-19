@@ -134,3 +134,24 @@ test('hooks install registers the command that loads a role and leaves the garde
   assert.match(lines[1], /run: npm run gardener -- role qa --operation review\.start \(/);
   assert.strictEqual(lines.at(-1), '- my last line', 'no line of the garden is lost');
 });
+
+test('the registered role command lists the installed roles; a list from before an added package is refreshed', {skip: needBase}, async () => {
+  const {gardenerHooks, refreshRoleCommand} = await import('../lib/gardener-hooks.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'role-list-')), file = path.join(root, '.cadence', 'hooks', 'config.json'), record = path.join(root, '.cadence', 'hooks', 'installed.json');
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'g', private: true, dependencies: {'@cadence-garden/gardener': '1.0.0'}}));
+  const read = f => JSON.parse(fs.readFileSync(f, 'utf8')), save = (f, v) => fs.writeFileSync(f, JSON.stringify(v));
+  refreshRoleCommand(root); assert.ok(!fs.existsSync(file), 'nothing is registered without the hooks');
+  gardenerHooks(root, {action: 'install', yes: true});
+  const now = read(file).roleCommand;
+  assert.ok(now.roles.includes('gardener') && !now.roles.includes('helper-1'));
+  const {setHookConfig} = await import('../lib/hook-sets.mjs');
+  setHookConfig({project: root, layer: 'gardener', key: 'roleCommand', value: {command: now.command, roles: []}});
+  assert.strictEqual(gardenerHooks(root).roleCommand.state, 'stale');
+  refreshRoleCommand(root); assert.deepStrictEqual(read(file).roleCommand, now);
+  // An edited key, and one of another layer, are left alone.
+  for (const change of [{command: 'mine'}, {layer: 'plant'}]) {
+    save(file, {...read(file), roleCommand: {...now, ...change}});
+    refreshRoleCommand(root); assert.deepStrictEqual(read(file).roleCommand, {...now, ...change});
+  }
+  assert.ok(read(record).config.roleCommand);
+});
