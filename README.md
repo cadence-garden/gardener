@@ -11,7 +11,7 @@ Gardener is part of [Cadence](https://github.com/cadence-garden).
 Start with Agentic Scrum in one step:
 
 ```
-npx -y @cadence-garden/gardener@0.1.20 prepare --dest my-garden --create --plant 0.1.12 --plant-package @cadence-garden/agentic-scrum --install
+npx -y @cadence-garden/gardener@0.1.22 prepare --dest my-garden --create --plant 0.1.14 --plant-package @cadence-garden/agentic-scrum --install
 cd my-garden
 npx cadence-gardener bootstrap
 npx cadence-gardener doctor
@@ -21,7 +21,7 @@ npx cadence-gardener role product-owner
 Or start with the Gardener alone and add Agentic Scrum later:
 
 ```
-npx -y @cadence-garden/gardener@0.1.20 prepare --dest my-garden --create --install
+npx -y @cadence-garden/gardener@0.1.22 prepare --dest my-garden --create --install
 cd my-garden
 npx cadence-gardener doctor
 npx cadence-gardener add agentic-scrum
@@ -78,6 +78,34 @@ its own commands as its doctor check (`cadence.gardenerExtension.doctor`): `doct
 from the garden root, with a 60 second limit, reports it under `extensions`, and fails when
 the check fails.
 
+A host shows only the first part of a long command output. The answers an assistant reads
+(`conduct`, `role`, `interface`, `delegate-context`, `context`, `helper`, `skills` and
+`conduct --catalog`) therefore stay below 24,000 characters, with the texts before the module
+index. `role` and `conduct --contexts` print what the first step needs: the protections, then whole
+operations. A variant comes with its base procedure, and a Flow with the Skill that the role carries
+out in it. `by_need` names the command for the later moments once (`--text <name>`), then each name
+with its moment, and `last` the command to run next, or before the work is called done. In the other
+answers, when something does not fit, the answer starts with `INCOMPLETE`: `read_next` lists the
+commands that print the rest, and `read_files` the long project files to read directly. When the
+texts change in between, the next command says so and names the command to start again with.
+`CADENCE_OUTPUT_LIMIT` lowers the limit for a host that shows less (6,000 at the least); a lower
+`BASH_MAX_OUTPUT_LENGTH` is followed. A program that reads an answer adds `--full` and gets it whole.
+
+A role may name the only roles that call it (`callers` in its catalog entry). `role`,
+`interface`, `delegate-context` and `delegate-task` then refuse any other caller and name the
+role to hand the work to. The caller passes `--caller <role>`, which is accepted as declared,
+not verified. A ticket is checked by the role it really goes to: any spelling of the name, or the
+owner of the document, resource or path it names. Where the hook config names the sole writer,
+this check reads it as the sole-writer hook does: the writer passes, another session is refused
+with the flag too, and an active waiver switches the question off. This stops a wrong handoff made in good faith. It is not a security boundary.
+
+`route "<request>"` names the Skill for a request. A request that is nothing but a plain tracker
+write, such as "create an issue about X" or "post a comment on the PR", gets `publish`: it goes to
+Publisher. A deletion also says that it cannot be undone and needs your permission. Work in the
+project's files, drafts, merges and releases never get it. `route` reads English, so the Gardener
+translates a request in another language. It settles an `ask` or `none` itself first and asks you only
+for what only you know.
+
 When a request needs a capability that no installed role or extension serves, `conduct`
 lists the context under `unavailable` with the reason. The Gardener then tells you that the
 capability is not installed; it never hands the work to a role that is not installed.
@@ -106,10 +134,16 @@ The first prompt starts with the Assistant Base test-mode envelope
 (`Cadence test: run=<id> call=<id> parent=<id|root> depth=<n>` and a JSON block). In a
 test-mode run the Gardener reports the chain it would run and executes nothing:
 
-- `conduct` puts an `execution_mode` block right after the identity (before an `unattended`
-  block), naming the Assistant Base module `base-assistant.test-mode` to load first: its
+- `conduct` says so in one line right after the identity (`active_rules`); after the boundaries
+  comes an `execution_mode` block (before an `unattended` block), naming the Assistant Base module `base-assistant.test-mode` to load first: its
   installed file (`resource`), or `cadence-gardener role <role id> --contexts execution.test`
-  (any installed role resolves it). Reads and read-only commands are expected; nothing else runs;
+  (any installed role resolves it). Only the commands that this module lists run;
+- in a test the first answer of `role` and `conduct` has the whole text of that module (`test_mode`) before every other text.
+  Outside a test it opens with one line (`test`) that names the command for it, because only the
+  first line of a task may say that it is a test. `role <role id> --operation <operation>` takes
+  `--contexts execution.test` too;
+- `conduct` leaves the daily update check out, so it writes no file and asks no registry. The same holds without
+  the variable when the command asks for `--contexts execution.test`;
 - `delegate-task` resolves the recipient and returns `status: test-handoff` with the handoff
   entry for the trace (`to_role`, `skill_id`, `ticket`, the input field names and a
   `call_id`). It records and queues nothing; the runner decides whether to start the child;
@@ -172,6 +206,11 @@ npx cadence-gardener hooks config show     # writer, waivers in force, ignored e
   `.cadence/hooks/config.json`. Assistant Base's identity anchor then restates it at session
   start, after compaction and as one short line each turn, so the Gardener answers as the
   Gardener. Delegates get their own identity in their rules card instead.
+- **A helper's role.** The same step registers, as `roleCommand`, the command that loads a role. A
+  helper's rules card then names it, when the helper's role is installed. After any
+  install, every helper gets the command until the next `bootstrap` has brought the list of roles up
+  to date, so a new role never misses it. Your own lines under `rulesCard` are not changed; to use
+  another command, set `rulesCard.roleCommand` (`false` leaves the command out).
 - **Doctor.** `doctor --project .` reports each layer's hook sets under that layer, with a
   warning when one is missing, changed or registered for an older version.
 - **Config is yours: approve by one word.** No assistant changes the hook config or the settings
@@ -275,6 +314,17 @@ to you: Gardener never changes it on its own. The only writes come from commands
 `mode` and `usage-guard` save `.cadence/custom/gardener/settings.json` and
 `.cadence/custom/gardener/modes/<id>.json`, and the one-time migration moves your existing
 custom assistants into the folder. None of them ever overwrites a file of yours.
+
+## Your own rules for an assistant
+
+Tell an assistant how it shall work from now on. It stores your rule under
+`.cadence/custom/rules/` and registers the file in `package.json`. From then on the rule comes
+at the start of that assistant, right after the protections, or with the operation or at the
+moment you named. Where your rule differs from a text of a package, your rule applies; it
+cannot switch off a protection. The file belongs to the project: everybody who works in it can
+read it, so it holds no password and nothing private. When a registered file is missing, the
+assistant says so and works with the rest. `doctor` also warns when a rule is for a role that
+the garden does not have, or when its file is too long for the first answer.
 
 ## Not included
 

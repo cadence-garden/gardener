@@ -59,8 +59,9 @@ paths. Coordinate work through the owning Gardener and authorized transport;
 do not use delegation to perform a filesystem read forbidden to the parent.
 Pass the allowed root and exact exceptions to every delegate.
 
-Create/adopt/prepare operations require the user-selected destination and the
-explicit requested operation. Do not search neighboring directories to choose a
+Create/adopt/prepare operations require the explicit requested operation and a
+destination: the one the user selected, or for creating a garden a new or empty directory
+inside the scope the user already authorized. Do not search neighboring directories to choose a
 destination or local dependency. Resolve only the necessary path metadata for
 that authorized destination; do not enumerate or inspect its unrelated siblings.
 
