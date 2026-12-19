@@ -199,6 +199,9 @@ npx cadence-gardener hooks config show     # writer, waivers in force, ignored e
   `.cadence/hooks/config.json`. Assistant Base's identity anchor then restates it at session
   start, after compaction and as one short line each turn, so the Gardener answers as the
   Gardener. Delegates get their own identity in their rules card instead.
+- **A helper's role.** The same step registers, as `roleCommand`, the command that loads a role. A
+  helper's rules card then names it. Your own lines under `rulesCard` are not changed; to use
+  another command, set `rulesCard.roleCommand` (`false` leaves the command out).
 - **Doctor.** `doctor --project .` reports each layer's hook sets under that layer, with a
   warning when one is missing, changed or registered for an older version.
 - **Config is yours: approve by one word.** No assistant changes the hook config or the settings

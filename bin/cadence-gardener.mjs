@@ -22,7 +22,7 @@ import {planMigration,applyMigration} from '../lib/migration-map.mjs';
 import {extensionCommand,extensionModules,extensionSummary} from '../lib/extensions.mjs';
 import {installedExtensions,CORE_COMMANDS,gardenerLayer,isGardenerOnlyGarden} from '../lib/registry.mjs';
 import {doctor} from '../lib/doctor.mjs';
-import {gardenerHooks,packageDir} from '../lib/gardener-hooks.mjs';
+import {commandPrefix,gardenerHooks,packageDir} from '../lib/gardener-hooks.mjs';
 import {hookConfig} from '../lib/hook-config.mjs';
 import {guardCommand} from '../lib/guard.mjs';
 import {IDENTITY,CONDUCT_NEXT} from '../lib/identity.mjs';
@@ -51,7 +51,6 @@ const [command,...rest]=process.argv.slice(2),flags={},positional=[];
 const BOOLEAN_FLAGS=new Set(['unattended','yes','replace','add','clear','clear-dirs','full']);
 for(let i=0;i<rest.length;i++){const a=rest[i];if(a.startsWith('--')){const key=a.slice(2),next=rest[i+1];if(next===undefined||next.startsWith('--')||BOOLEAN_FLAGS.has(key))flags[key]=true;else{flags[key]=next;i++;}}else positional.push(a);}
 const out=(value,code=0)=>{process.stdout.write(JSON.stringify(value)+'\n');process.exitCode=code;};
-const commandPrefix=root=>{let script=false;try{script=Boolean(JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).scripts?.gardener);}catch{}return script?'npm run gardener -- ':'npx --no-install cadence-gardener ';};
 // The command that was run, without the flags that choose one part of its answer.
 const sameCommand=(root,without=[])=>{const args=process.argv.slice(2);for(const flag of ['--from','--of','--text',...without]){const at=args.indexOf(flag);if(at>=0)args.splice(at,2);}return commandPrefix(root)+args.map(a=>/^[\w./,:@=-]+$/.test(a)?a:JSON.stringify(a)).join(' ');};
 const partFlags=()=>({...(flags.from!==undefined?{from:/^\d+$/.test(flags.from)?Number(flags.from):NaN}:{}),...(flags.of!==undefined?{of:String(flags.of)}:{})});

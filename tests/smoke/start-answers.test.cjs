@@ -6,6 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const {spawnSync} = require('node:child_process');
 const {skip, buildGarden, effects, gardener} = require('./support.cjs');
 
 const LIMIT = 24001; // with the line end
@@ -77,4 +78,23 @@ test('S3 a role reads everything it names, and brief returns the command that lo
   assert.strictEqual(command.replace(PREFIX, ''), 'role senior-developer --caller gardener');
   const next = gardener(root, [...command.replace(PREFIX, '').split(' '), '--operation', name]);
   assert.deepStrictEqual([next.status, next.json.ok], [0, true], next.stdout.slice(0, 300));
+});
+
+test('S4 the command on the rules card of a helper loads its role with exactly the operation of the brief', {skip}, () => {
+  const op = 'delivery-dev-pr-verify', fx = effects();
+  const installed = gardener(root, ['hooks', 'install', '--yes'], {env: fx.env});
+  assert.strictEqual(installed.json.state, 'installed', installed.stdout.slice(0, 300));
+  const b = gardener(root, ['brief', 'senior-developer', '--operation', op]).json;
+  // The installed hook of the packed Assistant Base, with the first message that a helper gets.
+  const hook = path.join(root, 'node_modules', '@cadence-garden', 'assistant-base', 'hooks', 'rules-card.cjs');
+  const card = prompt => JSON.parse(spawnSync(process.execPath, [hook], {encoding: 'utf8', env: {...fx.env, CLAUDE_PROJECT_DIR: root}, input: JSON.stringify({session_id: prompt.length + 'S4', hook_event_name: 'UserPromptSubmit', prompt})}).stdout).hookSpecificOutput.additionalContext;
+  const commandOf = text => text.match(/Before your first action run: (.*?) \(/)[1];
+  const named = commandOf(card(b.paste + '\nThe task.'));
+  assert.match(named, PREFIX);
+  assert.strictEqual(named.replace(PREFIX, ''), 'role senior-developer --operation ' + op);
+  const texts = [...readAll(named.replace(PREFIX, '').split(' ')).values()].flatMap(paths);
+  const skills = new Set(texts.flatMap(p => /\/skills\/(?:.*\/)?([^/]+)\/SKILL\.md$/.exec(p)?.[1] || []));
+  assert.deepStrictEqual([...skills], [op], 'this operation and no other');
+  assert.strictEqual(commandOf(card('Cadence delegate: role=senior-developer parent=gardener\nThe task.')).replace(PREFIX, ''), 'role senior-developer');
+  assert.deepStrictEqual(fx.all(), [], 'no git, gh or npm');
 });
