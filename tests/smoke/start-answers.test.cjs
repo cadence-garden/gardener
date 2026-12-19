@@ -131,7 +131,7 @@ test('S3 every planned Skill of an installed role loads with --operation, as a g
     const r = gardener(root, b.json.command.replace(PREFIX, '').split(' '));
     assert.strictEqual(r.status, 0, c.id + ': ' + r.stdout.slice(0, 300));
     assert.ok(r.stdout.length <= LIMIT);
-    assert.strictEqual(r.json.planned, c.id + ' is planned and not released. Its text may serve as a guide. The rules of your role decide whether you do this work or return the card. Nothing counts as verified by this Skill.');
+    assert.strictEqual(r.json.planned, c.id + ' is planned and not released. Its text may serve as a guide. The rules of your role decide whether you do this work or return the card. Nothing counts as verified by this Skill. Say in your result what was missing.');
     assert.ok(Object.keys(r.json).indexOf('planned') < 5, 'near the top');
     assert.ok(paths(r.json).some(p => p.endsWith('/' + c.entry)) || r.json.first.startsWith('The steps of your task are not all in this answer. ') && r.json.first.includes(c.entry), c.id + ': its text, or where it is');
   }
