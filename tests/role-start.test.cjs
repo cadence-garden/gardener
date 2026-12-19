@@ -3,6 +3,7 @@
 // text, then its operation; what is for a later moment is named with that moment; nothing is lost.
 const test = require('node:test');
 const assert = require('node:assert');
+const later = require('./later.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const repo = path.resolve(__dirname, '..');
@@ -51,9 +52,13 @@ test('every selected text is in the start or behind a moment whose command works
   const {roleStart, MOMENTS} = await lib(), v = await selected([text('new/rule-nobody-sorted.md')]), o = options();
   const parts = follow(roleStart, v, o), got = parts.flatMap(p => p.resources);
   assert.ok(got.some(r => r.path.endsWith('rule-nobody-sorted.md')));
-  assert.strictEqual(parts[0].by_need.length, MOMENTS.length);
-  for (const line of parts[0].by_need) {
-    const [, when, group] = line.match(/^((?:before|when) .+): cmd role qa --text ([a-z-]+)$/);
+  const moments = later(parts[0].by_need);
+  // The card comes with a task that has one; here there is none.
+  assert.deepStrictEqual(moments.map(m => m.name), MOMENTS.map(m => m.id).filter(id => id !== 'ticket'));
+  assert.deepStrictEqual(moments.example, [moments[0].command], 'the example is a whole command');
+  for (const {when, command} of moments) {
+    const [, group] = command.match(/^cmd role qa --text ([a-z-]+)$/);
+    assert.match(when, /^(?:before|when) /);
     assert.ok(when.length > 20, 'the moment is something the assistant notices, not an operation ID');
     got.push(...follow(roleStart, v, {...o, text: group}).flatMap(p => p.resources));
   }
@@ -64,7 +69,7 @@ test('an operation that needs a later text gets it at the start', async () => {
   const {roleStart} = await lib(), v = await selected();
   const parts = follow(roleStart, v, options({contexts: ['agent.delegate']}));
   assert.ok(parts.flatMap(p => p.resources).some(r => r.path.endsWith('parallel-agents.md')));
-  assert.ok(!parts[0].by_need.some(l => l.endsWith('--text helpers')));
+  assert.ok(!later(parts[0].by_need).some(l => l.name === 'helpers'));
 });
 
 test('every answer fits, also a small one, and a text longer than an answer arrives whole', async () => {
@@ -180,7 +185,7 @@ test('the real commands, in a garden without a process: role reads whole, and br
   const run = command => { const r = spawnSync(process.execPath, [path.join(repo, 'bin', 'cadence-gardener.mjs'), ...command.replace('npm run gardener -- ', '').split(' ')], {cwd: root, encoding: 'utf8'}); return {code: r.status, j: JSON.parse(r.stdout)}; };
   const read = command => { const got = []; for (let c = command; c && !c.endsWith('--text finish');) { const r = run(c); assert.strictEqual(r.code, 0); got.push(...r.j.resources); c = r.j.last?.split('run: ')[1]; } return got; };
   const full = run('role gardener --full').j.resources, one = run('role gardener').j;
-  const got = [...read('role gardener'), ...one.by_need.flatMap(l => read(l.split(': ')[1]))];
+  const got = [...read('role gardener'), ...later(one.by_need).flatMap(l => read(l.command))];
   for (const r of full) if (!r.path.endsWith('context-map.json')) assert.ok(got.some(g => g.content === r.content), r.path);
 
   const b = run('brief interpreter --operation request.interpret --parent hub');

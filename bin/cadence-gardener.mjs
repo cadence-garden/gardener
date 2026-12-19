@@ -17,6 +17,7 @@ import {outputPreflight} from '../lib/output-preflight.mjs';
 import {previewWorkspaceImport,applyWorkspaceImport} from '../lib/workspace-import.mjs';
 import {preflightJournalMirror} from '../lib/journal-mirror.mjs';
 import {projectRoot,output} from '../lib/files.mjs';
+import {LINKS,otherSkills,ownTickets,readingOrder,skillIndex,taskSteps} from '../lib/task-texts.mjs';
 import {checkDaily,checkAsked,approveUpdate,approveMajorUpgrade} from '../lib/daily-updates.mjs';
 import {planMigration,applyMigration} from '../lib/migration-map.mjs';
 import {extensionCommand,extensionModules,extensionSummary} from '../lib/extensions.mjs';
@@ -41,7 +42,7 @@ import {ownRoleIds,resolveGardenerRole,assistantBaseInstall,projectFiles,basePla
 import {loadInstalledPlant} from '../lib/plant-package.mjs';
 import {interpretCheckCli} from '../lib/interpret-check.mjs';
 import {unattendedState,park,parkedReport} from '../lib/unattended.mjs';
-import {executionModeState,isTestText,testNotice,TEST_TRIGGER} from '../lib/execution-mode.mjs';
+import {executionModeState,isTestText,testModuleResource,testNotice,TEST_TRIGGER} from '../lib/execution-mode.mjs';
 import {resolveQuestion,listFindings,intakeEvent} from '../lib/question-resolve.mjs';
 import {showMode,listModes,createMode,editMode,switchMode,resetMode} from '../lib/modes.mjs';
 import {showUsageGuard,configureUsageGuard,checkUsage,parseRemaining} from '../lib/usage-guard.mjs';
@@ -101,17 +102,36 @@ const withPlanned=(root,roleId,contexts,value)=>{
  if(skill.entry&&!resources.some(r=>r.path===skill.entry)){const absolute=loadInstalledPlant(root).resource(skill.entry,skill.owner);resources.push({owner:skill.owner,path:skill.entry,absolute,layer:'task',content:fs.readFileSync(absolute,'utf8')});}
  return {skill:skill.id,value:{...value,resources},planned:{planned:`${skill.id} is planned and not released. Its text may serve as a guide. The rules of your role decide whether you do this work or return the card. Nothing counts as verified by this Skill. Say in your result what was missing.`}};
 };
+// The texts that the procedure of the task rests on come with it (lib/task-texts.mjs): the base of a
+// variant and the Skill that a Flow has the role carry out, each as if it were loaded itself. A text
+// that cannot be loaded is named. `skills`, `tickets`: what the texts name for a later step.
+const wholeTask=(root,roleId,value,operation)=>{
+ const none={value,ids:operation?[operation]:[],skills:[],tickets:[],procedure:{}};
+ if(ownRoleIds().includes(roleId)||isGardenerOnlyGarden(root))return none;
+ const index=skillIndex(loadInstalledPlant(root)),{steps,missing}=operation?taskSteps(index,operation):{steps:[],missing:[]};
+ const lost=missing.map(m=>`${m.of} names ${m.text} as its base, and ${m.role?`that Skill belongs to ${m.role}`:'no installed package has it'}.`),resources=[],seen=new Set(),read=[];
+ for(const s of steps.length?steps:[{id:operation}]){
+  let own=value;
+  if(s.id!==operation)try{own=loadInstalledContext(root,{...roleFlags(),roleId,capabilityId:s.id});}catch(error){lost.push(`${s.id} belongs to this task and did not load: ${error.message}`);continue;}
+  read.push(s);for(const r of own.resources)if(!seen.has(r.absolute)){seen.add(r.absolute);resources.push(r);}
+ }
+ const texts=resources.filter(r=>/(^|\/)SKILL\.md$/.test(r.path)||(r.path.startsWith(`agents/${roleId}/`)&&!/(^|\/)(core|interface|context-map)\.(md|json)$/.test(r.path))),tickets=ownTickets(texts),ids=read.map(s=>s.id).filter(Boolean),order=readingOrder({steps:read});
+ return {value:{...value,resources},ids,tickets,skills:otherSkills(index,{roleId,resources:[...texts,...tickets],loaded:ids}),
+  procedure:{...(order?{procedure:order}:{}),...(lost.length?{missing_texts:{note:'Texts that your task rests on are not here. Do not guess what they say: name them in your result.',texts:lost}}:{}),...([...texts,...tickets].some(r=>r.content.includes('cadence-resource:@'))?{links:LINKS}:{})}};
+};
 // What a role reads at its start (lib/role-start.mjs). --full prints everything, for a program.
+let testAsked=false; // `role … --contexts execution.test`
 const showRole=(root,roleId)=>loaded=>{
- const asTest=Boolean(contextFlags().contexts?.includes(TEST_TRIGGER)),testing=asTest||executionModeState({root}).active,contexts=[...(contextFlags().contexts??[]),...(testing&&!asTest?[TEST_TRIGGER]:[])],{value,planned,skill}=withPlanned(root,roleId,contexts,loaded),missing={...missingRules(root,roleId),...planned};
- if(flags.full===true)return out({...value,...missing});
+ const asTest=testAsked,testing=asTest||executionModeState({root}).active,contexts=[...(contextFlags().contexts??[]),...(testing?[TEST_TRIGGER]:[])],{value:first,planned,skill}=withPlanned(root,roleId,contexts,loaded),missing={...missingRules(root,roleId),...planned};
+ if(flags.full===true)return out({...first,...missing});
+ const {value,ids,...task}=wholeTask(root,roleId,first,first.capability?.id??skill??undefined);
  const own=ownRoleIds().includes(roleId)?readRoleMap(roleId).map.modules.flatMap(m=>m.triggers):(value.contextProfile?.catalog||[]).filter(m=>m.id.startsWith(roleId+'.')).flatMap(m=>m.triggers);
  const named=typeof flags.skill==='string'||planned.planned!==undefined||contexts.some(c=>own.includes(c)||c.startsWith(roleId+'.'));
  // The text of test mode opens the first answer; everything else is as for the real work.
  const asked=flags.operation===undefined?contextFlags().contexts??[]:[],notice=testNotice(root,{testing,command:`${sameCommand(root,['--contexts'])} --contexts ${[...asked,TEST_TRIGGER].join(',')}`});
- const role={...value,resources:[...value.resources.filter(r=>!isTestText(r)),rulesText(root)]},additions=projectAdditions(root),operation=value.capability?.id??skill??undefined;
- const rules=ownRules(additions,{roleId,contexts,operation,ownsOperation:id=>loadSkills(root).some(s=>s.name===id&&s.owner===roleId)||Boolean(plannedSkill(root,roleId,[id])),files:wanted=>projectFiles(root,additions.map(({capabilityId,...a})=>capabilityId===operation?a:{...a,capabilityId}),{roleId,contexts:wanted})});
- const r=roleStart(role,{roleId,rules,notice,testing:asTest,missing,bare:sameCommand(root,['--contexts','--operation','--skill']),contexts,operations:named?[]:ownRoleIds().includes(roleId)?[...new Set(own)]:roleOperations(root,roleId,value.contextProfile?.catalog),boundary:boundaryText(root),keep:recordsRuns(root)?['finish']:[],command:sameCommand(root),plain:sameCommand(root,['--contexts']),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
+ const role={...value,resources:[...value.resources.filter(r=>!isTestText(r)),rulesText(root)]},additions=projectAdditions(root),operation=ids.length?ids:undefined;
+ const rules=ownRules(additions,{roleId,contexts,operation,ownsOperation:id=>loadSkills(root).some(s=>s.name===id&&s.owner===roleId)||Boolean(plannedSkill(root,roleId,[id])),files:wanted=>projectFiles(root,additions.map(({capabilityId,...a})=>ids.includes(capabilityId)?a:{...a,capabilityId}),{roleId,contexts:wanted})});
+ const r=roleStart(role,{...task,roleId,rules,notice,testing:asTest,missing,bare:sameCommand(root,['--contexts','--operation','--skill']),contexts,operations:named?[]:ownRoleIds().includes(roleId)?[...new Set(own)]:roleOperations(root,roleId,value.contextProfile?.catalog),boundary:boundaryText(root),keep:recordsRuns(root)?['finish']:[],command:sameCommand(root),plain:sameCommand(root,['--contexts']),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
  out(r,r.ok?0:1);
 };
 // `--operation <id>` is the one form for the operation of a task: a Skill of the role is loaded
@@ -341,7 +361,10 @@ try{
   else if(command==='helper'){if(positional.length!==1)throw Error('helper requires gardener, plant or create-garden.');read(root,view(root,{ok:true,...loadInstalledContext(root,{helperId:positional[0],...contextFlags()})}));}
   else if(command==='role'){
    if(positional.length!==1)throw Error('role requires one installed role ID.');
-   if(flags.operation!==undefined){const asTest=flags.contexts===TEST_TRIGGER;if(flags.skill!==undefined||(flags.contexts!==undefined&&!asTest))throw Error(`Use --operation alone or with --contexts ${TEST_TRIGGER}, or --skill and --contexts.`);const selected=operationFlags(root,positional[0],flags.operation);Object.assign(flags,selected,asTest?{contexts:[selected.contexts,TEST_TRIGGER].filter(Boolean).join(',')}:{});}
+   // The Gardener brings the text of test mode itself (showRole), for every role: the package of a role
+   // need not know this context.
+   {const asked=contextFlags().contexts;if(asked?.includes(TEST_TRIGGER)&&flags.full!==true&&testModuleResource(root)){const rest=asked.filter(c=>c!==TEST_TRIGGER);testAsked=true;if(rest.length)flags.contexts=rest.join(',');else delete flags.contexts;}}
+   if(flags.operation!==undefined){if(flags.skill!==undefined||flags.contexts!==undefined)throw Error(`Use --operation alone or with --contexts ${TEST_TRIGGER}, or --skill and --contexts.`);Object.assign(flags,operationFlags(root,positional[0],flags.operation));}
    // Gardener-owned roles (agents/<id>) resolve with their Base layer from the installed Assistant Base.
    if(ownRoleIds().includes(positional[0])){let plant=null,plantError=null;try{plant=basePlant(isGardenerOnlyGarden(root)?gardenerLayer():loadInstalledPlant(root),gardenerLayer);}catch(error){plantError=error.message;}showRole(root,positional[0])({ok:true,...resolveGardenerRole(root,{roleId:positional[0],contexts:contextFlags().contexts??[],plant,plantError,assistantBase:assistantBaseInstall(root),additions:projectAdditions(root)})});}
    else withCaller(root,positional[0],()=>loadInstalledContext(root,{roleId:positional[0],...roleFlags()}),showRole(root,positional[0]));

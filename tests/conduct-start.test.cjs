@@ -3,6 +3,7 @@
 // whole operations, then one command per later moment; nothing is lost. `--full` is for programs.
 const test = require('node:test');
 const assert = require('node:assert');
+const later = require('./later.cjs');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -75,7 +76,7 @@ test('every text of --full is in the answer or behind a command that it names', 
   const run = runner(garden(t));
   for (const c of ['request.receive,work.start', 'request.receive,work.start,artifact.publish,agent.delegate,task.delegate', 'work.accept', 'human.ask']) {
     const full = run(['conduct', '--contexts', c, '--full']).j, parts = follow(run, ['conduct', '--contexts', c]), got = parts.flatMap(p => p.j.resources), one = parts[0].j;
-    const lines = [...(one.by_need || []).map(l => l.split(': ').at(-1)), ...[...(parts.at(-1).j.last || '').matchAll(/run: (.*?--text [a-z-]+)/g)].map(m => m[1])];
+    const lines = [...later(one.by_need).map(l => l.command), ...[...(parts.at(-1).j.last || '').matchAll(/run: (.*?--text [a-z-]+)/g)].map(m => m[1])];
     for (const l of new Set(lines)) for (const p of follow(run, words(l))) { assert.strictEqual(p.code, 0, p.s.slice(0, 200)); assert.ok(p.s.length <= 24001); got.push(...p.j.resources.filter(r => r.content)); }
     for (const p of parts) assert.ok(p.s.length <= 24001, `${p.s.length} characters`);
     for (const r of full.resources) {
@@ -88,7 +89,7 @@ test('every text of --full is in the answer or behind a command that it names', 
 
 test('an operation is printed whole or named with its command, never cut', {skip: needBase}, t => {
   const one = runner(garden(t))(['conduct', '--contexts', 'request.receive,work.start,artifact.publish']).j;
-  assert.notStrictEqual(one.resources.some(r => base(r) === 'publication-artifacts.md'), one.by_need.some(l => l.endsWith('--text publish')));
+  assert.notStrictEqual(one.resources.some(r => base(r) === 'publication-artifacts.md'), later(one.by_need).some(l => l.command.endsWith('--text publish')));
   assert.ok(one.resources.every(r => !r.piece));
 });
 
@@ -134,10 +135,10 @@ test('long texts of the project push out no protection and no part of an operati
 
 test('the named commands keep the flags of the call, and the moments every work meets are named', {skip: needBase}, t => {
   const run = runner(garden(t)), one = run(['conduct', '--unattended', '--run-id', 'night', '--contexts', 'request.receive,work.start']).j;
-  const lines = [...one.by_need, ...one.last.split('. ')];
+  const lines = [...later(one.by_need).map(l => l.command), ...later(one.by_need).example, ...one.last.split('. ')];
   for (const l of lines) assert.match(l, /conduct --unattended --run-id night( --|$)/, l);
   for (const id of ['publish', 'results', 'helpers', 'questions', 'finish']) assert.ok(lines.some(l => l.endsWith('--text ' + id)), id);
-  assert.strictEqual(run(words(one.by_need.find(l => l.endsWith('--text results')).split(': ').at(-1))).code, 0);
+  assert.strictEqual(run(words(later(one.by_need).find(l => l.name === 'results').command)).code, 0);
 });
 
 test('a broken mode of the project shows at the start, and the default says nothing', {skip: needBase}, t => {
@@ -157,7 +158,7 @@ test('a group asked together with operations comes, and a low limit of the host 
   assert.deepStrictEqual(parts.map(p => p.s.length).filter(n => n > 6001), []);
   const got = parts.flatMap(p => p.j.resources.filter(r => r.layer !== 'project')).map(r => r.content).join('');
   assert.ok(got.includes(full.find(r => base(r) === 'assistant-core.md').content), 'the pieces join to the whole text');
-  for (const l of parts[0].j.by_need.filter(x => x.includes('--text'))) for (const p of follow(low, words(l.split(': ').at(-1)))) assert.ok(p.s.length <= 6001, `${l}: ${p.s.length}`);
+  for (const {command: l} of later(parts[0].j.by_need).filter(x => x.name)) for (const p of follow(low, words(l))) assert.ok(p.s.length <= 6001, `${l}: ${p.s.length}`);
 });
 
 // Bridge 0.6.14 (lib/bridge.mjs, confirm) makes exactly this call and reads ok, error,

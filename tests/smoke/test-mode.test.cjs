@@ -4,6 +4,7 @@
 // files, the programs that are started and the network.
 const test = require('node:test');
 const assert = require('node:assert');
+const later = require('../later.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync, execFile} = require('node:child_process');
@@ -58,7 +59,7 @@ test('M2 every command that loads instructions, and every one that its answer na
     assert.match(command, ALLOWED);
     const r = await run(command, extra);
     assert.strictEqual(r.status, 0, command + ': ' + r.stdout.slice(0, 300));
-    const j = r.json, lines = [j.test, j.first, j.last, ...(j.by_need || [])].filter(Boolean).join('\n');
+    const j = r.json, lines = [j.test, j.first, j.last, ...later(j.by_need).map(l => l.command)].filter(Boolean).join('\n');
     for (const [, next] of lines.matchAll(/(?:cadence-gardener|npm run gardener --) ((?:role|conduct)\b[^\n`"()]*)/g)) follow(next.trim().replace(/[.;,]$/, ''), extra);
     answers.set(key, j);
   };
@@ -104,7 +105,7 @@ test('M4 whoever works in a test gets the whole text of test mode before any oth
     assert.strictEqual(said.json.test_mode, undefined, command);
     assert.ok(!said.json.resources?.some(r => r.path.endsWith('modules/test-mode.md')), command);
     const keys = Object.keys(said.json); for (const later of ['task', 'first', 'resources']) if (later in said.json) assert.ok(keys.indexOf('test') < keys.indexOf(later), command + ': the line before ' + later);
-    assert.ok(![...(said.json.by_need || []), ...(set.json.by_need || [])].some(l => /\btest\b/.test(l.split(': ')[0])), command + ': no second way');
+    assert.ok(![...later(said.json.by_need), ...later(set.json.by_need)].some(l => /\btest\b/.test(l.when)), command + ': no second way');
     const next = named(said.json.test), test = await run(next, plain); // the line names the command
     opens(test.json, next);
     for (const a of [set, said, test]) assert.ok(a.size <= 24100, command + ': ' + a.size);
