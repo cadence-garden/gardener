@@ -10,8 +10,12 @@ handle midnight and daylight-saving transitions.
 
 Present `update_check.message` when updates are available, including each
 current → available version, concise registry-backed changes and the restart
-impact. Ask whether to install that concrete offer. No automatic installation,
-service stop/restart or background schedule is authorized by entry. Missing release
+impact. When the project records a standing permission for updates, check that the
+offer meets its conditions (for example the project's own acceptance checks passed for
+these exact versions, and a way back exists), install it and report. Without one, ask
+once: offer a standing permission together with this update. Do not ask again for a
+later offer the permission covers. Entry alone authorizes no installation, service
+stop/restart or background schedule. Missing release
 notes are stated honestly; descriptions are not invented as version changes.
 Disclose that installation persists exact overrides for the full approved
 Cadence graph, including transitive packages. These pins constrain future npm
@@ -32,7 +36,7 @@ requires Node engine metadata and a consistent Cadence dependency/peer graph.
 Missing/unsupported metadata, inaccessible registry, a changed project, or an
 ambiguous graph produce an unavailable result, never verified-no-update.
 
-After the user approves the exact offer, execute
+After the user approves the offer, or when a standing permission covers it, execute
 `cadence-gardener updates --approve OFFER_ID`. It freshly checks registry
 candidates, integrity identities and manifest/lock fingerprints before changing
 pins or installing. Changed candidates require a new offer. Installation first
@@ -52,7 +56,8 @@ range (a new major, or a new minor for 0.x). They never join the ordinary offer.
 `update_check.major` and a separate "Major upgrade available" part of the message
 list each newer release, the Cadence companion versions it pins and any new
 packages it needs. When a verified graph over the installed Cadence packages
-exists, ask separately whether to install it; after approval execute
+exists, a major upgrade needs its own approval, or a
+standing permission that names major versions; then execute
 `cadence-gardener updates --approve-major OFFER_ID`. It runs the same guided path:
 fresh revalidation, apply lock, exact overrides, lock-only resolution, integrity
 check, frozen npm ci and read-back. A release that needs new packages or has no
@@ -77,9 +82,10 @@ and the prerequisites the maps declare (for example board labels a new flow need
 created through Publisher).
 On demand, `cadence-gardener migrate` builds the same plan (the previous version
 comes from the last installed update, or `--from package@version`). It writes
-nothing to project files. Present the plan and the decisions; apply only after the
-user approves that exact plan with `cadence-gardener migrate --apply PLAN_ID`
-(optionally `--files a,b`). Apply refuses all writes when any planned file changed
+nothing to project files. The approval or standing permission for the update covers its exact replacements:
+keep a copy of the files, apply them with `cadence-gardener migrate --apply PLAN_ID`
+(optionally `--files a,b`) and report. Decide a removed id from its map and the
+project's records; ask only when neither settles it. Apply refuses all writes when any planned file changed
 since the plan and reads each written file back. Removed ids are never edited
 automatically; report the prerequisites even when nothing needs replacing.
 

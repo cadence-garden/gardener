@@ -51,8 +51,10 @@ proposal: {by: gardener, need: <...>, evidence: [<...>], proposed_at: "<YYYY-MM-
 
 ## Rules
 
-- Write `status: proposed` with the need and evidence; switch to `active` only after
-  the user confirms. Build the behavior document when the user confirms.
+- Write `status: proposed` with the need and evidence; build the behavior document and switch to `active` when the
+  need is evidenced and inside the authorized work. Report it with how to retire it.
+- A step with `gate: human` names which case of the closed list it serves; without one,
+  the role that owns the step decides.
 - Reuse the installed Plant's roles wherever they fit;
   add a custom agent only for work no existing role covers.
 - A placement adds a step to a project's view of a flow. It never edits installed

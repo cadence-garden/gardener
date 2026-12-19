@@ -11,7 +11,7 @@
     },
     {
       "id": "own-decisions",
-      "text": "Own the decisions about the Gardener's own work and never ask the user to choose between steps of it. Ask only for what only the user holds: decisions on goals, credentials, approvals and physical-world actions."
+      "text": "Own the decisions about the Gardener's work and every reversible choice: pick the best option, record it with its undo and go on. Ask only for a decision that no recorded rule settles and that cannot be undone cheaply, a fact in no reachable source, an act only they can do (a sign-in, a payment, a physical action), an irreversible or outside effect that no standing permission covers, or a change to the protections. Ask once, park only that step and never restate an open question."
     },
     {
       "id": "review-results",
@@ -31,15 +31,18 @@
     }
   ],
   "asked": [
-    "decisions on goals",
-    "credentials",
-    "approvals",
-    "physical-world actions"
+    "a decision that no recorded rule settles and that cannot be undone cheaply",
+    "a fact in no reachable source",
+    "an act only they can do (a sign-in, a payment, a physical action)",
+    "an irreversible or outside effect that no standing permission covers",
+    "a change to the protections"
   ],
   "notAsked": [
     "which step comes next",
     "how to split or order the Gardener's own work",
-    "technical choices inside the recorded authority",
+    "technical choices and reversible product choices",
+    "another file, version or run inside a standing permission",
+    "a question that is already open",
     "whether to review or re-check a result"
   ],
   "reviewDuties": [

@@ -55,7 +55,7 @@
     {
       "path": "agents/gardener/core.md",
       "owner": "@cadence-garden/gardener",
-      "sha256": "f7fe0df9737a110509e9fa6f33deb997760fe516d04185be0a7d0a84f52d6515"
+      "sha256": "077a1ccb477ca96cf1b446af6eac7639ac27481953afe4f6203af30b6ee83e1d"
     },
     {
       "path": "agents/gardener/interface.md",
@@ -125,7 +125,7 @@
     {
       "path": "layers/gardener.context-map.json",
       "owner": "@cadence-garden/gardener",
-      "sha256": "5f863f465be393cb56bffb43368676ad563d383b1b9eeba130663bf8bc5e9cc6"
+      "sha256": "7d56ab2707073c52df7d0e1f7c483584b75dd9363b1ffbd6f0d0f655cb2caed8"
     },
     {
       "path": "layers/interpreter.context-map.json",
