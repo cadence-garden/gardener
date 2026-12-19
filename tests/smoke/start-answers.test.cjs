@@ -67,7 +67,7 @@ test('S2 unattended: every named command keeps the mode', {skip}, () => {
 test('S3 a role reads everything it names, and brief returns the command that loads it', {skip}, () => {
   const b = gardener(root, ['brief', 'senior-developer', '--operation', 'delivery-dev-pr-verify']);
   assert.strictEqual(b.status, 0, b.stdout);
-  assert.ok(b.json.paste.startsWith('Cadence delegate: role=senior-developer ') && b.json.paste.endsWith('Before your first action run: ' + b.json.command));
+  assert.ok(b.json.paste.startsWith('Cadence delegate: role=senior-developer ') && b.json.paste.split('\n')[1] === 'Before your first action run: ' + b.json.command && b.json.paste.split('\n')[2].startsWith('Limit: one attempt'));
   const answers = readAll(b.json.command.replace(PREFIX, '').split(' ')), first = [...answers.values()][0];
   assert.strictEqual(first.role, 'senior-developer');
   assert.ok([...answers.values()].some(a => paths(a).some(p => p.includes('delivery-dev-pr-verify'))), 'the operation comes with it');
@@ -81,11 +81,26 @@ test('S3 a role reads everything it names, and brief returns the command that lo
 
 test('S3 every task that a role offers loads, and each own module it can run is offered', {skip}, async () => {
   const at = file => import(require('node:url').pathToFileURL(path.join(root, 'node_modules', '@cadence-garden', 'gardener', 'lib', file)).href);
-  const {loadInstalledPlant} = await at('plant-package.mjs'), {roleOperations} = await at('registry.mjs');
+  const {loadInstalledPlant} = await at('plant-package.mjs'), {roleOperations} = await at('registry.mjs'), {roleStart, boundaryText, ownRules} = await at('role-start.mjs');
   const plant = loadInstalledPlant(root), skills = new Map(plant.capabilities().map(c => [c.id, c]));
   // The packages are checked once; `role` checks them again for every call.
   assert.ok(plant.verify().valid);
   const load = o => plant.resolveRole({consumer: root, profile: 'contextual', ...o});
+  // With and without a rule of the person, the first answer has the steps of the task whole, or its first line names their file.
+  const first = (roleId, name, c, steps) => {
+    const value = {...c, resources: c.resources.map(r => ({...r, content: fs.readFileSync(r.absolute, 'utf8')}))};
+    for (const length of [0, 4000]) {
+      const mine = {owner: 'project', path: 'rule.md', absolute: path.join(root, 'rule.md'), layer: 'project', content: 'x'.repeat(length)};
+      const rules = length ? ownRules([{path: mine.path, roleId}], {roleId, files: () => [mine]}) : undefined;
+      const a = roleStart(value, {roleId, contexts: [name], boundary: boundaryText(root), rules, root, command: 'npx --no-install cadence-gardener role ' + roleId + ' --operation ' + name});
+      assert.ok(JSON.stringify(a).length < LIMIT);
+      assert.ok(!length || paths(a)[1] === 'rule.md', roleId + ' ' + name + ': the rule right after the protections');
+      for (const step of steps) {
+        const r = value.resources.find(r => r.path === step), shown = a.resources.filter(x => x.path.endsWith('/' + step)).map(x => x.content).join('');
+        assert.ok(shown === r.content || a.first.startsWith('The steps of your task are not all in this answer. They are in ') && a.first.includes(step), `${roleId} ${name} ${length}: ${step}`);
+      }
+    }
+  };
   let offered = 0;
   for (const {id: roleId} of plant.roles()) {
     const modules = load({roleId}).contextProfile.catalog.filter(m => m.id.startsWith(roleId + '.'));
@@ -94,6 +109,7 @@ test('S3 every task that a role offers loads, and each own module it can run is 
       const c = load(skills.has(name) ? {roleId, capabilityId: name} : {roleId, contexts: [name]});
       const own = modules.filter(m => m.triggers.includes(name)).map(m => m.id);
       assert.ok(skills.has(name) ? c.resources.some(r => r.path === skills.get(name).entry) : own.some(m => c.contextProfile.selected.includes(m)), roleId + ' ' + name);
+      first(roleId, name, c, c.resources.map(r => r.path).filter(p => skills.get(name)?.entry === p || modules.some(m => m.triggers.includes(name) && m.resources.includes(p))));
       offered++;
     }
     for (const m of modules) if (!m.triggers.some(t => names.includes(t))) assert.ok(m.triggers.some(t => skills.has(t)), roleId + ' does not offer ' + m.id);
@@ -122,22 +138,22 @@ test('S4 the command on the rules card of a helper loads its role with exactly t
 });
 
 test('S5 a rule of the person reaches its role: at the start, with its operation or at its moment', {skip}, () => {
-  const file = path.join(root, 'package.json'), was = fs.readFileSync(file, 'utf8'), pkg = JSON.parse(was), op = 'delivery-dev-pr-verify', dir = '.cadence/custom/agents/senior-developer/';
+  const file = path.join(root, 'package.json'), was = fs.readFileSync(file, 'utf8'), pkg = JSON.parse(was), op = 'delivery-dev-pr-verify', dir = '.cadence/custom/rules/';
   const add = (name, bound, length = 40) => { fs.mkdirSync(path.dirname(path.join(root, dir + name)), {recursive: true}); fs.writeFileSync(path.join(root, dir + name), 'Rule.'.padEnd(length, 'x')); pkg.cadence.projectAdditions.push({path: dir + name, ...bound, required: true}); };
   const roleId = 'senior-developer', role = (...args) => { const r = gardener(root, ['role', roleId, ...args]); assert.strictEqual(r.status, 0, r.stdout.slice(0, 300)); return r.json; };
   const follow = line => role(...line.split(': ').at(-1).replace(PREFIX, '').split(' ').slice(2));
   try {
-    add('own-rules.md', {roleId}); add('own-rules/ask.md', {roleId, contexts: ['human.ask']}); add('own-rules/verify.md', {roleId, capabilityId: op}); add('other-role.md', {roleId: 'qa'});
+    add('always.md', {roleId}); add('ask.md', {roleId, contexts: ['human.ask']}); add('verify.md', {roleId, capabilityId: op}); add('other-role.md', {roleId: 'qa'});
     fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
     const one = role(), at = paths(one);
-    assert.strictEqual(at.indexOf(dir + 'own-rules.md'), 2, 'right after the two protections');
+    assert.strictEqual(at.indexOf(dir + 'always.md'), 1, 'right after the protections');
     assert.ok(at.some(p => p.endsWith('agents/senior-developer/core.md')), 'the role itself keeps its place in the first answer');
     assert.match(one.precedence, /where it differs from a package text, it applies, except/);
     const line = name => one.by_need.find(l => l.includes(dir + name));
-    assert.match(line('own-rules/ask.md'), /^before you ask anyone a question \(with the project's own rules: /);
-    assert.ok(paths(follow(line('own-rules/ask.md'))).includes(dir + 'own-rules/ask.md'));
-    assert.match(line('own-rules/verify.md'), /^for the operation delivery-dev-pr-verify /);
-    assert.ok(paths(follow(line('own-rules/verify.md'))).includes(dir + 'own-rules/verify.md'));
+    assert.match(line('ask.md'), /^before you ask anyone a question \(with the project's own rules: /);
+    assert.ok(paths(follow(line('ask.md'))).includes(dir + 'ask.md'));
+    assert.match(line('verify.md'), /^for the operation delivery-dev-pr-verify /);
+    assert.ok(paths(follow(line('verify.md'))).includes(dir + 'verify.md'));
     assert.ok(!JSON.stringify(one).includes('other-role.md'), 'a rule of another role stays there');
     const how = one.by_need.find(l => l.startsWith('when the person tells you how to work from now on'));
     assert.ok(paths(follow(how)).some(p => p.endsWith('own-rules.md')));

@@ -32,14 +32,14 @@ test('protections and the role come first; the next command is the first and the
   assert.deepStrictEqual([keys[0], keys.at(-1)], ['first', 'last']);
   assert.strictEqual(a.first, a.last);
   assert.match(a.first, /^Before you change anything, run: cmd role qa --from \d+ --of [0-9a-f]{12}$/);
-  assert.deepStrictEqual(a.resources.slice(0, 4).map(r => r.path.split('/').slice(-2).join('/')), ['instructions/assistant-core.md', 'g/role-boundary.md', 'qa/core.md', 'x/SKILL.md']);
+  assert.deepStrictEqual(a.resources.slice(0, 4).map(r => r.path.split('/').slice(-2).join('/')), ['g/role-boundary.md', 'qa/core.md', 'x/SKILL.md', 'instructions/assistant-core.md']);
   assert.strictEqual(parts[1].last, 'Before you say that it is done, run: cmd role qa --text finish');
 });
 
 test('a role whose own text has another path still reads it right after the protections', async () => {
   const {roleStart} = await lib(), v = await selected([text('library/old-role.md')]);
   v.role.entry = 'library/old-role.md';
-  assert.ok(roleStart(v, options({roleId: 'old-role'})).resources[2].path.endsWith('old-role.md'));
+  assert.ok(roleStart(v, options({roleId: 'old-role'})).resources[1].path.endsWith('old-role.md'));
 });
 
 test('a file that two modules select under two names is printed once', async () => {
@@ -79,7 +79,7 @@ test('every answer fits, also a small one, and a text longer than an answer arri
 // A helper may act on the first answer alone.
 test('the steps of the task stand in the first answer, or its first line says that they are missing and where they are', async () => {
   const {roleStart} = await lib(), module = text('agents/qa/modules/x.md', 1500);
-  for (const [length, whole] of [[8000, true], [15000, false], [40000, false]]) {
+  for (const [length, whole] of [[8000, true], [12000, true], [19000, false], [40000, false]]) {
     const parts = follow(roleStart, await selected([text('docs/policy.md', 5000), module, text('skills/qa/x/SKILL.md', length, {layer: 'task'})]), options()), [a] = parts;
     assert.strictEqual(a.resources.some(r => r.path.endsWith('SKILL.md')), whole, String(length));
     if (whole) assert.ok(a.resources.some(r => r.path.endsWith('modules/x.md')));
@@ -158,11 +158,11 @@ test('doctor names a rule for a role that the garden does not have, and one that
   const {additionWarnings} = await import('../lib/doctor.mjs'), root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'rules-'));
   t.after(() => fs.rmSync(root, {recursive: true, force: true}));
   const entry = (file, roleId, length = 10) => { fs.mkdirSync(path.dirname(path.join(root, file)), {recursive: true}); fs.writeFileSync(path.join(root, file), 'x'.repeat(length)); return {path: file, roleId, required: true}; };
-  const dir = '.cadence/custom/agents/', list = [entry(dir + 'gardener/own-rules.md', 'gardener'), entry(dir + 'mine/core.md', 'mine'), entry(dir + 'ghost/own-rules.md', 'ghost'), entry('long.md', 'interpreter', 9000)];
+  const dir = '.cadence/custom/', list = [entry(dir + 'rules/mine.md', 'gardener'), entry(dir + 'agents/mine/core.md', 'mine'), entry(dir + 'rules/ghost.md', 'ghost'), entry('long.md', 'interpreter', 9000)];
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'g', dependencies: {'@cadence-garden/gardener': '1.0.0'}, cadence: {projectAdditions: list}}));
   const found = additionWarnings(root);
   assert.strictEqual(found.length, 2, found.join('\n'));
-  assert.match(found[0], /ghost\/own-rules\.md .* is for role ghost, which this garden does not have, so nobody reads it\. Correct its roleId/);
+  assert.match(found[0], /rules\/ghost\.md .* is for role ghost, which this garden does not have, so nobody reads it\. Correct its roleId/);
   assert.match(found[1], /long\.md for role interpreter is long \(9000 bytes\)/);
 });
 
@@ -188,7 +188,7 @@ test('the real commands, in a garden without a process: role reads whole, and br
   const [marker, first, ...rest] = b.j.paste.split('\n');
   assert.strictEqual(marker, 'Cadence delegate: role=interpreter parent=hub operation=request.interpret');
   assert.strictEqual(first, 'Before your first action run: ' + b.j.command);
-  assert.deepStrictEqual(rest, []);
+  assert.deepStrictEqual(rest, ['Limit: one attempt for each step, and at most 3 rounds of review and correction. Another number in this request counts instead. A smaller limit of the project wins.']);
   assert.match(b.j.command, / role interpreter --operation request\.interpret$/);
   assert.strictEqual(run(b.j.command).j.role, 'interpreter');
   assert.strictEqual(run('role interpreter --operation no.such').j.ok, false);

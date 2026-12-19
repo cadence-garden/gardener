@@ -24,7 +24,7 @@
     "id": "interpreter",
     "definition": {
       "source": "cadence-garden/gardener",
-      "revision": "sha256:c45e9abee4b20c6d60bba10f7ae3fb808bf052d28336ff7492e05dd53694cbc4"
+      "revision": "sha256:d5aa296533b8957467f6b7b126c5206715f7a3491e17b7ef24171e5397bc1e5a"
     },
     "priorRevisions": []
   }

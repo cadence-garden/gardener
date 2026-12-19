@@ -40,7 +40,7 @@ function garden(t, additions) {
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'garden', private: true, dependencies: {'@cadence-garden/gardener': JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')).version}, cadence: {projectAdditions: additions}}));
   fs.writeFileSync(path.join(root, 'AGENTS.md'), '# Garden\n');
   for (const a of additions) if (a.path !== 'gone.md' && !a.path.startsWith('..')) fs.writeFileSync(path.join(root, a.path), 'Rule of ' + a.path + '\n');
-  return args => { const r = JSON.parse(spawnSync(process.execPath, [path.join(repo, 'bin', 'cadence-gardener.mjs'), ...args, '--full'], {cwd: root, encoding: 'utf8', maxBuffer: 1e8}).stdout); return {...r, own: (r.resources || []).filter(x => x.layer === 'project' && x.path !== 'AGENTS.md').map(x => x.path)}; };
+  return (args, how = ['--full']) => { const r = JSON.parse(spawnSync(process.execPath, [path.join(repo, 'bin', 'cadence-gardener.mjs'), ...args, ...how], {cwd: root, encoding: 'utf8', maxBuffer: 1e8}).stdout); return {...r, own: (r.resources || []).filter(x => x.layer === 'project' && x.path !== 'AGENTS.md').map(x => x.path)}; };
 }
 
 test("the Gardener's own roles get the project's files that apply to them, and no others", {skip: needBase}, t => {
@@ -58,7 +58,23 @@ test('a project file tied to a trigger loads when its module is asked for by ID,
   assert.deepStrictEqual(run(['conduct', '--contexts', 'work.start']).own, []);
 });
 
-test('a required project file that is missing stops the role with its name', {skip: needBase}, t => {
-  assert.match(garden(t, [{path: 'gone.md', required: true}])(['role', 'gardener']).error, /Missing required project addition: gone\.md/);
+test('a registered file that is missing stops nobody: the rest loads, and the first lines name it', {skip: needBase}, t => {
+  const run = garden(t, [{path: 'gone.md', required: true}, {path: 'all.md', required: true}]);
+  for (const args of [['role', 'gardener'], ['role', 'interpreter'], ['conduct', '--contexts', 'work.start']]) {
+    const r = run(args), short = run(args, []);
+    assert.deepStrictEqual([r.ok, r.own], [true, ['all.md']], args.join(' '));
+    for (const a of [r, short]) { assert.deepStrictEqual(a.missing_rules.files, ['gone.md']); assert.match(a.missing_rules.note, /restore the file or remove its entry/); }
+    assert.ok(Object.keys(short).indexOf('missing_rules') < 5, Object.keys(short).join(','));
+  }
+  assert.strictEqual(garden(t, [{path: 'gone.md', roleId: 'interpreter', required: true}])(['role', 'gardener']).missing_rules, undefined, 'a rule of another role');
   assert.deepStrictEqual(garden(t, [{path: 'gone.md'}])(['role', 'gardener']).own, []);
+  assert.match(garden(t, [{path: '../outside.md', required: true}])(['role', 'gardener']).error, /Missing required project addition/, 'a path outside the garden stays an error');
+});
+
+test('a rule of the person for the Gardener comes in conduct, right after the protections', {skip: needBase}, t => {
+  const run = garden(t, [{path: 'mine.md', roleId: 'gardener', required: true}, {path: 'other.md', roleId: 'interpreter', required: true}]), one = run(['conduct', '--contexts', 'request.receive,work.start'], []);
+  assert.deepStrictEqual(one.own, ['mine.md']);
+  assert.match(one.resources[1].path, /role-boundary\.md$/);
+  assert.strictEqual(one.resources[2].path, 'mine.md');
+  assert.deepStrictEqual(run(['role', 'gardener'], []).own, ['mine.md']);
 });

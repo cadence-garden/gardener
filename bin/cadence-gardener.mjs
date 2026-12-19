@@ -10,7 +10,7 @@ import {prepare,suggestDest} from '../lib/prepare.mjs';
 import {createGarden,spawnNpm} from '../lib/garden.mjs';
 import {bootstrap,discover,children,delegate,modeReceipt} from '../lib/project.mjs';
 import {projectMode} from '../lib/plant-package.mjs';
-import {loadSkills,roleOperations,loadTaskContext,loadInstalledContext,loadDelegateContext,projectAdditions} from '../lib/registry.mjs';
+import {loadSkills,roleOperations,loadTaskContext,loadInstalledContext,loadDelegateContext,projectAdditions,missingRules} from '../lib/registry.mjs';
 import {notLoaded,sameOperation} from '../lib/contextual-conduct.mjs';
 import {route,extensionIntent} from '../lib/route.mjs';
 import {outputPreflight} from '../lib/output-preflight.mjs';
@@ -35,7 +35,7 @@ import {addExtension,catalog as extensionCatalog} from '../lib/add-extension.mjs
 import {bridgeStatus,preflight,runBridge,PENDING_ACTION,PENDING_FILE,OLD_GARDENER,NEW_GARDENER} from '../lib/bridge.mjs';
 import {plantState,plantDrift} from '../lib/plant-state.mjs';
 import {effectivePreferences,gardenCopy,receivePreferences} from '../lib/preferences.mjs';
-import {delegateMarker,delegateTask,chooseRecipient,confirmQueued,recordEvent,relayAnswer,trackedState,rebuildState,forwardAreaHop,resumeOnStub,escalateToHuman,listOpenQuestionCards,clearHumanMark,closeQuestionCard,getQuestionCard,recordBreach,replacementTicket} from '../lib/assignment.mjs';
+import {delegateMarker,delegateTask,chooseRecipient,confirmQueued,recordEvent,relayAnswer,trackedState,rebuildState,forwardAreaHop,resumeOnStub,escalateToHuman,listOpenQuestionCards,clearHumanMark,closeQuestionCard,getQuestionCard,recordBreach,replacementTicket,limitLine} from '../lib/assignment.mjs';
 import {verifyResult,recordCommentLink,requestRevision,answerAcceptanceQuestion} from '../lib/acceptance.mjs';
 import {ownRoleIds,resolveGardenerRole,assistantBaseInstall,projectFiles,basePlant,readRoleMap} from '../lib/role.mjs';
 import {loadInstalledPlant} from '../lib/plant-package.mjs';
@@ -94,12 +94,13 @@ const withCaller=(root,roleId,load,show=(value)=>read(root,view(root,value,roleI
 const recordsRuns=root=>extensionModules(installedExtensions(root)).some(m=>m.triggers.includes('run.record'));
 // What a role reads at its start (lib/role-start.mjs). --full prints everything, for a program.
 const showRole=(root,roleId)=>value=>{
- if(flags.full===true)return out(value);
+ const missing=missingRules(root,roleId);
+ if(flags.full===true)return out({...value,...missing});
  const contexts=contextFlags().contexts??[],own=ownRoleIds().includes(roleId)?readRoleMap(roleId).map.modules.flatMap(m=>m.triggers):(value.contextProfile?.catalog||[]).filter(m=>m.id.startsWith(roleId+'.')).flatMap(m=>m.triggers);
  const named=typeof flags.skill==='string'||contexts.some(c=>own.includes(c)||c.startsWith(roleId+'.'));
  const role={...value,resources:[...value.resources,rulesText(root)]},additions=projectAdditions(root),operation=value.capability?.id;
  const rules=ownRules(additions,{roleId,contexts,operation,ownsOperation:id=>loadSkills(root).some(s=>s.name===id&&s.owner===roleId),files:wanted=>projectFiles(root,additions.map(({capabilityId,...a})=>capabilityId===operation?a:{...a,capabilityId}),{roleId,contexts:wanted})});
- const r=roleStart(role,{roleId,rules,bare:sameCommand(root,['--contexts','--operation','--skill']),contexts,operations:named?[]:ownRoleIds().includes(roleId)?[...new Set(own)]:roleOperations(root,roleId,value.contextProfile?.catalog),boundary:boundaryText(root),keep:recordsRuns(root)?['finish']:[],command:sameCommand(root),plain:sameCommand(root,['--contexts']),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
+ const r=roleStart(role,{roleId,rules,missing,bare:sameCommand(root,['--contexts','--operation','--skill']),contexts,operations:named?[]:ownRoleIds().includes(roleId)?[...new Set(own)]:roleOperations(root,roleId,value.contextProfile?.catalog),boundary:boundaryText(root),keep:recordsRuns(root)?['finish']:[],command:sameCommand(root),plain:sameCommand(root,['--contexts']),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
  out(r,r.ok?0:1);
 };
 // `--operation <id>` is the one form for the operation of a task: a Skill of the role is loaded
@@ -145,7 +146,7 @@ function brief(root,[roleId,...more]){
  const c=callerOf(root,roleId);if(c&&!c.ok)return out(c,1);
  const operation=typeof flags.operation==='string'?flags.operation:undefined,run=firstAction(root,roleId,operation);
  const marker=delegateMarker(roleId,typeof flags.parent==='string'?flags.parent:undefined)+markedOperation(operation);
- out({ok:true,paste:`${marker}\nBefore your first action run: ${run}`,command:run,writes:[],next:'Put paste at the top of the first message to the helper, then the Request card. It works the same for a new session and for a helper tool. In a message to a running session leave out the first line.'});
+ out({ok:true,paste:`${marker}\nBefore your first action run: ${run}\n${limitLine()}`,command:run,writes:[],next:'Put paste at the top of the first message to the helper, then the Request card. It works the same for a new session and for a helper tool. In a message to a running session leave out the first line.'});
 }
 // A new helper gets the command that loads its role with the ticket. A ticket whose `operation`
 // the role does not have goes back before anything is recorded.
@@ -154,7 +155,7 @@ function sendTicket(root){
  if(c&&!c.ok)return out({...c,requestId:ticket.requestId},1);
  let load=null;if(role)try{load=firstAction(root,role,ticket.operation);}catch(error){return out({ok:false,status:'returned-unexecuted',requestId:ticket.requestId,error:error.message,responsibility:'sender',writes:[]},1);}
  const r=delegateTask({project:root,ticket,testMode:executionModeState(),...(typeof flags.parent==='string'?{parent:selectedJson(root,flags.parent)}:{})});
- out({...r,...(load&&r.status==='pending-confirmation'?{delegateMarker:r.delegateMarker&&r.delegateMarker+markedOperation(ticket.operation),firstAction:`Before your first action run: ${load}`}:{}),...(c?.ok?{callerCheck:c.callerCheck}:{})},r.ok?0:1);
+ out({...r,...(load&&r.status==='pending-confirmation'?{delegateMarker:r.delegateMarker&&r.delegateMarker+markedOperation(ticket.operation),firstAction:`Before your first action run: ${load}`}:{}),...(r.status==='pending-confirmation'?{limit:limitLine(ticket.limit)}:{}),...(c?.ok?{callerCheck:c.callerCheck}:{})},r.ok?0:1);
 }
 function setup(root){
  const deployments=output(root,'.cadence/deployments');
@@ -279,7 +280,7 @@ try{
    const u=unattended(),x=executionModeState({root,unattended:u.active}),c=loadInstalledContext(root,contextFlags());
    if(flags.catalog!==undefined)return read(root,{ok:true,boundaries:BOUNDARIES,catalog:fullCatalog(c,flags.catalog)},{key:'catalog'});
    const bare=flags.contexts===undefined,missing=bare?[]:notLoaded(contextFlags().contexts,c.contextProfile.catalog,c.contextProfile.selected||[],(c.roleCatalog||[]).map(r=>r.id));
-   const value={identity:IDENTITY,...(x.active||u.active?{active_rules:activeRules(x,u)}:{}),boundaries:BOUNDARIES,route:ROUTE,...(x.active?{execution_mode:x}:{}),...(u.active?{unattended:u}:{}),...(bare?{next:CONDUCT_NEXT}:{...(missing.length?{not_loaded:missing}:{}),loaded:conductLoaded(c)}),ok:true,mode:modeReceipt(root,projectMode(root)),operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),...conductIndex(c),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)};
+   const value={identity:IDENTITY,...missingRules(root),...(x.active||u.active?{active_rules:activeRules(x,u)}:{}),boundaries:BOUNDARIES,route:ROUTE,...(x.active?{execution_mode:x}:{}),...(u.active?{unattended:u}:{}),...(bare?{next:CONDUCT_NEXT}:{...(missing.length?{not_loaded:missing}:{}),loaded:conductLoaded(c)}),ok:true,mode:modeReceipt(root,projectMode(root)),operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),...conductIndex(c),update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined}),bridge:bridgeStatus(root)};
    if(bare||flags.full===true)return read(root,value,{pointers:bare});
    // An assistant gets what it acts on; the status and receipt fields stay in --full, for programs.
    const {identity,active_rules,boundaries,route,execution_mode,unattended:night,not_loaded,update_check,bridge,gardenerOnly,operatingMode:mode}=value,gone=c.gardenerContext.unavailable;
@@ -287,8 +288,8 @@ try{
    // Texts of the project that belong to this moment, and not already to the start of work.
    const texts=contexts=>loadInstalledContext(root,{profile:'contextual',contexts}).resources.filter(x=>x.layer==='project'),mine=flags.text===undefined?[]:momentContexts(String(flags.text));
    const started=mine.length?new Set(texts(['request.receive','work.start']).map(x=>x.absolute)):null,own=[...(flags.text==='preferences'?[rulesText(root)]:[]),...(started?texts(mine).filter(x=>!started.has(x.absolute)):[])];
-   const r=conductStart(value,{head:{identity:{identity,...(active_rules?{active_rules}:{})},rest:{boundaries,route,...(execution_mode?{execution_mode}:{}),...(u.active?{unattended:night}:{}),...(mode.fallback||mode.active!=='accountable'?{operatingMode:mode}:{}),...(not_loaded?{not_loaded}:{}),...(gone?.length?{gardenerContext:{unavailable:gone,unavailableReason:c.gardenerContext.unavailableReason}}:{}),...(gardenerOnly?{gardenerOnly}:{}),...(update_check?.prompt?{update_check}:{}),...(bridge?.next?{bridge}:{})}},
-    asked:sameOperation(contextFlags().contexts,[...c.gardenerContext.catalog,...c.contextProfile.catalog]),boundary:boundaryText(root),own,keep:records?['finish']:[],run:sameCommand(root,['--contexts']),command:sameCommand(root),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
+   const r=conductStart(value,{head:{identity:{identity,...(active_rules?{active_rules}:{})},rest:{...missingRules(root),boundaries,route,...(execution_mode?{execution_mode}:{}),...(u.active?{unattended:night}:{}),...(mode.fallback||mode.active!=='accountable'?{operatingMode:mode}:{}),...(not_loaded?{not_loaded}:{}),...(gone?.length?{gardenerContext:{unavailable:gone,unavailableReason:c.gardenerContext.unavailableReason}}:{}),...(gardenerOnly?{gardenerOnly}:{}),...(update_check?.prompt?{update_check}:{}),...(bridge?.next?{bridge}:{})}},
+    asked:sameOperation(contextFlags().contexts,[...c.gardenerContext.catalog,...c.contextProfile.catalog]),boundary:boundaryText(root),own,rules:new Set(projectAdditions(root).map(a=>a.path).filter(p=>p!=='AGENTS.md')),keep:records?['finish']:[],run:sameCommand(root,['--contexts']),command:sameCommand(root),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
    return out(r,r.ok?0:1);
   })();
   // Migration: move this garden to @cadence-garden/gardener (lib/bridge.mjs).

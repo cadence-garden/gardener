@@ -67,10 +67,13 @@ Every message to a delegate is a card (Assistant Base communication contract,
 
 1. **The brief.** Its first line is the `delegateMarker` that `delegate-task` returns
    (`Cadence delegate: role=<role> parent=<gardener>`). Its second line is the `firstAction`
-   that `delegate-task` returns for an installed role: the command that loads it. Then comes a
+   that `delegate-task` returns for an installed role: the command that loads it. Its third
+   line is the `limit` that `delegate-task` returns: one attempt for each step, and at most 3
+   rounds of review and correction. For other numbers put `limit` into the ticket, in words;
+   the line then says that. A smaller limit of the project always wins. Then comes a
    `## Request card` table with From → to, Request, Reply required and Callback. For a helper
-   without a ticket, `npm run gardener -- brief <role> --operation <id>` returns both lines.
-   A message to a session that already works carries the command without the marker.
+   without a ticket, `npm run gardener -- brief <role> --operation <id>` returns the three
+   lines. A message to a session that already works carries them without the marker.
 2. **The Callback.** When a reply is required, attach the Callback
    (`# Callback: resume <you>`, from the Assistant Base `cadence-patterns/templates/callback-ticket.md`)
    with Return to, On arrival run and With this context filled. The delegate fills Result,

@@ -61,7 +61,7 @@ test('every heading that the map names exists in the installed text', {skip: nee
 test('the protections come first, and the answer ends with the checks at the end of the work', {skip: needBase}, t => {
   const run = runner(garden(t)), one = run(START);
   assert.ok(one.s.length <= 24001, `${one.s.length} characters`);
-  assert.deepStrictEqual(one.j.resources.slice(0, 3).map(base), ['assistant-core.md', 'role-boundary.md', 'core.md']);
+  assert.deepStrictEqual(one.j.resources.filter(r => r.layer !== 'project').slice(0, 3).map(base), ['assistant-core.md', 'role-boundary.md', 'core.md']);
   assert.deepStrictEqual([Object.keys(one.j)[0], Object.keys(one.j).at(-1)], ['identity', 'last']);
   assert.strictEqual(one.j.last, 'Before you ask anyone a question, run: npm run gardener -- conduct --text questions. Before you say that it is done, run: npm run gardener -- conduct --text finish');
   const here = one.j.resources.map(r => r.content).join('\n');

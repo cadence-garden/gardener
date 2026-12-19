@@ -310,11 +310,13 @@ custom assistants into the folder. None of them ever overwrites a file of yours.
 
 ## Your own rules for an assistant
 
-Tell an assistant how it shall work from now on. It stores your rule in
-`.cadence/custom/agents/<role id>/own-rules.md` and registers the file in `package.json`. From
-then on the rule comes at the start of that assistant, right after the protections, or with the
-operation or at the moment you named. Where your rule differs from a text of a package, your
-rule applies; it cannot switch off a protection. `doctor` warns when a rule is for a role that
+Tell an assistant how it shall work from now on. It stores your rule under
+`.cadence/custom/rules/` and registers the file in `package.json`. From then on the rule comes
+at the start of that assistant, right after the protections, or with the operation or at the
+moment you named. Where your rule differs from a text of a package, your rule applies; it
+cannot switch off a protection. The file belongs to the project: everybody who works in it can
+read it, so it holds no password and nothing private. When a registered file is missing, the
+assistant says so and works with the rest. `doctor` also warns when a rule is for a role that
 the garden does not have, or when its file is too long for the first answer.
 
 ## Not included
