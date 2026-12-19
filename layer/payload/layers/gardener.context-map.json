@@ -98,8 +98,12 @@
     "id": "gardener",
     "definition": {
       "source": "cadence-garden/gardener",
-      "revision": "sha256:e5ede1f404ebbf37befd8e36491f30bd91d5763152f81822160495eb24195ed9"
+      "revision": "sha256:2284cfd2718bdf884ee0477417ead763f2a9ea59a703d64df89cd7de6559dd31"
     },
-    "priorRevisions": []
+    "priorRevisions": [
+      {
+        "revision": "sha256:e5ede1f404ebbf37befd8e36491f30bd91d5763152f81822160495eb24195ed9"
+      }
+    ]
   }
 }

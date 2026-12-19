@@ -40,7 +40,7 @@ substantive task effects; `agent.delegate` before dispatch (`task.delegate`,
 `task.track` for Gardener handoffs); `work.accept` before accepting a result;
 `run.record` before recording; `flow.execute` before flow effects or specialist
 dispatch; `consumer.setup` for installation; `artifact.design` before choosing output layout; `document.author` for human
-documents; `behavior.correct` for requested behavior corrections. Follow catalog
+documents; `behavior.correct` when an assistant behaved wrongly or must behave differently. Follow catalog
 triggers for other operations. Combine all applicable contexts, including an
 explicit skill's; a narrow greeting loads none.
 
