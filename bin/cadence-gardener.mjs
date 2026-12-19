@@ -30,7 +30,7 @@ import {checkCaller} from '../lib/callers.mjs';
 import {BOUNDARIES,ROUTE,activeRules,conductIndex,fullCatalog} from '../lib/conduct-view.mjs';
 import {answerLimit,readable,textsFirst} from '../lib/readable.mjs';
 import {boundaryText,roleStart} from '../lib/role-start.mjs';
-import {conductStart,groupContexts} from '../lib/conduct-start.mjs';
+import {conductStart,groupContexts,momentContexts} from '../lib/conduct-start.mjs';
 import {addExtension,catalog as extensionCatalog} from '../lib/add-extension.mjs';
 import {bridgeStatus,preflight,runBridge,PENDING_ACTION,PENDING_FILE,OLD_GARDENER,NEW_GARDENER} from '../lib/bridge.mjs';
 import {plantState,plantDrift} from '../lib/plant-state.mjs';
@@ -282,8 +282,11 @@ try{
    // An assistant gets what it acts on; the status and receipt fields stay in --full, for programs.
    const {identity,active_rules,boundaries,route,execution_mode,unattended:night,not_loaded,update_check,bridge,gardenerOnly}=value,gone=c.gardenerContext.unavailable;
    const records=recordsRuns(root);
+   // Texts of the project that belong to this moment, and not already to the start of work.
+   const texts=contexts=>loadInstalledContext(root,{profile:'contextual',contexts}).resources.filter(x=>x.layer==='project'),mine=flags.text===undefined?[]:momentContexts(String(flags.text));
+   const started=mine.length?new Set(texts(['request.receive','work.start']).map(x=>x.absolute)):null,own=started?texts(mine).filter(x=>!started.has(x.absolute)):[];
    const r=conductStart(value,{head:{identity:{identity,...(active_rules?{active_rules}:{})},rest:{boundaries,route,...(execution_mode?{execution_mode}:{}),...(u.active?{unattended:night}:{}),...(not_loaded?{not_loaded}:{}),...(gone?.length?{gardenerContext:{unavailable:gone,unavailableReason:c.gardenerContext.unavailableReason}}:{}),...(gardenerOnly?{gardenerOnly}:{}),...(update_check?.prompt?{update_check}:{}),...(bridge?.next?{bridge}:{})}},
-    asked:sameOperation(contextFlags().contexts,[...c.gardenerContext.catalog,...c.contextProfile.catalog]),boundary:boundaryText(root),keep:records?['finish','run-log']:[],run:commandPrefix(root)+'conduct',command:sameCommand(root),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
+    asked:sameOperation(contextFlags().contexts,[...c.gardenerContext.catalog,...c.contextProfile.catalog]),boundary:boundaryText(root),own,keep:records?['finish','run-log']:[],run:commandPrefix(root)+'conduct',command:sameCommand(root),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
    return out(r,r.ok?0:1);
   })();
   // Migration: move this garden to @cadence-garden/gardener (lib/bridge.mjs).

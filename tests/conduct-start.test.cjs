@@ -100,6 +100,17 @@ test('an unknown group and changed texts are errors that name the way on', {skip
   assert.match(wrong.j.error, /Start again: npm run gardener -- conduct --contexts work\.start$/);
 });
 
+test('a text of the project for a later moment comes with that moment', {skip: needBase}, t => {
+  const root = garden(t), file = path.join(root, 'package.json'), pkg = JSON.parse(fs.readFileSync(file, 'utf8')), run = runner(root);
+  fs.writeFileSync(path.join(root, 'docs', 'asking.md'), '# How we ask\n');
+  pkg.cadence.projectAdditions.push({path: 'docs/asking.md', contexts: ['questions'], required: true});
+  fs.writeFileSync(file, JSON.stringify(pkg));
+  assert.ok(!JSON.stringify(run(START).j).includes('asking.md'));
+  const asked = run(['conduct', '--text', 'questions']).j;
+  assert.ok(asked.resources.some(r => r.path === 'docs/asking.md' && r.content === '# How we ask\n'));
+  assert.ok(!JSON.stringify(asked).includes('policy.md'), 'a text of the start is not repeated');
+});
+
 // Bridge 0.6.14 (lib/bridge.mjs, confirm) makes exactly this call and reads ok, error,
 // resources[].path and mode.plant.
 test('conduct --full keeps what the migration bridge reads', {skip: needBase}, t => {
