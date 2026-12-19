@@ -44,7 +44,8 @@ Package updates never change these files.
 ## How it is written
 
 If the project has a package that writes assistants, use it: it makes the files from
-`definition.md`. Otherwise write them yourself in the form above.
+`definition.md`. From then on change only `definition.md` and make the files again, never
+the made files. Otherwise write them yourself in the form above.
 
 1. Write `definition.md` with the need, the person's words and what it must never do.
    Show the person the responsibility and the operations in two or three sentences.

@@ -112,6 +112,8 @@ test('C7 the ID of an installed role is refused, and a broken one stops nobody e
   assert.match(v.not_used, new RegExp(`^\\.cadence/custom/agents/${taken} is not used: ${taken} is an installed role\\.`));
   assert.ok(!JSON.stringify(v).includes('WRONG'));
   for (const command of ['role', 'brief', 'delegate-context']) assert.match(refused(root, [command, 'half']), /agents\/half is not an assistant yet: it has no context-map\.json/);
+  write(root, '.cadence/custom/agents/half/definition.md', 'A gardener for the balcony.');
+  for (const command of ['role', 'brief', 'delegate-context']) assert.match(refused(root, [command, 'half']), /agents\/half is described but not built yet/);
   assert.match(refused(root, ['role', 'lost', '--operation', 'lost.find']), /agents\/lost\/modules\/lost-find\.md is unavailable/);
   const all = ok(root, ['roles']);
   assert.ok(!all.project_assistants.some(a => a.id === taken) && all.not_used.length === 2);
