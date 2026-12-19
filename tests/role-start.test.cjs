@@ -187,7 +187,7 @@ test('the real commands, in a garden without a process: role reads whole, and br
   assert.deepStrictEqual([b.code, b.j.writes], [0, []]);
   const [marker, first, ...rest] = b.j.paste.split('\n');
   assert.strictEqual(marker, 'Cadence delegate: role=interpreter parent=hub operation=request.interpret');
-  assert.strictEqual(first, 'Before your first action run: ' + b.j.command);
+  assert.strictEqual(first, 'Before your first action run: ' + b.j.command + ' (in test mode too: it only prints text and changes nothing)');
   assert.deepStrictEqual(rest, ['Limit: one attempt for each step, and at most 3 rounds of review and correction. Another number in this request counts instead. A smaller limit of the project wins.']);
   assert.match(b.j.command, / role interpreter --operation request\.interpret$/);
   assert.strictEqual(run(b.j.command).j.role, 'interpreter');

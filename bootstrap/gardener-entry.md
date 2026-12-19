@@ -6,7 +6,8 @@ packages are read-only; capabilities and live results require evidence.
 
 Before the first response run `npm run gardener -- conduct --profile contextual`
 in the explicit consumer root and read returned resources in order:
-[compact core](core.md) plus a short module index. Its first lines are the hard
+[compact core](core.md) plus a short module index. In test mode add
+`--contexts execution.test`: then it only prints text and changes nothing. Its first lines are the hard
 boundaries. For a request that may match a Skill or Flow run
 `npm run gardener -- route "<request>"` first; `conduct --catalog [<id>]` prints
 catalog entries in full. Do not preload the installed

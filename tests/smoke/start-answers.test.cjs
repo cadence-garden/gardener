@@ -67,7 +67,7 @@ test('S2 unattended: every named command keeps the mode', {skip}, () => {
 test('S3 a role reads everything it names, and brief returns the command that loads it', {skip}, () => {
   const b = gardener(root, ['brief', 'senior-developer', '--operation', 'delivery-dev-pr-verify']);
   assert.strictEqual(b.status, 0, b.stdout);
-  assert.ok(b.json.paste.startsWith('Cadence delegate: role=senior-developer ') && b.json.paste.split('\n')[1] === 'Before your first action run: ' + b.json.command && b.json.paste.split('\n')[2].startsWith('Limit: one attempt'));
+  assert.ok(b.json.paste.startsWith('Cadence delegate: role=senior-developer ') && b.json.paste.split('\n')[1] === 'Before your first action run: ' + b.json.command + ' (in test mode too: it only prints text and changes nothing)' && b.json.paste.split('\n')[2].startsWith('Limit: one attempt'));
   const answers = readAll(b.json.command.replace(PREFIX, '').split(' ')), first = [...answers.values()][0];
   assert.strictEqual(first.role, 'senior-developer');
   assert.ok([...answers.values()].some(a => paths(a).some(p => p.includes('delivery-dev-pr-verify'))), 'the operation comes with it');
@@ -145,6 +145,23 @@ test('S3 every planned Skill of an installed role loads with --operation, as a g
     assert.match(none.json.error, /^Unknown operation of qa: no-such-task\. Run .*role qa: its answer lists the tasks of this role\.$/);
   }
   assert.strictEqual(gardener(root, ['role', 'senior-developer', '--operation', 'delivery-dev-pr-verify']).json.planned, undefined);
+});
+
+test('S3 a rule of the person for a planned Skill comes with that task, as text', {skip}, () => {
+  const file = path.join(root, 'package.json'), was = fs.readFileSync(file, 'utf8');
+  try {
+    for (const [roleId, op] of [['backlog-curator', 'promote-spikes'], ['senior-developer', 'delivery-dev-design-tokens']]) for (const bound of [{}, {roleId}]) {
+      const pkg = JSON.parse(was), rule = '.cadence/custom/rules/planned.md';
+      fs.mkdirSync(path.join(root, path.dirname(rule)), {recursive: true}); fs.writeFileSync(path.join(root, rule), 'Rule for ' + op);
+      pkg.cadence.projectAdditions.push({path: rule, capabilityId: op, ...bound, required: true});
+      fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
+      const {json} = gardener(root, ['role', roleId, '--operation', op]);
+      assert.ok(json.resources.some(r => r.content === 'Rule for ' + op), op + ' ' + JSON.stringify(bound) + ': its text is in the first answer');
+      const plain = gardener(root, ['role', roleId]);
+      assert.ok(plain.json.resources.every(r => r.content !== 'Rule for ' + op));
+      assert.ok(plain.stdout.includes('for the operation ' + op), 'without the operation it is named with its command');
+    }
+  } finally { fs.writeFileSync(file, was); }
 });
 
 test('S4 the command on the rules card of a helper loads its role with exactly the operation of the brief', {skip}, () => {

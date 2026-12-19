@@ -295,7 +295,7 @@ test('the role command on the card works from a writer folder, without the npm s
   assert.strictEqual(gardener(garden, ['hooks', 'install', '--yes']).status, 0);
   const input = {session_id: 'writer-card', hook_event_name: 'UserPromptSubmit', prompt: 'Cadence delegate: role=gardener parent=top\nwork'};
   const r = spawnSync(process.execPath, [path.join(garden, 'node_modules/@cadence-garden/assistant-base/hooks/rules-card.cjs'), '--garden', '../..'], {input: JSON.stringify(input), encoding: 'utf8', env: cleanEnv({CLAUDE_PROJECT_DIR: writer})});
-  const [, folder, command] = /run in (.+?): (.+?) \(and then every command/.exec(JSON.parse(r.stdout).hookSpecificOutput.additionalContext);
+  const [, folder, command] = /run in (.+?): (.+?) \(in test mode too: it only prints text and changes nothing; and then every command/.exec(JSON.parse(r.stdout).hookSpecificOutput.additionalContext);
   // As the helper does it: from its own folder, in one call.
   const out = spawnSync(`cd "${folder}" && ${command}`, {cwd: writer, shell: true, encoding: 'utf8', env: cleanEnv()});
   assert.strictEqual(out.status, 0, out.stdout + out.stderr);
