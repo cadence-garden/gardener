@@ -140,6 +140,7 @@ test('the registered role command lists the installed roles; a list from before 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'role-list-')), file = path.join(root, '.cadence', 'hooks', 'config.json'), record = path.join(root, '.cadence', 'hooks', 'installed.json');
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'g', private: true, dependencies: {'@cadence-garden/gardener': '1.0.0'}}));
   const read = f => JSON.parse(fs.readFileSync(f, 'utf8')), save = (f, v) => fs.writeFileSync(f, JSON.stringify(v));
+  const lock = path.join(root, 'node_modules', '.package-lock.json'); fs.mkdirSync(path.dirname(lock), {recursive: true}); save(lock, {packages: {}});
   refreshRoleCommand(root); assert.ok(!fs.existsSync(file), 'nothing is registered without the hooks');
   gardenerHooks(root, {action: 'install', yes: true});
   const now = read(file).roleCommand;
@@ -148,6 +149,13 @@ test('the registered role command lists the installed roles; a list from before 
   setHookConfig({project: root, layer: 'gardener', key: 'roleCommand', value: {command: now.command, roles: []}});
   assert.strictEqual(gardenerHooks(root).roleCommand.state, 'stale');
   refreshRoleCommand(root); assert.deepStrictEqual(read(file).roleCommand, now);
+  // An install that leaves the roles as they are is no finding; the next refresh takes its fingerprints.
+  save(lock, {packages: {'node_modules/x': {version: '1.0.0'}}});
+  assert.strictEqual(gardenerHooks(root).roleCommand.state, 'ok');
+  refreshRoleCommand(root); assert.notDeepStrictEqual(read(file).roleCommand.rolesFrom, now.rolesFrom); assert.deepStrictEqual(read(file).roleCommand.roles, now.roles);
+  // Linked packages can change without an install: no list, so every helper gets the command.
+  save(lock, {packages: {'node_modules/x': {link: true}}});
+  refreshRoleCommand(root); assert.deepStrictEqual(Object.keys(read(file).roleCommand).sort(), ['command', 'layer']);
   // An edited key, and one of another layer, are left alone.
   for (const change of [{command: 'mine'}, {layer: 'plant'}]) {
     save(file, {...read(file), roleCommand: {...now, ...change}});

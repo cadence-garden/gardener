@@ -200,8 +200,9 @@ npx cadence-gardener hooks config show     # writer, waivers in force, ignored e
   start, after compaction and as one short line each turn, so the Gardener answers as the
   Gardener. Delegates get their own identity in their rules card instead.
 - **A helper's role.** The same step registers, as `roleCommand`, the command that loads a role. A
-  helper's rules card then names it, when the helper's role is installed. After you add a process
-  package, the next `bootstrap` brings the list of roles up to date. Your own lines under `rulesCard` are not changed; to use
+  helper's rules card then names it, when the helper's role is installed. After any
+  install, every helper gets the command until the next `bootstrap` has brought the list of roles up
+  to date, so a new role never misses it. Your own lines under `rulesCard` are not changed; to use
   another command, set `rulesCard.roleCommand` (`false` leaves the command out).
 - **Doctor.** `doctor --project .` reports each layer's hook sets under that layer, with a
   warning when one is missing, changed or registered for an older version.

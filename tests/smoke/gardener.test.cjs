@@ -6,7 +6,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const {skip, buildGarden, effects, snapshot, changed, gardener, spec, copies} = require('./support.cjs');
+const {spawnSync} = require('node:child_process');
+const {skip, buildGarden, effects, snapshot, changed, gardener, spec, copies, tarball, install, cleanEnv} = require('./support.cjs');
 
 let root;
 test.before(() => { if (!skip) root = buildGarden(); });
@@ -263,4 +264,27 @@ test('G8 intake as code: no read, no card; the handoff answers itself; two findi
   assert.deepStrictEqual([successor.ok, successor.ticket.intakeRule, successor.ticket.handoff], [true, 'Cards answerable from the handoff are rejected automatically and counted; repeated rejections replace the session.', handoff], JSON.stringify(successor));
   assert.doesNotMatch(JSON.stringify(successor.ticket), /predecessor|transcript/i, 'no story about a predecessor');
   assert.deepStrictEqual(fx.all(), [], 'no git, gh or npm');
+});
+
+test('a process package added after the hooks: a helper of one of its roles gets the role command at once', {skip}, () => {
+  const garden = buildGarden(), pkgFile = path.join(garden, 'package.json'), config = () => JSON.parse(fs.readFileSync(path.join(garden, '.cadence/hooks/config.json'), 'utf8')).roleCommand;
+  fs.writeFileSync(path.join(garden, 'AGENTS.md'), '# Garden\n\nThis project is a garden.\n');
+  let n = 0;
+  const named = role => {
+    const input = {session_id: 'card-' + (++n), hook_event_name: 'UserPromptSubmit', prompt: `Cadence delegate: role=${role} parent=gardener\nwork`};
+    const r = spawnSync(process.execPath, [path.join(garden, 'node_modules/@cadence-garden/assistant-base/hooks/rules-card.cjs')], {input: JSON.stringify(input), encoding: 'utf8', env: cleanEnv({CLAUDE_PROJECT_DIR: garden})});
+    return JSON.parse(r.stdout).hookSpecificOutput.additionalContext.includes(`cadence-gardener role ${role} (`);
+  };
+  assert.strictEqual(gardener(garden, ['hooks', 'install', '--yes']).status, 0);
+  assert.deepStrictEqual([named('gardener'), named('helper-1'), named('senior-developer')], [true, false, false], 'before: only the installed roles');
+  const pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8'));
+  pkg.dependencies['@cadence-garden/agentic-scrum'] = tarball('agentic-scrum'); pkg.overrides['@cadence-garden/scrum-core'] = tarball('scrum-core');
+  fs.writeFileSync(pkgFile, JSON.stringify(pkg, null, 2) + '\n'); install(garden);
+  assert.ok(!config().roles.includes('senior-developer'), 'the registered list is still the old one');
+  assert.strictEqual(named('senior-developer'), true, 'the added role gets its command before any bootstrap');
+  assert.strictEqual(gardener(garden, ['role', 'senior-developer']).status, 0, 'and the command works');
+  assert.strictEqual(gardener(garden, ['hooks', 'status']).json.roleCommand.state, 'stale');
+  const boot = gardener(garden, ['bootstrap', '--runtimes', 'claude']); assert.strictEqual(boot.status, 0, boot.stdout + boot.stderr);
+  assert.ok(config().roles.includes('senior-developer'), 'the next bootstrap brings the list up to date');
+  assert.deepStrictEqual([named('senior-developer'), named('helper-1')], [true, false]);
 });
