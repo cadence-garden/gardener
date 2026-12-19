@@ -6,7 +6,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const {skip, buildGarden, effects, snapshot, changed, gardener, spec, copies} = require('./support.cjs');
+const {spawnSync} = require('node:child_process');
+const {skip, buildGarden, effects, snapshot, changed, gardener, spec, copies, tarball, install, cleanEnv} = require('./support.cjs');
 
 let root;
 test.before(() => { if (!skip) root = buildGarden(); });
@@ -51,7 +52,8 @@ test('G1 a Gardener-only garden talks: conduct and the Gardener role work with n
   assert.deepStrictEqual(c.unattended, {active: false});
   const night = run(['conduct'], {env: fx.env, extra: {CADENCE_UNATTENDED: '1', CADENCE_RUN_ID: 'only-night'}}).json;
   assert.deepStrictEqual([night.ok, night.unattended.active, night.unattended.runId], [true, true, 'only-night']);
-  assert.deepStrictEqual(Object.keys(night).slice(0, 2), ['identity', 'unattended'], 'an active unattended rule comes right after the identity');
+  assert.deepStrictEqual(Object.keys(night).slice(0, 5), ['identity', 'active_rules', 'boundaries', 'route', 'unattended'], 'an active unattended rule comes right after the identity, its details after the boundaries');
+  assert.match(night.active_rules.join(' '), /^Unattended run: never ask the user/);
   const role = run(['role', 'gardener']).json;
   assert.deepStrictEqual([role.ok, role.role], [true, 'gardener']);
   const po = run(['role', 'product-owner']).json;
@@ -64,7 +66,8 @@ test('T1 test mode: conduct reports it right after the identity; delegate-task r
   const fx = effects(), testEnv = {CADENCE_EXECUTION_MODE: 'test', CADENCE_TEST_RUN: 't1-run'};
   const c = run(['conduct'], {env: fx.env, extra: testEnv}).json;
   assert.strictEqual(c.ok, true, JSON.stringify(c).slice(0, 400));
-  assert.deepStrictEqual(Object.keys(c).slice(0, 2), ['identity', 'execution_mode'], 'an active test mode comes right after the identity');
+  assert.deepStrictEqual(Object.keys(c).slice(0, 5), ['identity', 'active_rules', 'boundaries', 'route', 'execution_mode'], 'an active test mode comes right after the identity, its details after the boundaries');
+  assert.match(c.active_rules.join(' '), /^Test mode: make no writes/);
   assert.deepStrictEqual([c.execution_mode.mode, c.execution_mode.runId, c.execution_mode.module, c.execution_mode.trigger], ['test', 't1-run', 'base-assistant.test-mode', 'execution.test']);
   assert.match(c.execution_mode.rule, /Route by reading only/);
   assert.strictEqual(c.execution_mode.load, 'cadence-gardener role <your role id> --contexts execution.test');
@@ -75,7 +78,8 @@ test('T1 test mode: conduct reports it right after the identity; delegate-task r
   assert.strictEqual(loaded.json.ok, true, loaded.stdout.slice(0, 300));
   assert.match(loaded.stdout, /Base Assistant \u00b7 Test mode|test-mode\.md/, 'the role command resolves the Base test-mode module');
   const both = run(['conduct'], {env: fx.env, extra: {...testEnv, CADENCE_UNATTENDED: '1', CADENCE_RUN_ID: 't1-night'}}).json;
-  assert.deepStrictEqual(Object.keys(both).slice(0, 3), ['identity', 'execution_mode', 'unattended']);
+  assert.deepStrictEqual(Object.keys(both).slice(0, 6), ['identity', 'active_rules', 'boundaries', 'route', 'execution_mode', 'unattended']);
+  assert.strictEqual(both.active_rules.length, 2);
   assert.strictEqual(run(['conduct'], {env: fx.env}).json.execution_mode, undefined, 'outside test mode conduct carries no execution_mode block');
   const noRun = run(['conduct'], {env: fx.env, extra: {CADENCE_EXECUTION_MODE: 'test'}}).json;
   assert.match(noRun.execution_mode.blocked, /CADENCE_TEST_RUN is missing/);
@@ -260,4 +264,40 @@ test('G8 intake as code: no read, no card; the handoff answers itself; two findi
   assert.deepStrictEqual([successor.ok, successor.ticket.intakeRule, successor.ticket.handoff], [true, 'Cards answerable from the handoff are rejected automatically and counted; repeated rejections replace the session.', handoff], JSON.stringify(successor));
   assert.doesNotMatch(JSON.stringify(successor.ticket), /predecessor|transcript/i, 'no story about a predecessor');
   assert.deepStrictEqual(fx.all(), [], 'no git, gh or npm');
+});
+
+test('a process package added after the hooks: a helper of one of its roles gets the role command at once', {skip}, () => {
+  const garden = buildGarden(), pkgFile = path.join(garden, 'package.json'), config = () => JSON.parse(fs.readFileSync(path.join(garden, '.cadence/hooks/config.json'), 'utf8')).roleCommand;
+  fs.writeFileSync(path.join(garden, 'AGENTS.md'), '# Garden\n\nThis project is a garden.\n');
+  let n = 0;
+  const named = role => {
+    const input = {session_id: 'card-' + (++n), hook_event_name: 'UserPromptSubmit', prompt: `Cadence delegate: role=${role} parent=gardener\nwork`};
+    const r = spawnSync(process.execPath, [path.join(garden, 'node_modules/@cadence-garden/assistant-base/hooks/rules-card.cjs')], {input: JSON.stringify(input), encoding: 'utf8', env: cleanEnv({CLAUDE_PROJECT_DIR: garden})});
+    return JSON.parse(r.stdout).hookSpecificOutput.additionalContext.includes(`cadence-gardener role ${role} (`);
+  };
+  assert.strictEqual(gardener(garden, ['hooks', 'install', '--yes']).status, 0);
+  assert.deepStrictEqual([named('gardener'), named('helper-1'), named('senior-developer')], [true, false, false], 'before: only the installed roles');
+  const pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8'));
+  pkg.dependencies['@cadence-garden/agentic-scrum'] = tarball('agentic-scrum'); pkg.overrides['@cadence-garden/scrum-core'] = tarball('scrum-core');
+  fs.writeFileSync(pkgFile, JSON.stringify(pkg, null, 2) + '\n'); install(garden);
+  assert.ok(!config().roles.includes('senior-developer'), 'the registered list is still the old one');
+  assert.strictEqual(named('senior-developer'), true, 'the added role gets its command before any bootstrap');
+  assert.strictEqual(gardener(garden, ['role', 'senior-developer']).status, 0, 'and the command works');
+  assert.strictEqual(gardener(garden, ['hooks', 'status']).json.roleCommand.state, 'stale');
+  const boot = gardener(garden, ['bootstrap', '--runtimes', 'claude']); assert.strictEqual(boot.status, 0, boot.stdout + boot.stderr);
+  assert.ok(config().roles.includes('senior-developer'), 'the next bootstrap brings the list up to date');
+  assert.deepStrictEqual([named('senior-developer'), named('helper-1')], [true, false]);
+});
+
+test('the role command on the card works from a writer folder, without the npm script and with a package.json there', {skip}, () => {
+  const garden = buildGarden(), writer = path.join(garden, 'workspaces', 'writer');
+  fs.mkdirSync(writer, {recursive: true}); fs.writeFileSync(path.join(writer, 'package.json'), '{"name":"writer","private":true}\n');
+  assert.strictEqual(gardener(garden, ['hooks', 'install', '--yes']).status, 0);
+  const input = {session_id: 'writer-card', hook_event_name: 'UserPromptSubmit', prompt: 'Cadence delegate: role=gardener parent=top\nwork'};
+  const r = spawnSync(process.execPath, [path.join(garden, 'node_modules/@cadence-garden/assistant-base/hooks/rules-card.cjs'), '--garden', '../..'], {input: JSON.stringify(input), encoding: 'utf8', env: cleanEnv({CLAUDE_PROJECT_DIR: writer})});
+  const [, folder, command] = /run in (.+?): (.+?) \(in test mode too: it only prints text and changes nothing; and then every command/.exec(JSON.parse(r.stdout).hookSpecificOutput.additionalContext);
+  // As the helper does it: from its own folder, in one call.
+  const out = spawnSync(`cd "${folder}" && ${command}`, {cwd: writer, shell: true, encoding: 'utf8', env: cleanEnv()});
+  assert.strictEqual(out.status, 0, out.stdout + out.stderr);
+  assert.ok(!/"ok":false/.test(out.stdout), out.stdout.slice(0, 300));
 });
