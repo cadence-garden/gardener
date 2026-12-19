@@ -29,14 +29,13 @@ configuration locations without reading or copying secret values. A retired
 workspace import is a separate explicitly selected operation, not garden creation.
 
 Apply the [project directory boundary](../../references/directory-boundary.md).
-Propose a concrete destination from already authorized, known scope when the user
-has not supplied one. Obtain the user's approval of that location before creation
-or installation; do not require the human to invent a path already grounded in
-that scope. Do not search siblings or expand filesystem access to choose it.
+When the user asked for a garden and named no destination, choose a new or empty
+directory inside the already authorized scope that follows the existing naming. Check it
+with `--dry-run`, then create it and report the location with how to undo it. Without an
+authorized scope, ask for the location. Do not search siblings or expand filesystem access to choose it.
 Read permission alone does not authorize creation or installation.
 
-For a new organization garden, first propose its directory and obtain location
-approval. Every garden requires its own coordinator workspace. Install and
+For a new organization garden, choose its directory the same way. Every garden requires its own coordinator workspace. Install and
 configure that workspace, register confirmed parent membership, and verify its
 structure and host binding. A project (garden bed) may instead be managed directly
 by its garden owner; an installed bed Gardener is optional. The CLI below prepares
