@@ -78,6 +78,15 @@ its own commands as its doctor check (`cadence.gardenerExtension.doctor`): `doct
 from the garden root, with a 60 second limit, reports it under `extensions`, and fails when
 the check fails.
 
+A host shows only the first part of a long command output. The answers an assistant reads
+(`conduct`, `role`, `interface`, `delegate-context`, `context`, `helper`, `skills` and
+`conduct --catalog`) therefore stay below 24,000 characters, with the texts before the module
+index. When something does not fit, the answer starts with `INCOMPLETE`: `read_next` lists the
+commands that print the rest, and `read_files` the long project files to read directly. When the
+texts change in between, the next command says so and names the command to start again with.
+`CADENCE_OUTPUT_LIMIT` lowers the limit for a host that shows less (6,000 at the least); a lower
+`BASH_MAX_OUTPUT_LENGTH` is followed. A program that reads an answer adds `--full` and gets it whole.
+
 A role may name the only roles that call it (`callers` in its catalog entry). `role`,
 `interface`, `delegate-context` and `delegate-task` then refuse any other caller and name the
 role to hand the work to. The caller passes `--caller <role>`, which is accepted as declared,

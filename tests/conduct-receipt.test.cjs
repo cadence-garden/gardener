@@ -79,7 +79,7 @@ test('a role that only named roles may call is marked in the index', async () =>
 });
 
 test('conduct accepts execution.test, as role does, and loads the test-mode module', {skip: needBase}, t => {
-  const r = JSON.parse(conduct(garden(t), ['--profile', 'contextual', '--contexts', 'request.receive,task.delegate,execution.test']));
+  const r = JSON.parse(conduct(garden(t), ['--profile', 'contextual', '--contexts', 'request.receive,task.delegate,execution.test', '--full']));
   assert.strictEqual(r.ok, true, r.error);
   assert.ok(r.loaded.modules.includes('base-assistant.test-mode'));
   assert.ok(r.resources.some(x => x.path.endsWith('modules/test-mode.md') && x.owner === '@cadence-garden/assistant-base' && x.content));
