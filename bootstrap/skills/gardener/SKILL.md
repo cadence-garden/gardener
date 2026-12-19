@@ -100,7 +100,7 @@ reference and distinguish target items from source evidence.
 - `ui`: an optional runs UI is not included in the public Gardener; on a UI request, say so.
 - `list`: run `npm run gardener -- skills` and distinguish availability from readiness.
 - `answer`: answer from project sources with links; say when they do not cover it.
-- `propose`: propose a custom project agent or flow from [custom-team](custom-team.md),
+- `propose`: propose an assistant of this project from [custom-team](custom-team.md),
   then build/activate only within the user's authorization.
 - `customize`: apply confirmed project additions through the project layer and
   Terraforming resolution contract; never edit installed Plant.

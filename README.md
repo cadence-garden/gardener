@@ -302,9 +302,13 @@ If `core.hooksPath` already points somewhere else, the guard does not replace it
 
 ## Your own assistants and skills
 
-Keep the project's own assistants and skills under `.cadence/custom/`
-(for example `.cadence/custom/agents/<id>/` and `.cadence/custom/skills/<id>/`) and
-register them in `package.json` under `cadence.projectAdditions`. The folder belongs
+Keep the project's own assistants and skills under `.cadence/custom/`. An assistant is a
+folder `.cadence/custom/agents/<id>/` with a `context-map.json`; no registration is needed.
+The Gardener then knows it like an installed role: `roles` lists it, `route` names it for a
+request that fits, `brief <id>` gives it work, and `role <id> --operation <operation>` loads it
+with the installed Base Assistant. An ID that an installed role has is refused. The form is in
+[custom-team.md](bootstrap/skills/gardener/custom-team.md). Register a skill in
+`.cadence/custom/skills/<id>/` in `package.json` under `cadence.projectAdditions`. The folder belongs
 to you: Gardener never changes it on its own. The only writes come from commands you run:
 `mode` and `usage-guard` save `.cadence/custom/gardener/settings.json` and
 `.cadence/custom/gardener/modes/<id>.json`, and the one-time migration moves your existing
@@ -314,8 +318,8 @@ custom assistants into the folder. None of them ever overwrites a file of yours.
 
 Tell an assistant how it shall work from now on. It stores your rule under
 `.cadence/custom/rules/` and registers the file in `package.json`. From then on the rule comes
-at the start of that assistant, right after the protections, or with the operation or at the
-moment you named. Where your rule differs from a text of a package, your rule applies; it
+at the start of that assistant, right after the protections, or with the operation or Flow or
+at the moment you named. Where your rule differs from a text of a package, your rule applies; it
 cannot switch off a protection. The file belongs to the project: everybody who works in it can
 read it, so it holds no password and nothing private. When a registered file is missing, the
 assistant says so and works with the rest. `doctor` also warns when a rule is for a role that

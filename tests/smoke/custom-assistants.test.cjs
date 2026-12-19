@@ -1,0 +1,161 @@
+'use strict';
+// Layer A smoke tests for the assistants that a project wrote itself (.cadence/custom/agents/<id>/), in
+// installed gardens without and with a process package: written, found, loaded with one operation,
+// kept over another Base Assistant, given a rule by the person, written again.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const {skip, buildGarden, gardener, snapshot, spec} = require('./support.cjs');
+
+const gardens = {};
+test.before(() => { if (!skip) for (const plant of [false, true]) gardens[plant] = buildGarden({plant}); });
+const each = fn => { for (const plant of [false, true]) fn(gardens[plant], plant); };
+const write = (root, file, text) => { const f = path.join(root, file); fs.mkdirSync(path.dirname(f), {recursive: true}); fs.writeFileSync(f, text); };
+function assistant(root, id, {responsibility, operations = {}, parent = {id: 'base-assistant'}, core = `You are ${id}.`}) {
+  const at = `agents/${id}/`, dir = '.cadence/custom/';
+  write(root, dir + at + 'core.md', `# ${id}\n\n${core}\n`);
+  write(root, dir + at + 'interface.md', `# ${id}\n\n- Responsibility: ${responsibility}\n- Inputs: one ticket.\n`);
+  write(root, dir + at + 'definition.md', 'In the words of the person.\n');
+  for (const [operation, text] of Object.entries(operations)) write(root, `${dir}${at}modules/${operation.replace('.', '-')}.md`, text);
+  write(root, dir + at + 'context-map.json', JSON.stringify({version: 1, core: [at + 'core.md'], modules: Object.keys(operations).map(o => ({id: `${id}.${o}`, triggers: [o], resources: [`${at}modules/${o.replace('.', '-')}.md`], requires: []})), authored: {role: id, extends: parent}}));
+}
+const bookkeeper = (root, extra) => assistant(root, 'bookkeeper', {responsibility: 'Sort the receipts of the household and prepare the monthly expense report.', operations: {'receipt.sort': 'Sort by date.', 'expense.report': 'One page for each month.'}, ...extra});
+const rules = (root, list) => { const f = path.join(root, 'package.json'), pkg = JSON.parse(fs.readFileSync(f, 'utf8')); pkg.cadence = {...pkg.cadence, projectAdditions: list}; fs.writeFileSync(f, JSON.stringify(pkg, null, 2)); };
+const ok = (root, args) => { const r = gardener(root, args); assert.strictEqual(r.status, 0, `${args.join(' ')}: ${(r.stdout + r.stderr).slice(0, 400)}`); assert.ok(r.stdout.length <= 24001, args.join(' ')); return r.json; };
+const refused = (root, args) => { const r = gardener(root, args); assert.strictEqual(r.status, 1, args.join(' ')); return r.json.error; };
+const ends = (v, file) => v.resources.findIndex(r => r.path.endsWith(file));
+const ticket = more => ({requestId: 'c-' + Math.random().toString(36).slice(2), correlationId: 'c', caller: 'gardener', outcome: 'done', scope: 'the receipts', authority: 'read', returnRoute: 'gardener', parentAddress: 'gardener', chainOfCommand: 'Ask only the parent Gardener.', criteria: ['sorted'], ...more});
+
+test('C1 a project without assistants of its own gets no line about them', {skip}, () => each(root => {
+  assert.strictEqual(ok(root, ['conduct', '--contexts', 'request.receive,work.start']).project_assistants, undefined);
+  assert.deepStrictEqual(ok(root, ['roles']).project_assistants, []);
+}));
+
+test('C2 conduct, roles, route and delegate-context know it by name, responsibility and operations', {skip}, () => each(root => {
+  write(root, 'AGENTS.md', '# Household\n');
+  bookkeeper(root);
+  const before = snapshot(root), said = /^bookkeeper: Sort the receipts of the household .* report\. Operations: receipt\.sort, expense\.report\.$/;
+  assert.match(ok(root, ['conduct', '--contexts', 'request.receive,work.start']).project_assistants.assistants[0], said);
+  const [entry] = ok(root, ['roles']).project_assistants;
+  assert.deepStrictEqual([entry.id, entry.operations, entry.parent], ['bookkeeper', ['receipt.sort', 'expense.report'], 'base-assistant']);
+  for (const command of ['delegate-context', 'interface']) {
+    const v = ok(root, [command, 'bookkeeper']);
+    assert.deepStrictEqual([v.operations, v.resources.length], [entry.operations, 1]);
+    assert.match(v.resources[0].content, /Responsibility: Sort the receipts/);
+  }
+  for (const request of ['prepare the monthly expense report', 'ask the bookkeeper about March']) {
+    const v = ok(root, ['route', request]);
+    assert.deepStrictEqual([v.action, v.assistant, v.skill, v.run_by], ['run', 'bookkeeper', null, 'assistant'], request);
+    assert.match(v.command, /brief bookkeeper --operation <operation>$/);
+  }
+  assert.notStrictEqual(ok(root, ['route', 'review the pull request']).assistant, 'bookkeeper');
+  // `conduct` writes its daily check; nothing here touches the project's assistants.
+  const after = snapshot(root);
+  for (const f of Object.keys(before).filter(f => f.startsWith('.cadence/custom/'))) assert.strictEqual(after[f], before[f], f);
+}));
+
+test('C3 role loads one operation, in the agreed order, with the installed Base Assistant', {skip}, () => each(root => {
+  const v = ok(root, ['role', 'bookkeeper', '--operation', 'receipt.sort']);
+  const order = ['role-boundary.md', 'agents/bookkeeper/core.md', 'modules/receipt-sort.md', 'instructions/assistant-core.md', 'agents/base-assistant/core.md', 'directory-boundary.md', 'AGENTS.md'].map(f => ends(v, f));
+  assert.ok(order.every((n, i) => n >= 0 && (i === 0 || n > order[i - 1])), order.join());
+  assert.ok(!JSON.stringify(v).includes('One page for each month'), 'not the text of the other operation');
+  const open = ok(root, ['role', 'bookkeeper']);
+  assert.ok(open.task_commands.some(c => /role bookkeeper --operation receipt\.sort$/.test(c)));
+  assert.match(refused(root, ['role', 'bookkeeper', '--operation', 'sort.nothing']), /^Unknown operation of bookkeeper: sort\.nothing\. Run /);
+  assert.match(ok(root, ['brief', 'bookkeeper', '--operation', 'receipt.sort']).paste, /role=bookkeeper parent=gardener operation=receipt\.sort\nBefore your first action run: .*role bookkeeper --operation receipt\.sort /);
+}));
+
+test('C4 a ticket for it brings the command that loads it', {skip}, () => each(root => {
+  const v = ok(root, ['delegate-task', '--spec', spec(root, 'book.json', ticket({recipient: 'Bookkeeper', operation: 'receipt.sort'}))]);
+  assert.match(v.firstAction, /role bookkeeper --operation receipt\.sort /);
+  const bad = gardener(root, ['delegate-task', '--spec', spec(root, 'bad.json', ticket({recipient: 'Bookkeeper', operation: 'no.such'}))]);
+  assert.deepStrictEqual([bad.status, bad.json.status, bad.json.writes], [1, 'returned-unexecuted', []]);
+}));
+
+test('C5 another Base Assistant, a rule of the person and a new version of the assistant', {skip}, () => each(root => {
+  // Checked with an older Base Assistant: it works, and only `doctor` says so.
+  bookkeeper(root, {parent: {id: 'base-assistant', revision: 'sha256:' + '0'.repeat(64), patterns: 'installed'}});
+  ok(root, ['role', 'bookkeeper', '--operation', 'receipt.sort']);
+  assert.ok(gardener(root, ['doctor']).json.warnings.some(w => /^The assistant bookkeeper of this project was last checked with other texts of base-assistant\. It works/.test(w)));
+  write(root, '.cadence/custom/rules/receipts.md', 'Keep every receipt for ten years.\n');
+  write(root, '.cadence/custom/rules/year.md', 'Only at the end of the year.\n');
+  rules(root, [{path: '.cadence/custom/rules/receipts.md', roleId: 'bookkeeper', required: true}, {path: '.cadence/custom/rules/year.md', roleId: 'bookkeeper', flowId: 'year.end', required: true}]);
+  for (const core of ['You are bookkeeper.', 'You are the new bookkeeper.']) {
+    bookkeeper(root, {core});
+    const v = ok(root, ['role', 'bookkeeper', '--operation', 'receipt.sort']);
+    assert.ok(ends(v, 'rules/receipts.md') === 1 && ends(v, 'agents/bookkeeper/core.md') === 2, 'the rule stands right after the protections');
+    assert.ok(v.resources[2].content.includes(core));
+    assert.match(v.precedence, /where it differs from a package text, it applies, except that it never grants what the protections forbid/);
+    assert.ok(ends(v, 'rules/year.md') < 0 && v.by_need.some(l => /^for the Flow year\.end .*rules\/year\.md.*: .* --flow year\.end$/.test(l)), 'a rule for a Flow is named with its command');
+  }
+  const flow = ok(root, ['role', 'bookkeeper', '--operation', 'receipt.sort', '--flow', 'year.end']);
+  assert.ok(ends(flow, 'rules/year.md') === 2);
+  assert.ok(!(gardener(root, ['doctor']).json.warnings || []).some(w => /bookkeeper/.test(w)), 'a parent named without a revision needs no check');
+}));
+
+test('C6 it may build on another assistant of the project', {skip}, () => each(root => {
+  assistant(root, 'tax-helper', {responsibility: 'Prepare the papers for the yearly tax return.', operations: {'tax.prepare': 'Collect the yearly sums.'}, parent: {id: 'bookkeeper'}});
+  const v = ok(root, ['role', 'tax-helper', '--operation', 'tax.prepare']), order = ['agents/tax-helper/core.md', 'modules/tax-prepare.md', 'agents/bookkeeper/core.md', 'agents/base-assistant/core.md'].map(f => ends(v, f));
+  assert.ok(order.every((n, i) => n >= 0 && (i === 0 || n > order[i - 1])), order.join());
+  assistant(root, 'tax-helper', {responsibility: 'x', parent: {id: 'tax-helper'}});
+  assert.match(refused(root, ['role', 'tax-helper']), /cycle at tax-helper/);
+}));
+
+test('C7 the ID of an installed role is refused, and a broken one stops nobody else', {skip}, () => each((root, plant) => {
+  const taken = plant ? 'qa' : 'interpreter';
+  assistant(root, taken, {responsibility: 'Not this one.', core: 'WRONG'});
+  fs.mkdirSync(path.join(root, '.cadence/custom/agents/half'), {recursive: true});
+  assistant(root, 'lost', {responsibility: 'Its file is gone.', operations: {'lost.find': 'x'}});
+  fs.unlinkSync(path.join(root, '.cadence/custom/agents/lost/modules/lost-find.md'));
+  const v = ok(root, ['role', taken]);
+  assert.match(v.not_used, new RegExp(`^\\.cadence/custom/agents/${taken} is not used: ${taken} is an installed role\\.`));
+  assert.ok(!JSON.stringify(v).includes('WRONG'));
+  for (const command of ['role', 'brief', 'delegate-context']) assert.match(refused(root, [command, 'half']), /agents\/half is not an assistant yet: it has no context-map\.json/);
+  assert.match(refused(root, ['role', 'lost', '--operation', 'lost.find']), /agents\/lost\/modules\/lost-find\.md is unavailable/);
+  const all = ok(root, ['roles']);
+  assert.ok(!all.project_assistants.some(a => a.id === taken) && all.not_used.length === 2);
+  assert.match(all.project_assistants.find(a => a.id === 'lost').problem, /lost-find\.md is missing/);
+  const warnings = gardener(root, ['doctor']).json.warnings.join('\n');
+  for (const id of [taken, 'half', 'lost']) assert.match(warnings, new RegExp(`(agents/| assistant )${id} `), id);
+  ok(root, ['role', 'bookkeeper']);
+  ok(root, ['conduct', '--contexts', 'request.receive,work.start']);
+}));
+
+test('C8 many assistants: the first answer of conduct stays within its size and names where the rest is', {skip}, () => each(root => {
+  for (let i = 0; i < 40; i++) assistant(root, `helper-${i}`, {responsibility: `Helper number ${i}. `.repeat(20), operations: {[`work.n${i}`]: 'x'}});
+  const v = ok(root, ['conduct', '--contexts', 'request.receive,work.start']).project_assistants;
+  assert.match(v.more, /^\d+ more: .* Run .*roles to read what each is for\.$/);
+  let seen = 0, next = ['roles'];
+  while (next) { const r = ok(root, next); seen += r.project_assistants.length; const more = (r.last || r.first || r.next || '').match(/(roles --from \d+(?: --of \w+)?)/); next = more ? more[1].split(' ') : null; }
+  assert.ok(seen >= 42, seen + ' assistants listed');
+}));
+
+test('C9 a ticket for a planned Skill is accepted with the note; the receiving role decides', {skip}, () => {
+  const v = ok(gardens[true], ['delegate-task', '--spec', spec(gardens[true], 'planned.json', ticket({recipient: 'QA', operation: 'validation-story-qa-verify'}))]);
+  assert.strictEqual(v.status, 'pending-confirmation');
+  assert.match(v.planned, /^validation-story-qa-verify is planned and not released\. .*The rules of your role decide whether you do this work or return the card\. Nothing counts as verified by this Skill\./);
+  assert.match(v.firstAction, /role qa --operation validation-story-qa-verify /);
+});
+
+test('C10 an assistant written from the text of the package alone is found and loads', {skip}, () => each(root => {
+  const text = ok(root, ['conduct', '--contexts', 'assistant.propose']).resources.find(r => r.path.endsWith('/custom-team.md')).content;
+  const fill = s => s.replaceAll('<id>', 'plant-waterer').replaceAll('<name>', 'water-plan').replaceAll('<operation>', 'water.plan');
+  const map = fill(text.match(/```json\n([\s\S]*?)```/)[1]), line = fill(text.match(/`(- Responsibility: )<what it does>\.`/)[1]);
+  const dir = '.cadence/custom/agents/plant-waterer/';
+  write(root, dir + 'context-map.json', map);
+  write(root, dir + 'core.md', '# Plant waterer\n\nNever water at noon.\n');
+  write(root, dir + 'interface.md', `# Plant waterer\n\n${line}Say which flowers on the balcony need water today.\n`);
+  write(root, dir + 'modules/water-plan.md', 'Look at the weather first.\n');
+  const v = ok(root, ['role', 'plant-waterer', '--operation', 'water.plan']);
+  assert.ok(v.resources.some(r => r.content.includes('Never water at noon')) && v.resources.some(r => r.content.includes('Look at the weather first')));
+  assert.strictEqual(ok(root, ['route', 'which flowers on the balcony need water']).assistant, undefined, 'a question is answered, not handed over');
+  assert.strictEqual(ok(root, ['route', 'water the flowers on the balcony']).assistant, 'plant-waterer');
+  assert.ok(!(gardener(root, ['doctor']).json.warnings || []).some(w => /plant-waterer/.test(w)));
+}));
+
+test('C11 an entry that the migration registered for the core of an assistant changes nothing', {skip}, () => each(root => {
+  const before = ok(root, ['role', 'bookkeeper']).resources.map(r => r.path), file = path.join(root, 'package.json'), was = fs.readFileSync(file);
+  rules(root, [...JSON.parse(was).cadence.projectAdditions, {path: '.cadence/custom/agents/bookkeeper/core.md', roleId: 'bookkeeper'}]);
+  try { assert.deepStrictEqual(ok(root, ['role', 'bookkeeper']).resources.map(r => r.path), before); } finally { fs.writeFileSync(file, was); }
+}));
