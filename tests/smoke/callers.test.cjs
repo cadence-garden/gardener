@@ -46,7 +46,7 @@ test('a ticket reaches the same refusal under any spelling and through a documen
   const write = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), {recursive: true}); fs.writeFileSync(path.join(root, rel), text); };
   write('docs/owned.md', '---\nowner: Instance CRUD\n---\n# Owned\n');
   write('.cadence/projects.yaml', 'projects:\n  demo:\n    name: Demo\n    gardener: instance-crud\n    repositories:\n      main:\n        url: https://github.com/example/demo\n');
-  const tickets = [...['Instance CRUD', 'Instance-CRUD', 'instance_crud', 'instance-crud ', ' INSTANCE  crud'].map(r => ({...base, recipient: r})),
+  const tickets = [...['Instance CRUD', 'Instance-CRUD', 'instance_crud', 'instance-crud ', ' INSTANCE  crud', 'InstanceCRUD', 'Instance CRUD Assistant'].map(r => ({...base, recipient: r})),
     {...owned, document: 'docs/owned.md'}, {...owned, resource: 'https://github.com/example/demo'}];
   tickets.forEach((t, i) => {
     const r = run(['delegate-task', '--spec', spec(root, `spelled-${i}.json`, {...t, requestId: 'spelled-' + i})]).json;
@@ -65,7 +65,7 @@ test('the default receipt stays under its limit with a process Plant too', {skip
 });
 
 test('route hands a plain outside write to Publisher and a review to its Flow', {skip}, () => {
-  for (const request of ['create a GitHub issue', 'Post a comment saying thanks', 'open a pull request for this branch']) {
+  for (const request of ['create a GitHub issue', 'Post a comment saying thanks', 'post a comment on the PR']) {
     const r = run(['route', request]).json;
     assert.deepStrictEqual([r.action, r.owner, r.command], ['publish', 'publisher', 'npm run gardener -- delegate-context publisher'], request + ': ' + JSON.stringify(r).slice(0, 300));
   }

@@ -60,8 +60,8 @@ const callerOf=(root,roleId)=>{
  return checkCaller(root,loadInstalledPlant(root).roles().find(r=>r.id===roleId),{caller:flags.caller});
 };
 // The role a ticket really goes to: the named recipient, or the owner its document, resource or
-// path resolves to. Names are compared as people write them ("Instance CRUD", "instance_crud").
-const roleKey=name=>String(name).trim().toLowerCase().replace(/[\s_-]+/g,'-');
+// path resolves to. Names are compared as people write them ("Instance CRUD", "InstanceCRUD Assistant").
+const roleKey=name=>String(name).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'').replace(/(?<=.)assistant$/,'');
 const recipientRole=(root,ticket)=>{
  if(!ticket||typeof ticket!=='object'||isGardenerOnlyGarden(root))return null;
  let r;try{r=chooseRecipient(root,ticket).recipient;}catch{return null;} // delegateTask reports it

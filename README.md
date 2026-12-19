@@ -86,9 +86,10 @@ owner of the document, resource or path it names. Where the hook config names th
 this check reads it as the sole-writer hook does: the writer passes, another session is refused
 with the flag too, and an active waiver switches the question off. This stops a wrong handoff made in good faith. It is not a security boundary.
 
-`route "<request>"` names the Skill for a request. A plain outside write that no Skill covers, such
-as creating an issue or posting a comment, gets `publish`: it goes to Publisher. The Gardener settles
-an `ask` or `none` itself first and asks you only for what only you know.
+`route "<request>"` names the Skill for a request. A request that is nothing but a plain tracker
+write, such as "create an issue about X" or "post a comment on the PR", gets `publish`: it goes to
+Publisher. Work in the project's files, drafts, deletions, merges and releases never do. The Gardener
+settles an `ask` or `none` itself first and asks you only for what only you know.
 
 When a request needs a capability that no installed role or extension serves, `conduct`
 lists the context under `unavailable` with the reason. The Gardener then tells you that the
