@@ -22,7 +22,7 @@ import {planMigration,applyMigration} from '../lib/migration-map.mjs';
 import {extensionCommand,extensionModules,extensionSummary} from '../lib/extensions.mjs';
 import {installedExtensions,CORE_COMMANDS,gardenerLayer,isGardenerOnlyGarden} from '../lib/registry.mjs';
 import {doctor} from '../lib/doctor.mjs';
-import {commandPrefix,gardenerHooks,packageDir} from '../lib/gardener-hooks.mjs';
+import {commandPrefix,gardenerHooks,packageDir,refreshRoleCommand} from '../lib/gardener-hooks.mjs';
 import {hookConfig} from '../lib/hook-config.mjs';
 import {guardCommand} from '../lib/guard.mjs';
 import {IDENTITY,CONDUCT_NEXT} from '../lib/identity.mjs';
@@ -261,6 +261,7 @@ try{
    // Claude Code hooks of this layer's packages: registered only with the owner's consent (--yes);
    // otherwise the exact plan is shown, or parked in an unattended run.
    if(runtimes.includes('claude')){const u=unattended();r.hooks=check||dryRun?gardenerHooks(root,{action:'plan'}):gardenerHooks(root,{action:'install',yes:flags.yes===true,unattended:u,park:spec=>park(root,u,spec)});}
+   if(!check&&!dryRun)refreshRoleCommand(root);
    out(r);}
   else if(command==='hooks'){
    // hooks [status|plan|install|remove] [--yes]: this layer's Claude Code hook sets.
