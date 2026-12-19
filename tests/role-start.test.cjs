@@ -98,6 +98,20 @@ test('a long rule of the person comes in pieces and its headings stand in the fi
   for (const p of parts) assert.ok(JSON.stringify(p).length <= 24000);
 });
 
+test('many rules of the person never push the text of the role out of the first answer', async () => {
+  const {roleStart, ownRules} = await lib(), files = Array.from({length: 16}, (_, i) => ({owner: 'project', path: `rules/a-rather-long-name-of-a-rule-${i}.md`, absolute: `/g/rules/a-rather-long-name-of-a-rule-${i}.md`, layer: 'project', content: 'Rule. '.repeat(250)}));
+  const rules = ownRules(files.map(f => ({path: f.path, roleId: 'qa'})), {roleId: 'qa', files: () => files});
+  const operations = Array.from({length: 60}, (_, i) => 'qa.a-task-with-a-long-name.' + i), early = [];
+  for (const limit of [60000, 24000, 19000]) {
+    const parts = follow(roleStart, await selected(), options({root: '/g', rules, operations, limit})), [a] = parts, at = a.resources.map(r => r.path), core = at.findIndex(p => p.endsWith('agents/qa/core.md'));
+    assert.ok(core > 0, limit + ' ' + at.join(' '));
+    early.push(at.slice(0, core).filter(p => p.startsWith('rules/')).length);
+    for (const f of files) assert.ok(at.includes(f.path) || a.own_rules.files.some(x => x.startsWith(f.path + ' (')), f.path);
+    for (const f of files) assert.strictEqual(parts.flatMap(p => p.resources).filter(r => r.path === f.path).length, 1, 'once: ' + f.path);
+  }
+  assert.ok(early[0] > early[1] && early[1] > early[2], 'the rules give way: ' + early);
+});
+
 test('a project text keeps the last word and a long one is named', async () => {
   const {roleStart} = await lib(), v = await selected([text('AGENTS.md', 2000, {layer: 'project', absolute: '/g/AGENTS.md'}), text('plan.md', 90000, {layer: 'project', absolute: '/g/plan.md'})]);
   const parts = follow(roleStart, v, options({root: '/g'})), got = parts.flatMap(p => p.resources);
