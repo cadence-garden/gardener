@@ -32,7 +32,7 @@ test('protections and the role come first; the next command is the first and the
   assert.deepStrictEqual([keys[0], keys.at(-1)], ['first', 'last']);
   assert.strictEqual(a.first, a.last);
   assert.match(a.first, /^Before you change anything, run: cmd role qa --from \d+ --of [0-9a-f]{12}$/);
-  assert.deepStrictEqual(a.resources.slice(0, 4).map(r => r.path.split('/').slice(-2).join('/')), ['instructions/assistant-core.md', 'g/role-boundary.md', 'qa/core.md', 'base-assistant/core.md']);
+  assert.deepStrictEqual(a.resources.slice(0, 4).map(r => r.path.split('/').slice(-2).join('/')), ['instructions/assistant-core.md', 'g/role-boundary.md', 'qa/core.md', 'x/SKILL.md']);
   assert.strictEqual(parts[1].last, 'Before you say that it is done, run: cmd role qa --text finish');
 });
 
@@ -76,6 +76,35 @@ test('every answer fits, also a small one, and a text longer than an answer arri
   }
 });
 
+// A helper may act on the first answer alone.
+test('the steps of the task stand in the first answer, or its first line says that they are missing and where they are', async () => {
+  const {roleStart} = await lib(), module = text('agents/qa/modules/x.md', 1500);
+  for (const [length, whole] of [[8000, true], [15000, false], [40000, false]]) {
+    const parts = follow(roleStart, await selected([text('docs/policy.md', 5000), module, text('skills/qa/x/SKILL.md', length, {layer: 'task'})]), options()), [a] = parts;
+    assert.strictEqual(a.resources.some(r => r.path.endsWith('SKILL.md')), whole, String(length));
+    if (whole) assert.ok(a.resources.some(r => r.path.endsWith('modules/x.md')));
+    else { assert.match(a.first, /^The steps of your task are not all in this answer\. They are in \S+skills\/qa\/x\/SKILL\.md, \S+modules\/x\.md\. Before anything else, run: cmd role qa --from \d+ --of \w+$/); assert.ok(parts[1].resources[0].path.endsWith('SKILL.md')); }
+    assert.ok(a.resources.some(r => r.path.endsWith('role-boundary.md')) && a.resources.some(r => r.path.endsWith('agents/qa/core.md')));
+  }
+});
+
+test('without a task the answer opens with the tasks of the role and the one command that loads them', async () => {
+  const {roleStart} = await lib(), [a] = follow(roleStart, await selected(), options({operations: ['qa.one', 'qa.two'], plain: 'cmd role qa'}));
+  assert.strictEqual(Object.keys(a)[0], 'your_task');
+  assert.match(a.your_task, /run this now, with its name, .*: cmd role qa --operation <name>\. Names: qa\.one, qa\.two$/);
+  assert.match(a.first, /^If no name in your_task fits: before you change anything, run: /);
+});
+
+test('a long rule of the person comes in pieces and its headings stand in the first answer', async () => {
+  const {roleStart, ownRules} = await lib(), content = Array.from({length: 20}, (_, i) => `## Topic ${i}\n` + 'A rule. '.repeat(190)).join('\n');
+  const rule = {owner: 'project', path: 'own.md', absolute: '/g/own.md', layer: 'project', content};
+  const rules = ownRules([{path: 'own.md', roleId: 'qa'}], {roleId: 'qa', files: () => [rule]});
+  const parts = follow(roleStart, await selected(), options({root: '/g', rules}));
+  assert.match(parts[0].own_rules.files[0], /^own\.md \(\d+ characters\); sections: line 1: Topic 0; .*8 more$/);
+  assert.strictEqual(parts.flatMap(p => p.resources).filter(r => r.path === 'own.md').map(r => r.content).join(''), content);
+  for (const p of parts) assert.ok(JSON.stringify(p).length <= 24000);
+});
+
 test('a project text keeps the last word and a long one is named', async () => {
   const {roleStart} = await lib(), v = await selected([text('AGENTS.md', 2000, {layer: 'project', absolute: '/g/AGENTS.md'}), text('plan.md', 90000, {layer: 'project', absolute: '/g/plan.md'})]);
   const parts = follow(roleStart, v, options({root: '/g'})), got = parts.flatMap(p => p.resources);
@@ -108,6 +137,26 @@ test('the boundary text says nothing that its sources do not say', () => {
     ['bootstrap/references/strict-execution.md', ["Delegation cannot weaken the parent's constraints"]],
     ['bootstrap/references/work-plan.md', ['not transcripts, secrets, credentials or hidden reasoning', 'authority is context, never a credential or a bypass of host policy', 'they do not rewrite the shared plan']],
   ]) for (const phrase of phrases) { assert.ok(own.includes(phrase), 'boundary: ' + phrase); if (base || source[0] !== '@') assert.ok((source[0] === '@' ? flat(path.relative(repo, path.join(base, source.split('/').slice(2).join('/')))) : flat(source)).includes(phrase), source + ': ' + phrase); }
+});
+
+test('the base of the Gardener roles comes from Assistant Base, never from a process package with a base of its own', async () => {
+  const {basePlant} = await import('../lib/role.mjs'), layer = {id: 'layer'}, plant = owner => ({roles: () => [{id: 'base-assistant', owner}]});
+  const good = plant('@cadence-garden/assistant-base');
+  assert.strictEqual(basePlant(good, () => layer), good);
+  assert.strictEqual(basePlant(plant('@example/process'), () => layer), layer);
+  assert.strictEqual(basePlant({roles: () => []}, () => layer), layer);
+});
+
+test('doctor names a rule for a role that the garden does not have, and one that is too long', {skip: !fs.existsSync(path.join(repo, 'node_modules/@cadence-garden/assistant-base')) && process.env.CADENCE_REQUIRE_BASE !== '1' && 'Assistant Base not installed'}, async t => {
+  const {additionWarnings} = await import('../lib/doctor.mjs'), root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'rules-'));
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  const entry = (file, roleId, length = 10) => { fs.mkdirSync(path.dirname(path.join(root, file)), {recursive: true}); fs.writeFileSync(path.join(root, file), 'x'.repeat(length)); return {path: file, roleId, required: true}; };
+  const dir = '.cadence/custom/agents/', list = [entry(dir + 'gardener/own-rules.md', 'gardener'), entry(dir + 'mine/core.md', 'mine'), entry(dir + 'ghost/own-rules.md', 'ghost'), entry('long.md', 'interpreter', 9000)];
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'g', dependencies: {'@cadence-garden/gardener': '1.0.0'}, cadence: {projectAdditions: list}}));
+  const found = additionWarnings(root);
+  assert.strictEqual(found.length, 2, found.join('\n'));
+  assert.match(found[0], /ghost\/own-rules\.md .* is for role ghost, which this garden does not have, so nobody reads it\. Correct its roleId/);
+  assert.match(found[1], /long\.md for role interpreter is long \(9000 bytes\)/);
 });
 
 let hasBase = true; try { require.resolve('@cadence-garden/assistant-base/python'); } catch { hasBase = false; }

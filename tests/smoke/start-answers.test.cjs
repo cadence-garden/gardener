@@ -73,7 +73,7 @@ test('S3 a role reads everything it names, and brief returns the command that lo
   assert.ok([...answers.values()].some(a => paths(a).some(p => p.includes('delivery-dev-pr-verify'))), 'the operation comes with it');
   assert.ok([...answers.keys()].some(c => c.endsWith('--text finish')));
   // Asked with a context that is no operation of the role, the answer offers its operations: that command works too.
-  const hint = gardener(root, ['role', 'senior-developer', '--caller', 'gardener', '--contexts', 'execution.test']).json.operations;
+  const hint = gardener(root, ['role', 'senior-developer', '--caller', 'gardener', '--contexts', 'execution.test']).json.your_task;
   const [, command, name] = hint.match(/with its name: (.*) --operation <name>\. Names: ([a-z0-9.-]+)/);
   assert.strictEqual(command.replace(PREFIX, ''), 'role senior-developer --caller gardener');
   const next = gardener(root, [...command.replace(PREFIX, '').split(' '), '--operation', name]);
@@ -100,22 +100,22 @@ test('S4 the command on the rules card of a helper loads its role with exactly t
 });
 
 test('S5 a rule of the person reaches its role: at the start, with its operation or at its moment', {skip}, () => {
-  const file = path.join(root, 'package.json'), was = fs.readFileSync(file, 'utf8'), pkg = JSON.parse(was), op = 'delivery-dev-pr-verify', dir = '.cadence/custom/rules/';
-  const add = (name, bound, length = 40) => { fs.mkdirSync(path.join(root, dir), {recursive: true}); fs.writeFileSync(path.join(root, dir + name), 'Rule.'.padEnd(length, 'x')); pkg.cadence.projectAdditions.push({path: dir + name, ...bound, required: true}); };
+  const file = path.join(root, 'package.json'), was = fs.readFileSync(file, 'utf8'), pkg = JSON.parse(was), op = 'delivery-dev-pr-verify', dir = '.cadence/custom/agents/senior-developer/';
+  const add = (name, bound, length = 40) => { fs.mkdirSync(path.dirname(path.join(root, dir + name)), {recursive: true}); fs.writeFileSync(path.join(root, dir + name), 'Rule.'.padEnd(length, 'x')); pkg.cadence.projectAdditions.push({path: dir + name, ...bound, required: true}); };
   const roleId = 'senior-developer', role = (...args) => { const r = gardener(root, ['role', roleId, ...args]); assert.strictEqual(r.status, 0, r.stdout.slice(0, 300)); return r.json; };
   const follow = line => role(...line.split(': ').at(-1).replace(PREFIX, '').split(' ').slice(2));
   try {
-    add('always.md', {roleId}); add('ask.md', {roleId, contexts: ['human.ask']}); add('verify.md', {roleId, capabilityId: op}); add('other-role.md', {roleId: 'qa'});
+    add('own-rules.md', {roleId}); add('own-rules/ask.md', {roleId, contexts: ['human.ask']}); add('own-rules/verify.md', {roleId, capabilityId: op}); add('other-role.md', {roleId: 'qa'});
     fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
     const one = role(), at = paths(one);
-    assert.strictEqual(at.indexOf(dir + 'always.md'), 2, 'right after the two protections');
+    assert.strictEqual(at.indexOf(dir + 'own-rules.md'), 2, 'right after the two protections');
     assert.ok(at.some(p => p.endsWith('agents/senior-developer/core.md')), 'the role itself keeps its place in the first answer');
     assert.match(one.precedence, /where it differs from a package text, it applies, except/);
     const line = name => one.by_need.find(l => l.includes(dir + name));
-    assert.match(line('ask.md'), /^before you ask anyone a question \(with the project's own rules: /);
-    assert.ok(paths(follow(line('ask.md'))).includes(dir + 'ask.md'));
-    assert.match(line('verify.md'), /^for the operation delivery-dev-pr-verify /);
-    assert.ok(paths(follow(line('verify.md'))).includes(dir + 'verify.md'));
+    assert.match(line('own-rules/ask.md'), /^before you ask anyone a question \(with the project's own rules: /);
+    assert.ok(paths(follow(line('own-rules/ask.md'))).includes(dir + 'own-rules/ask.md'));
+    assert.match(line('own-rules/verify.md'), /^for the operation delivery-dev-pr-verify /);
+    assert.ok(paths(follow(line('own-rules/verify.md'))).includes(dir + 'own-rules/verify.md'));
     assert.ok(!JSON.stringify(one).includes('other-role.md'), 'a rule of another role stays there');
     const how = one.by_need.find(l => l.startsWith('when the person tells you how to work from now on'));
     assert.ok(paths(follow(how)).some(p => p.endsWith('own-rules.md')));
@@ -127,6 +127,16 @@ test('S5 a rule of the person reaches its role: at the start, with its operation
     const many = role(), first = paths(many), named = many.own_rules.files.join('\n');
     assert.ok(first.some(p => p.endsWith('agents/senior-developer/core.md')));
     for (const a of pkg.cadence.projectAdditions.filter(a => a.roleId === roleId && !a.contexts && !a.capabilityId)) assert.ok(first.includes(a.path) || named.includes(a.path), a.path);
-    assert.match(named, /long\.md \(30000 characters\): read this file/);
+    assert.match(named, /long\.md \(30000 characters\)/);
   } finally { fs.writeFileSync(file, was); fs.rmSync(path.join(root, dir), {recursive: true, force: true}); }
+});
+
+test('S6 a helper that reads only the first answer has the steps of its task, or is told first where they are', {skip}, () => {
+  const tasks = JSON.parse(spawnSync(process.execPath, [path.join(root, 'node_modules/@cadence-garden/gardener/bin/cadence-gardener.mjs'), 'role', 'senior-developer'], {cwd: root, encoding: 'utf8'}).stdout).your_task.split('Names: ')[1].split(', ');
+  assert.ok(tasks.includes('delivery-dev-pr-verify') && tasks.length > 10, 'also the tasks that only a helper gets');
+  for (const op of ['delivery-dev-pr-verify', 'delivery-dev-story-implement', 'delivery-dev-story-ship']) {
+    const r = gardener(root, ['role', 'senior-developer', '--operation', op]);
+    assert.strictEqual(r.status, 0, r.stdout.slice(0, 300));
+    assert.ok(paths(r.json).some(p => p.endsWith(`/${op}/SKILL.md`)) || r.json.first.startsWith('The steps of your task are not all in this answer. They are in ') && r.json.first.includes(`/${op}/SKILL.md`), op);
+  }
 });
