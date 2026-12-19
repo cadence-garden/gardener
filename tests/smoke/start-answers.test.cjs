@@ -131,10 +131,14 @@ test('S3 every planned Skill of an installed role loads with --operation, as a g
     const r = gardener(root, b.json.command.replace(PREFIX, '').split(' '));
     assert.strictEqual(r.status, 0, c.id + ': ' + r.stdout.slice(0, 300));
     assert.ok(r.stdout.length <= LIMIT);
-    assert.ok(r.json.planned.startsWith(c.id + ' is marked as planned') && r.json.planned.includes('the mark stops no work'), c.id);
+    assert.strictEqual(r.json.planned, c.id + ' is planned and not released. Its text may serve as a guide. The rules of your role decide whether you do this work or return the card. Nothing counts as verified by this Skill.');
     assert.ok(Object.keys(r.json).indexOf('planned') < 5, 'near the top');
     assert.ok(paths(r.json).some(p => p.endsWith('/' + c.entry)) || r.json.first.startsWith('The steps of your task are not all in this answer. ') && r.json.first.includes(c.entry), c.id + ': its text, or where it is');
   }
+  // QA returns such a card by its own rules: they are in the same answer, and the line leaves the decision to them.
+  const qa = gardener(root, ['role', 'qa', '--operation', 'validation-story-qa-verify']).json;
+  assert.match(qa.resources.find(r => r.path.endsWith('/agents/qa/core.md')).content, /Planned Skills \(`validation-story-qa-verify`.*return `planned \/ not active`.*claim no verification/);
+  assert.match(qa.planned, /The rules of your role decide whether you do this work or return the card\. Nothing counts as verified/);
   for (const command of ['role', 'brief']) {
     const none = gardener(root, [command, 'qa', '--operation', 'no-such-task']);
     assert.strictEqual(none.status, 1);

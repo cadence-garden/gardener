@@ -99,7 +99,7 @@ const withPlanned=(root,roleId,contexts,value)=>{
  const skill=plannedSkill(root,roleId,[...contexts,...(typeof flags.operation==='string'?[flags.operation]:[])]);if(!skill)return {value,planned:{}};
  const resources=[...value.resources];
  if(skill.entry&&!resources.some(r=>r.path===skill.entry)){const absolute=loadInstalledPlant(root).resource(skill.entry,skill.owner);resources.push({owner:skill.owner,path:skill.entry,absolute,layer:'task',content:fs.readFileSync(absolute,'utf8')});}
- return {value:{...value,resources},planned:{planned:`${skill.id} is marked as planned in its package. Use its text as a guide; the mark stops no work. Say in your result what was missing.`}};
+ return {value:{...value,resources},planned:{planned:`${skill.id} is planned and not released. Its text may serve as a guide. The rules of your role decide whether you do this work or return the card. Nothing counts as verified by this Skill.`}};
 };
 // What a role reads at its start (lib/role-start.mjs). --full prints everything, for a program.
 const showRole=(root,roleId)=>loaded=>{
