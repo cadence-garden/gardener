@@ -19,7 +19,7 @@ test('behavior.correct selects the correction module, and a greeting does not', 
 
 test('the correction covers custom and installed assistants and the case without an authoring extension', () => {
   const body = read('bootstrap/references/correct-assistant.md');
-  for (const part of [/A reminder, a line in a brief or a memory entry lasts one chat and corrects nothing/, /An assistant without a description gets one first/, /Without an authoring extension you cannot regenerate an assistant/, /Never edit its generated files/, /without asking the owner/]) assert.match(body, part);
+  for (const part of [/A reminder, a line in a brief or a memory entry lasts one chat and corrects nothing/, /An assistant without a description gets one first/, /Without an authoring extension you cannot regenerate an assistant/, /Never edit its generated files/, /without asking the owner/, /a change to the protections is prepared, and the owner puts it into force/]) assert.match(body, part);
 });
 
 test('no shipped text invites another mechanism after a denial', () => {

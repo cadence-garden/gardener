@@ -32,4 +32,6 @@ from. A reminder, a line in a brief or a memory entry lasts one chat and correct
 
 Without an authoring extension you cannot regenerate an assistant. Say so in one
 sentence, do the corrections above that need none, and name the one that has to wait.
-Do all of this without asking the owner. An outside effect keeps its own permission.
+Do all of this without asking the owner, with one exception: a change to the
+protections is prepared, and the owner puts it into force. An outside effect keeps its
+own permission.
