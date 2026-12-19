@@ -118,6 +118,20 @@ test('S3 every task that a role offers loads, and each own module it can run is 
   assert.ok(roleOperations(root, 'senior-developer').includes('delivery-dev-story-implement'), 'an internal Skill is offered too');
 });
 
+test('S3 a planned task loads, says so and names its Skill; one without steps names the way on', {skip}, () => {
+  const op = 'delivery-dev-design-tokens', b = gardener(root, ['brief', 'senior-developer', '--operation', op]);
+  assert.strictEqual(b.status, 0, b.stdout);
+  const {json} = gardener(root, b.json.command.replace(PREFIX, '').split(' ')), said = json.planned;
+  assert.ok(paths(json).some(p => p.endsWith('/modules/design-tokens.md')), 'its module is loaded');
+  assert.match(said, /^delivery-dev-design-tokens is marked as planned in its package/);
+  const named = /Read also (\S+)\. /.exec(said);
+  assert.ok(named ? fs.existsSync(path.join(root, named[1])) : paths(json).some(p => p.endsWith(`/${op}/SKILL.md`)), said);
+  const none = gardener(root, ['role', 'backlog-curator', '--operation', 'promote-spikes']);
+  assert.strictEqual(none.status, 1);
+  assert.match(none.json.error, /^promote-spikes is planned: .*Load the role without --operation/);
+  assert.strictEqual(gardener(root, ['role', 'senior-developer', '--operation', 'delivery-dev-pr-verify']).json.planned, undefined);
+});
+
 test('S4 the command on the rules card of a helper loads its role with exactly the operation of the brief', {skip}, () => {
   const op = 'delivery-dev-pr-verify', fx = effects();
   const installed = gardener(root, ['hooks', 'install', '--yes'], {env: fx.env});
