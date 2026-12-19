@@ -60,7 +60,7 @@
     {
       "path": "agents/gardener/interface.md",
       "owner": "@cadence-garden/gardener",
-      "sha256": "2c2cc9bfa290d7148852bd4ed425482cc86492ee4ae5c4ebb568ccdccdde91b6"
+      "sha256": "ab5eb044f744296eb6dda82e3ca340b671c52baf2306e2f2228fce09777b529d"
     },
     {
       "path": "agents/gardener/modules/delegate-task.md",
@@ -115,7 +115,7 @@
     {
       "path": "agents/interpreter/interface.md",
       "owner": "@cadence-garden/gardener",
-      "sha256": "06c7ebdea3c97d47923a6035b55e5123d1d51aac072b2cdfea1445023d65b7b0"
+      "sha256": "76135cd86a46e79e876c8a7f01bbd2ecf534d5beb6ff3629932620275ce54c1b"
     },
     {
       "path": "agents/interpreter/modules/request-interpret.md",
