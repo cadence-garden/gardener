@@ -132,10 +132,10 @@ function garden(t) {
   return root;
 }
 
-test('conduct with contexts and role, in a garden with its own texts: every named command works and the parts equal --full', {skip: needBase}, t => {
+test('conduct with contexts, in a garden with its own texts: every named command works and the parts equal --full', {skip: needBase}, t => {
   const root = garden(t);
   const run = args => { const r = spawnSync(process.execPath, [path.join(repo, 'bin', 'cadence-gardener.mjs'), ...args], {cwd: root, encoding: 'utf8', maxBuffer: 1e8}); return {s: r.stdout, code: r.status, j: JSON.parse(r.stdout)}; };
-  for (const args of [['conduct', '--contexts', 'request.receive,work.start'], ['role', 'gardener']]) {
+  for (const args of [['conduct', '--contexts', 'request.receive,work.start']]) { // `role` has its own test: role-start.test.cjs
     const full = run([...args, '--full']).j, one = run(args), parts = [one];
     for (const c of one.j.read_next) { assert.ok(c.startsWith('npm run gardener -- ' + args[0])); parts.push(run(c.replace('npm run gardener -- ', '').split(' '))); }
     for (const p of parts) { assert.strictEqual(p.code, 0); assert.ok(p.s.length <= 24001, `${p.s.length} characters`); }
