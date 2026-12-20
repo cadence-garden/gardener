@@ -64,7 +64,7 @@ test('a registered file that is missing stops nobody: the rest loads, and the fi
     const r = run(args), short = run(args, []);
     assert.deepStrictEqual([r.ok, r.own], [true, ['all.md']], args.join(' '));
     for (const a of [r, short]) { assert.deepStrictEqual(a.missing_rules.files, ['gone.md']); assert.match(a.missing_rules.note, /restore the file or remove its entry/); }
-    assert.ok(Object.keys(short).indexOf('missing_rules') < 5, Object.keys(short).join(','));
+    assert.ok(Object.keys(short).indexOf('missing_rules') < 6, Object.keys(short).join(','));
   }
   assert.strictEqual(garden(t, [{path: 'gone.md', roleId: 'interpreter', required: true}])(['role', 'gardener']).missing_rules, undefined, 'a rule of another role');
   assert.deepStrictEqual(garden(t, [{path: 'gone.md'}])(['role', 'gardener']).own, []);

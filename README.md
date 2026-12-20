@@ -82,9 +82,10 @@ A host shows only the first part of a long command output. The answers an assist
 (`conduct`, `role`, `interface`, `delegate-context`, `context`, `helper`, `skills` and
 `conduct --catalog`) therefore stay below 24,000 characters, with the texts before the module
 index. `role` and `conduct --contexts` print what the first step needs: the protections, then whole
-operations. `by_need` names the command for every later moment (`--text`), and `last` the command
-to run next, or before the work is called done. In the other answers, when something does not fit,
-the answer starts with `INCOMPLETE`: `read_next` lists the
+operations. A variant comes with its base procedure, and a Flow with the Skill that the role carries
+out in it. `by_need` names the command for the later moments once (`--text <name>`), then each name
+with its moment, and `last` the command to run next, or before the work is called done. In the other
+answers, when something does not fit, the answer starts with `INCOMPLETE`: `read_next` lists the
 commands that print the rest, and `read_files` the long project files to read directly. When the
 texts change in between, the next command says so and names the command to start again with.
 `CADENCE_OUTPUT_LIMIT` lowers the limit for a host that shows less (6,000 at the least); a lower
@@ -136,7 +137,11 @@ test-mode run the Gardener reports the chain it would run and executes nothing:
 - `conduct` says so in one line right after the identity (`active_rules`); after the boundaries
   comes an `execution_mode` block (before an `unattended` block), naming the Assistant Base module `base-assistant.test-mode` to load first: its
   installed file (`resource`), or `cadence-gardener role <role id> --contexts execution.test`
-  (any installed role resolves it). Reads and read-only commands are expected; nothing else runs;
+  (any installed role resolves it). Only the commands that this module lists run;
+- in a test the first answer of `role` and `conduct` has the whole text of that module (`test_mode`) before every other text.
+  Outside a test it opens with one line (`test`) that names the command for it, because only the
+  first line of a task may say that it is a test. `role <role id> --operation <operation>` takes
+  `--contexts execution.test` too;
 - `conduct` leaves the daily update check out, so it writes no file and asks no registry. The same holds without
   the variable when the command asks for `--contexts execution.test`;
 - `delegate-task` resolves the recipient and returns `status: test-handoff` with the handoff

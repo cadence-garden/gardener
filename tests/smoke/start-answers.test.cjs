@@ -4,6 +4,7 @@
 // missing in the package. Every command here is one that an earlier answer named.
 const test = require('node:test');
 const assert = require('node:assert');
+const later = require('../later.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
@@ -36,7 +37,7 @@ function readAll(args, opts) {
     assert.strictEqual(r.status, 0, `${call}: ${(r.stdout + r.stderr).slice(0, 300)}`);
     assert.ok(r.stdout.length <= LIMIT, `${call}: ${r.stdout.length} characters`);
     answers.set(call, r.json);
-    const named = [...(r.json.by_need || []).map(l => l.split(': ').at(-1)), ...[...(r.json.last || '').matchAll(/run: (.*?)(?=\. B|$)/g)].map(m => m[1])];
+    const named = [...later(r.json.by_need).map(l => l.command), ...[...(r.json.last || '').matchAll(/run: (.*?)(?=\. B|$)/g)].map(m => m[1])];
     for (const c of named) {
       assert.match(c, PREFIX, `${call} names ${c}`);
       const next = c.replace(PREFIX, '');
@@ -74,7 +75,7 @@ test('S3 a role reads everything it names, and brief returns the command that lo
   assert.ok([...answers.keys()].some(c => c.endsWith('--text finish')));
   // Asked with a context that is no operation of the role, the answer offers its operations: that command works too.
   const hint = gardener(root, ['role', 'senior-developer', '--caller', 'gardener', '--contexts', 'execution.test']).json.task_commands;
-  for (const command of hint) assert.match(command.replace(PREFIX, ''), /^role senior-developer --caller gardener --operation [a-z0-9.-]+$/);
+  for (const command of hint) assert.match(command.replace(PREFIX, ''), /^role senior-developer --caller gardener --operation [a-z0-9.-]+ --contexts execution\.test$/);
   const next = gardener(root, hint.at(-1).replace(PREFIX, '').split(' '));
   assert.deepStrictEqual([next.status, next.json.ok], [0, true], next.stdout.slice(0, 300));
 });
@@ -187,7 +188,7 @@ test('S5 a rule of the person reaches its role: at the start, with its operation
   const file = path.join(root, 'package.json'), was = fs.readFileSync(file, 'utf8'), pkg = JSON.parse(was), op = 'delivery-dev-pr-verify', dir = '.cadence/custom/rules/';
   const add = (name, bound, length = 40) => { fs.mkdirSync(path.dirname(path.join(root, dir + name)), {recursive: true}); fs.writeFileSync(path.join(root, dir + name), 'Rule.'.padEnd(length, 'x')); pkg.cadence.projectAdditions.push({path: dir + name, ...bound, required: true}); };
   const roleId = 'senior-developer', role = (...args) => { const r = gardener(root, ['role', roleId, ...args]); assert.strictEqual(r.status, 0, r.stdout.slice(0, 300)); return r.json; };
-  const follow = line => role(...line.split(': ').at(-1).replace(PREFIX, '').split(' ').slice(2));
+  const follow = line => role(...line.command.replace(PREFIX, '').split(' ').slice(2));
   try {
     add('always.md', {roleId}); add('ask.md', {roleId, contexts: ['human.ask']}); add('verify.md', {roleId, capabilityId: op}); add('other-role.md', {roleId: 'qa'});
     fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
@@ -195,13 +196,13 @@ test('S5 a rule of the person reaches its role: at the start, with its operation
     assert.strictEqual(at.indexOf(dir + 'always.md'), 1, 'right after the protections');
     assert.ok(at.some(p => p.endsWith('agents/senior-developer/core.md')), 'the role itself keeps its place in the first answer');
     assert.match(one.precedence, /where it differs from a package text, it applies, except/);
-    const line = name => one.by_need.find(l => l.includes(dir + name));
-    assert.match(line('ask.md'), /^before you ask anyone a question \(with the project's own rules: /);
+    const line = name => later(one.by_need).find(l => l.when.includes(dir + name));
+    assert.match(line('ask.md').when, /^before you ask anyone a question \(with the project's own rules: /);
     assert.ok(paths(follow(line('ask.md'))).includes(dir + 'ask.md'));
-    assert.match(line('verify.md'), /^for the operation delivery-dev-pr-verify /);
+    assert.match(line('verify.md').when, /^for the operation delivery-dev-pr-verify /);
     assert.ok(paths(follow(line('verify.md'))).includes(dir + 'verify.md'));
     assert.ok(!JSON.stringify(one).includes('other-role.md'), 'a rule of another role stays there');
-    const how = one.by_need.find(l => l.startsWith('when the person tells you how to work from now on'));
+    const how = later(one.by_need).find(l => l.when.startsWith('when the person tells you how to work from now on'));
     assert.ok(paths(follow(how)).some(p => p.endsWith('own-rules.md')));
     assert.ok(paths(gardener(root, ['conduct', '--text', 'preferences']).json).some(p => p.endsWith('own-rules.md')), 'the Gardener gets it as well');
     // Many and long rules: what has no room is named in the first answer, and nothing is lost.
