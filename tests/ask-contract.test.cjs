@@ -9,7 +9,7 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8').replace(/\s+/g, ' ');
-const CLASSES = [/no recorded rule|unsettled decision/i, /undone cheaply|cheap undo/i, /fact (that exists )?in no (reachable )?source/i, /sign-in/i, /payment/i, /physical action/i, /irreversible or outside effect/i, /standing permission/i, /change to (the|a) protections?/i];
+const CLASSES = [/no recorded rule|unsettled decision/i, /undone cheaply|cheap undo/i, /fact (that exists )?in no (reachable )?source/i, /sign-in/i, /payment/i, /physical action/i, /irreversible or outside effect/i, /no permission/i, /change to (the|a) protections?/i];
 const SOURCES = ['bootstrap/core.md', 'bootstrap/references/orient-and-report.md'];
 
 test('the working patterns name the whole closed list and the startup core points to it', () => {

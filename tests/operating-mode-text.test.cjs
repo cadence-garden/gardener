@@ -24,6 +24,6 @@ test('work waits only for its checks, and the irreversible steps are listed', ()
   const rule = mode.rules.find(r => r.id === 'own-decisions').text, core = read('agents/gardener/core.md');
   assert.match(rule, /Work never waits for a person, only for its checks/);
   assert.match(core, /work never waits for a person, only for its checks/);
-  for (const step of ['deleting without a backup', 'sending messages', 'publishing or releasing', 'paying', 'accepting terms', 'rewriting shared history', 'changing access or security', 'exposing personal data', 'in doubt, a step counts as irreversible', 'A yes covers what it names']) assert.ok(rule.includes(step), step);
+  for (const step of ['deleting without a backup', 'sending messages', 'publishing or releasing', 'paying', 'accepting terms', 'rewriting shared history', 'changing access or security', 'exposing personal data', 'in doubt, a step counts as irreversible', 'permits exactly what it names', 'a task to prepare it permits no publishing']) assert.ok(rule.includes(step), step);
   assert.match(core, /`own-decisions` rule lists the irreversible steps/);
 });

@@ -84,13 +84,14 @@ authority: select only a flow whose documented conditions match the request and
 confirmed project bindings; unresolved ambiguity blocks dispatch. Before a Plant-backed
 flow with a `task_context` route, run `npm run gardener -- context <selected-skill>`.
 Load every returned resource in order: package baseline, selected task and process
-extensions, then project layers with final precedence. Pass that context to the
-selected specialist. Discovery does not load bodies; never load another task's
-guides to execute this one. A missing package context API blocks that task.
-Before a Plant-backed flow, resolve installed conduct, role, delegation and
-selected task contracts, then optional existing project additions with final
-precedence. Missing generated wrappers are valid; do not generate them or treat
-them as prerequisites. Apply only requested runtime adapters. Preserve every input
+extensions, then project layers with final precedence below the garden's laws. These are
+the laws in this garden's entry file, with any change its owner made knowingly. Pass
+that context to the selected specialist. Discovery does not load bodies; never load
+another task's guides to execute this one. A missing package context API blocks that
+task. Before a Plant-backed flow, resolve installed conduct, role, delegation and
+selected task contracts, then optional existing project additions with final precedence
+below the garden's laws. Missing generated wrappers are valid; do not generate them or
+treat them as prerequisites. Apply only requested runtime adapters. Preserve every input
 reference and distinguish target items from source evidence.
 
 - `plant`: use the Gardener-owned setup above.

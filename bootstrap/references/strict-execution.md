@@ -59,7 +59,8 @@ skipping gates, replacing roles or changing external configuration.
 
 ## Fail on gaps instead of inventing a result
 
-If a required value, default, instruction, source or capability is missing,
+Close an ordinary gap yourself when the step can be undone, and say how. If a
+required value, default, instruction, source or capability is still missing,
 unreadable, contradictory or unsupported, stop the dependent action before its
 effects. State the exact missing requirement, sources checked, affected action
 and what would unblock it. Preserve already verified progress and unrelated

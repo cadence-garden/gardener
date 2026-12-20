@@ -87,6 +87,26 @@ test('every text of --full is in the answer or behind a command that it names', 
   }
 });
 
+test('conduct names the laws in one line, also when they need work, and stays at one answer', {skip: needBase}, t => {
+  const root = garden(t), run = runner(root), start = ['conduct', '--contexts', 'request.receive,work.start'];
+  assert.match(run(start).j.laws, /laws apply/);
+  assert.strictEqual(run(['laws', 'apply']).j.ok, true);
+  const parts = follow(run, start);
+  assert.strictEqual(parts.length, 1);
+  assert.match(parts[0].j.laws, /top of AGENTS\.md, above every text here\. If you cannot see their text now, read it first/);
+  assert.strictEqual(run(['conduct']).j.laws, undefined);
+  // The block with the laws makes the entry file longer; its own rules stay in the answer, the laws do not come twice.
+  const json = path.join(root, 'package.json'), pkg = JSON.parse(fs.readFileSync(json, 'utf8'));
+  pkg.cadence.projectAdditions = [{path: 'AGENTS.md', required: true}]; fs.writeFileSync(json, JSON.stringify(pkg));
+  fs.appendFileSync(path.join(root, 'AGENTS.md'), '\nAsk before you change the budget.\n');
+  const again = follow(run, start), entry = again[0].j.resources.find(r => r.path === 'AGENTS.md'), file = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8');
+  assert.strictEqual(again.length, 1); assert.strictEqual(again[0].j.read_files, undefined);
+  assert.match(file, /cadence-gardener:laws/);
+  assert.ok(entry, 'the entry file is in the answer');
+  assert.doesNotMatch(entry.content, /cadence-gardener:laws|Purpose: a person can hand over/);
+  assert.ok(entry.content.includes(file.split('<!-- /cadence-gardener:laws -->')[1].trim()));
+});
+
 test('an operation is printed whole or named with its command, never cut', {skip: needBase}, t => {
   const one = runner(garden(t))(['conduct', '--contexts', 'request.receive,work.start,artifact.publish']).j;
   assert.notStrictEqual(one.resources.some(r => base(r) === 'publication-artifacts.md'), later(one.by_need).some(l => l.command.endsWith('--text publish')));
@@ -134,8 +154,9 @@ test('long texts of the project push out no protection and no part of an operati
 });
 
 test('the named commands keep the flags of the call, and the moments every work meets are named', {skip: needBase}, t => {
-  const run = runner(garden(t)), one = run(['conduct', '--unattended', '--run-id', 'night', '--contexts', 'request.receive,work.start']).j;
-  const lines = [...later(one.by_need).map(l => l.command), ...later(one.by_need).example, ...one.last.split('. ')];
+  const run = runner(garden(t)), parts = follow(run, ['conduct', '--unattended', '--run-id', 'night', '--contexts', 'request.receive,work.start']).map(p => p.j), one = parts[0];
+  assert.ok(parts.length <= 2, 'one answer, or a second one that the first names');
+  const lines = [...later(one.by_need).map(l => l.command), ...later(one.by_need).example, ...parts.flatMap(p => p.last.split('. '))];
   for (const l of lines) assert.match(l, /conduct --unattended --run-id night( --|$)/, l);
   for (const id of ['publish', 'results', 'helpers', 'questions', 'finish']) assert.ok(lines.some(l => l.endsWith('--text ' + id)), id);
   assert.strictEqual(run(words(later(one.by_need).find(l => l.name === 'results').command)).code, 0);

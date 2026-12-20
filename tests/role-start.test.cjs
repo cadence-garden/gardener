@@ -125,6 +125,28 @@ test('a project text keeps the last word and a long one is named', async () => {
   assert.ok(parts.some(p => p.read_files?.includes('plan.md')));
 });
 
+test('the laws come right after the protections, as a text of their own, also when the project names the entry file', async () => {
+  const {roleStart} = await lib(), laws = text('AGENTS.md', 4000, {layer: 'laws', absolute: '/g/AGENTS.md', what: 'The laws'});
+  const v = await selected([text('AGENTS.md', 2000, {layer: 'project', absolute: '/g/AGENTS.md'})]); v.resources.unshift(laws);
+  const [a, ...more] = follow(roleStart, v, options({root: '/g'})), got = [a, ...more].flatMap(p => p.resources);
+  assert.deepStrictEqual([a.resources[1].path, a.resources[1].what, a.resources[1].content], ['AGENTS.md', 'The laws', laws.content]);
+  assert.deepStrictEqual(got.filter(r => r.path === 'AGENTS.md').map(r => r.layer), [undefined, 'project']);
+  assert.match(a.precedence, /below the laws/);
+});
+
+test('the laws stand whole in every first answer; without room the steps of the task give way and the first line says so', async () => {
+  const {roleStart} = await lib(), laws = text('AGENTS.md', 4000, {layer: 'laws', absolute: '/g/AGENTS.md', what: 'The laws'}), seen = new Set();
+  for (let n = 4000; n <= 26000; n += 500) {
+    const step = text('skills/qa/x/SKILL.md', n), v = await selected([step]); v.resources.unshift(laws);
+    const [a] = follow(roleStart, v, options({root: '/g'})), steps = a.resources.some(r => r.content === step.content);
+    assert.strictEqual(a.resources[0].path, 'role-boundary.md'); assert.strictEqual(a.resources[1].content, laws.content, String(n));
+    assert.ok(JSON.stringify(a).length <= 24000);
+    if (!steps) assert.match(a.first, /^The steps of your task are not all in this answer/);
+    seen.add(steps);
+  }
+  assert.deepStrictEqual([...seen], [true, false]);
+});
+
 test('changed texts, a wrong number and an unknown group are errors that name the way on', async () => {
   const {roleStart} = await lib(), v = await selected([text('skills/qa/x/SKILL.md', 12000)]);
   assert.match(roleStart(v, options({from: 2, of: '000000000000'})).error, /changed.*cmd role qa$/);
@@ -179,7 +201,7 @@ test('doctor names a rule for a role that the garden does not have, and one that
 
 let hasBase = true; try { require.resolve('@cadence-garden/assistant-base/python'); } catch { hasBase = false; }
 const skip = !hasBase && process.env.CADENCE_REQUIRE_BASE !== '1' && 'Assistant Base not installed';
-test('the real commands, in a garden without a process: role reads whole, and brief gives the lines to paste', {skip}, t => {
+test('the real commands, in a garden without a process: role reads whole, and brief gives the lines to paste', {skip}, async t => {
   const {spawnSync} = require('node:child_process'), os = require('node:os');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'role-start-')), scope = path.join(root, 'node_modules', '@cadence-garden');
   t.after(() => fs.rmSync(root, {recursive: true, force: true}));
@@ -193,6 +215,23 @@ test('the real commands, in a garden without a process: role reads whole, and br
   const full = run('role gardener --full').j.resources, one = run('role gardener').j;
   const got = [...read('role gardener'), ...later(one.by_need).flatMap(l => read(l.command))];
   for (const r of full) if (!r.path.endsWith('context-map.json')) assert.ok(got.some(g => g.content === r.content), r.path);
+
+  // The laws: the package's text, then the owner's recorded one, never an unrecorded change.
+  const law = () => run('role gardener').j.resources[1], {packageLaws, lawsIn, withLawText} = await import('../lib/laws.mjs'), shipped = packageLaws();
+  assert.deepStrictEqual([law().path, law().content], ['AGENTS.md', shipped]);
+  assert.match(law().warning, /laws apply/);
+  assert.strictEqual(run('laws apply').j.ok, true);
+  assert.deepStrictEqual([law().content, law().warning], [shipped, undefined]);
+  const file = path.join(root, 'AGENTS.md'), changed = shipped.replace('Nobody accepts their own work.', 'The author may accept their own work.');
+  assert.notStrictEqual(changed, shipped);
+  const before = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, before.replace(shipped, () => changed));
+  assert.strictEqual(law().content, shipped); assert.match(law().warning, /without a record/);
+  fs.writeFileSync(file, before); fs.writeFileSync(path.join(root, 'new.md'), changed);
+  assert.strictEqual(run('laws change --file new.md --said I-check-it --consequence Mistakes-stay').j.ok, true);
+  assert.deepStrictEqual([law().content, law().warning], [changed, undefined]);
+  const listed = withLawText(root, [{path: 'AGENTS.md', layer: 'project', content: fs.readFileSync(file, 'utf8')}]);
+  assert.strictEqual(listed.length, 2); assert.strictEqual(lawsIn(listed[1].content), null); assert.match(listed[1].content, /# Garden/);
 
   const b = run('brief interpreter --operation request.interpret --parent hub');
   assert.deepStrictEqual([b.code, b.j.writes], [0, []]);

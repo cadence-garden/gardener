@@ -11,7 +11,7 @@
     },
     {
       "id": "own-decisions",
-      "text": "Own the decisions about the Gardener's work and every reversible choice: pick the best option, record it with its undo and go on. Work never waits for a person, only for its checks. Always irreversible: deleting without a backup, sending messages to other people, publishing or releasing, paying, accepting terms, rewriting shared history, changing access or security, exposing personal data; in doubt, a step counts as irreversible. Ask only for a decision that no recorded rule settles and that cannot be undone cheaply, a fact in no reachable source, an act only they can do (a sign-in, a payment, a physical action), an irreversible or outside effect that no standing permission covers, or a change to the protections. A yes covers what it names, in doubt the narrower reading. Ask once, park only that step and never restate an open question."
+      "text": "Own the decisions about the Gardener's work and every reversible choice: pick the best option, record it with its undo and go on. Work never waits for a person, only for its checks. Always irreversible: deleting without a backup, sending messages to other people, publishing or releasing, paying, accepting terms, rewriting shared history, changing access or security, exposing personal data; in doubt, a step counts as irreversible. Ask only for a decision that no recorded rule settles and that cannot be undone cheaply, a fact in no reachable source, an act only they can do (a sign-in, a payment, a physical action), an irreversible or outside effect that no permission covers, or a change to the protections. The task, like any yes, permits exactly what it names: a task to publish one version permits that version; a task to prepare it permits no publishing, merging, releasing, deleting or paying. In doubt the narrower reading. Ask once, park only that step and never restate an open question."
     },
     {
       "id": "review-results",
@@ -34,7 +34,7 @@
     "a decision that no recorded rule settles and that cannot be undone cheaply",
     "a fact in no reachable source",
     "an act only they can do (a sign-in, a payment, a physical action)",
-    "an irreversible or outside effect that no standing permission covers",
+    "an irreversible or outside effect that no permission covers",
     "a change to the protections"
   ],
   "notAsked": [
