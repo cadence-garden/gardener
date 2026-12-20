@@ -52,7 +52,7 @@ test('doctor flags missing project additions and ignores invalid pending role id
   fs.mkdirSync(path.join(root, '.cadence/pending'), {recursive: true});
   fs.writeFileSync(path.join(root, '.cadence/pending/role-regeneration.json'), JSON.stringify({schema: 'cadence-role-regeneration-pending-v1', roles: [{id: '../escape', decided: 'migrate'}]}));
   const w = roleWarnings(root);
-  assert.ok(w.some(x => /gone\/core\.md .*missing; conduct fails/.test(x)), JSON.stringify(w));
+  assert.ok(w.some(x => /gone\/core\.md .*missing; assistants work without it, and their first answer says so/.test(x)), JSON.stringify(w));
   assert.ok(w.some(x => /\.\.\/outside\.md points outside/.test(x)));
   assert.ok(w.some(x => /not a valid role id/.test(x)));
   assert.ok(!w.some(x => /Role \.\.\/escape /.test(x)));

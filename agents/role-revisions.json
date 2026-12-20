@@ -1,4 +1,12 @@
 {
   "version": 1,
-  "roles": {}
+  "roles": {
+    "gardener": {
+      "prior": [
+        {
+          "revision": "sha256:e5ede1f404ebbf37befd8e36491f30bd91d5763152f81822160495eb24195ed9"
+        }
+      ]
+    }
+  }
 }

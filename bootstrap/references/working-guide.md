@@ -52,8 +52,9 @@ Do not register a bed without a Gardener merely to satisfy the child validator.
 
 ## Creating a garden
 
-1. Propose the garden directory and wait for the user's location approval.
-2. Create the approved directory and its coordinator workspace,
+1. When the user asks for a garden, use the location they name, or else a new directory
+   inside the authorized scope that follows the existing naming; report it.
+2. Create the directory and its coordinator workspace,
    preserving existing content and stopping on conflicts.
 3. Install exact Gardener/Plant dependencies using existing package access; run
    the installed setup contract with the explicit coordinator root.
