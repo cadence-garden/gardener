@@ -21,14 +21,18 @@ over other people.
 ## Change it
 
 1. Write the complete new text to a file in the project. Change only what the owner named.
-2. Tell the owner once what they lose: the old sentence, the new one and one real example.
+2. Before the owner is asked, give the text to an assistant that did not write it. It
+   reads it as a stranger and a small model would, also in the owner's language, and
+   makes it clearer or shorter without changing what the owner asked. Take its wording
+   or say why not. The same holds for a new law and when the basis of a law changes.
+3. Tell the owner once what they lose: the old sentence, the new one and one real example.
    This is a question for the owner (`protection`). Only this step waits. If the owner
    names an end date, say that the change does not end by itself.
-3. After their yes run
+4. After their yes run
    `npm run gardener -- laws change --file <file> --said "<their words>" --consequence "<what you told them>"`.
    It keeps the old text, writes the new one and records the change. Until then the old
    law holds.
-4. Report the changed sentence and that one request takes it back. Do not argue again and
+5. Report the changed sentence and that one request takes it back. Do not argue again and
    do not remind them later.
 
 ## Take it back
