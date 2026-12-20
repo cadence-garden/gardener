@@ -184,6 +184,33 @@ test('C12 one that cannot load says so in roles and doctor, with the reason that
   } finally { for (const id of Object.keys(broken)) fs.rmSync(path.join(root, dir, id), {recursive: true}); }
 }));
 
+test('C15 a rule of the person for one operation comes with it, and is named without it', {skip}, () => each((root, plant) => {
+  bookkeeper(root); const was = fs.readFileSync(path.join(root, 'package.json'), 'utf8'), rule = '.cadence/custom/rules/op.md', text = '# Rule\n\n## First\n\nOne.\n\n## Second\n\nTwo.\n';
+  write(root, rule, text);
+  const of = v => v.resources.filter(r => r.path === rule).map(r => r.content), named = v => (v.by_need || []).filter(l => l.includes(rule));
+  try {
+    for (const [roleId, op, other] of [['bookkeeper', 'receipt.sort', 'expense.report'], ['interpreter', 'request.interpret'], ...(plant ? [['qa', 'question.answer']] : [])]) for (const bound of [{roleId}, {}]) {
+      rules(root, [...(JSON.parse(was).cadence?.projectAdditions || []), {path: rule, capabilityId: op, ...bound, required: true}]);
+      const say = [roleId, JSON.stringify(bound)].join(' '), caller = roleId === 'interpreter' ? ['--caller', 'gardener'] : [], role = (...more) => ok(root, ['role', roleId, ...caller, ...more]);
+      const v = role('--operation', op);
+      assert.deepStrictEqual([of(v), named(v)], [[text], []], say);
+      assert.deepStrictEqual(of(gardener(root, ['role', roleId, ...caller, '--operation', op, '--full']).json), [text], say + ' --full');
+      assert.deepStrictEqual(of(role('--operation', op, '--contexts', 'execution.test')), [text], say + ' in a test');
+      // Without the operation the answer names it with its command, also in a test.
+      for (const more of [[], ['--contexts', 'execution.test']]) {
+        const start = role(...more); assert.deepStrictEqual(of(start), [], say);
+        assert.match(named(start)[0], new RegExp(`^for the operation ${op.replace('.', '\\.')} .* --operation ${op.replace('.', '\\.')}`), say + ' ' + more);
+      }
+      if (other) assert.deepStrictEqual(of(role('--operation', other)), [], say + ': not with another operation');
+    }
+    // One file registered more than once is one whole text.
+    rules(root, [{path: rule, roleId: 'bookkeeper'}, {path: rule, capabilityId: 'receipt.sort'}, {path: rule, contexts: ['receipt.sort']}, {path: 'AGENTS.md', roleId: 'bookkeeper'}]);
+    write(root, 'AGENTS.md', text);
+    const all = ok(root, ['role', 'bookkeeper', '--operation', 'receipt.sort']);
+    for (const file of [rule, 'AGENTS.md']) assert.deepStrictEqual(all.resources.filter(r => r.path === file).map(r => r.content), [text], file);
+  } finally { fs.writeFileSync(path.join(root, 'package.json'), was); fs.rmSync(path.join(root, rule)); }
+}));
+
 test('C13 in a test it gets the whole text of test mode first, and the texts of the real work', {skip}, () => each(root => {
   const args = ['role', 'bookkeeper', '--operation', 'receipt.sort'], plain = ok(root, args), command = /(role bookkeeper --operation receipt\.sort --contexts execution\.test)/.exec(plain.test)[1].split(' ');
   const whole = fs.readFileSync(path.join(root, 'node_modules/@cadence-garden/assistant-base/payload/agents/base-assistant/modules/test-mode.md'), 'utf8');

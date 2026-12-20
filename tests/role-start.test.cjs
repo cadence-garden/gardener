@@ -165,8 +165,11 @@ test('doctor names a rule for a role that the garden does not have, and one that
   const entry = (file, roleId, length = 10) => { fs.mkdirSync(path.dirname(path.join(root, file)), {recursive: true}); fs.writeFileSync(path.join(root, file), 'x'.repeat(length)); return {path: file, roleId, required: true}; };
   const dir = '.cadence/custom/', list = [entry(dir + 'rules/mine.md', 'gardener'), entry(dir + 'agents/mine/core.md', 'mine'), entry(dir + 'rules/ghost.md', 'ghost'), entry('long.md', 'interpreter', 9000)];
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'g', dependencies: {'@cadence-garden/gardener': '1.0.0'}, cadence: {projectAdditions: list}}));
-  // A folder is an assistant of the project only with its context map.
-  assert.ok(additionWarnings(root).some(w => w.includes('is for role mine')));
+  // A folder without its context map has its own line (custom-roles.mjs), which names the missing file:
+  // nothing here may advise to remove the entry of that assistant.
+  assert.ok(!additionWarnings(root).some(w => w.includes('mine')));
+  const {refusedAssistants} = await import('../lib/custom-roles.mjs'), [line] = refusedAssistants(root, undefined);
+  assert.match(line.message, /agents\/mine is not an assistant yet: it has no context-map\.json.*Its form is described in .*custom-team\.md\. Entries for it in package\.json can stay\./);
   fs.writeFileSync(path.join(root, dir, 'agents/mine/context-map.json'), '{}');
   const found = additionWarnings(root);
   assert.strictEqual(found.length, 2, found.join('\n'));

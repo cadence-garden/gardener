@@ -10,7 +10,7 @@ import {prepare,suggestDest} from '../lib/prepare.mjs';
 import {createGarden,spawnNpm} from '../lib/garden.mjs';
 import {bootstrap,discover,children,delegate,modeReceipt} from '../lib/project.mjs';
 import {projectMode} from '../lib/plant-package.mjs';
-import {loadSkills,roleOperations,loadTaskContext,loadInstalledContext,loadDelegateContext,projectAdditions,missingRules} from '../lib/registry.mjs';
+import {loadSkills,roleOperations,loadTaskContext,loadInstalledContext,loadDelegateContext,projectAdditions,forOperations,missingRules} from '../lib/registry.mjs';
 import {notLoaded,sameOperation} from '../lib/contextual-conduct.mjs';
 import {route,extensionIntent} from '../lib/route.mjs';
 import {outputPreflight} from '../lib/output-preflight.mjs';
@@ -81,7 +81,7 @@ const byMap=(root,id)=>ownRoleIds().includes(id)||isCustom(root,id);
 const additionsFor=(root,roleId)=>projectAdditions(root).filter(a=>!(String(a?.path).startsWith(`${CUSTOM}/agents/${roleId}/`)&&isCustom(root,roleId)));
 const loadByMap=(root,roleId,contexts=[])=>{
  let plant=null,plantError=null;try{plant=basePlant(isGardenerOnlyGarden(root)?gardenerLayer():loadInstalledPlant(root),gardenerLayer);}catch(error){plantError=error.message;}
- try{return resolveGardenerRole(root,{roleId,contexts,plant,plantError,assistantBase:assistantBaseInstall(root),additions:additionsFor(root,roleId)});}
+ try{return resolveGardenerRole(root,{roleId,contexts,plant,plantError,assistantBase:assistantBaseInstall(root),additions:forOperations(additionsFor(root,roleId),contexts)});}
  catch(error){if(flags.operation!==undefined&&/^Unknown contextual operation/.test(error.message))throw unknownOperation(root,roleId,flags.operation);throw error;}
 };
 const unknownOperation=(root,roleId,operation)=>Error(`Unknown operation of ${roleId}: ${operation}. Run ${commandPrefix(root)}role ${roleId}: its answer lists the tasks of this role.`);
@@ -159,8 +159,10 @@ const showRole=(root,roleId)=>loaded=>{
  const named=typeof flags.skill==='string'||planned.planned!==undefined||contexts.some(c=>own.includes(c)||c.startsWith(roleId+'.'));
  // The text of test mode opens the first answer; everything else is as for the real work.
  const asked=flags.operation===undefined?contextFlags().contexts??[]:[],notice=testNotice(root,{testing,command:`${sameCommand(root,['--contexts'])} --contexts ${[...asked,TEST_TRIGGER].join(',')}`});
- const role={...value,resources:[...value.resources.filter(r=>!isTestText(r)),rulesText(root)]},additions=additionsFor(root,roleId),operation=ids.length?ids:undefined,flow=typeof flags.flow==='string'?flags.flow:undefined;
- const rules=ownRules(additions,{roleId,contexts,operation,ownsOperation:id=>loadSkills(root).some(s=>s.name===id&&s.owner===roleId)||Boolean(plannedSkill(root,roleId,[id])),flow,files:wanted=>projectFiles(root,additions.map(({capabilityId,flowId,...a})=>({...a,...(ids.includes(capabilityId)?{}:{capabilityId}),...(flowId===flow?{}:{flowId})})),{roleId,contexts:wanted})});
+ // The operations of this call, under each of their names. A moment or test mode is none: then the rules for an operation are named.
+ const taken=[...ids,...sameOperation(contexts.filter(c=>c===flags.operation||own.includes(c)||c.startsWith(roleId+'.')),map?map.modules:value.contextProfile?.catalog||[])];
+ const role={...value,resources:[...value.resources.filter(r=>!isTestText(r)),rulesText(root)]},additions=additionsFor(root,roleId),operation=taken.length?taken:undefined,flow=typeof flags.flow==='string'?flags.flow:undefined;
+ const rules=ownRules(additions,{roleId,contexts,operation,ownsOperation:id=>own.includes(id)||loadSkills(root).some(s=>s.name===id&&s.owner===roleId)||Boolean(plantOrNull(root)?.capabilities?.().some(c=>c.id===id&&c.actor===roleId)),flow,files:wanted=>projectFiles(root,additions.map(({capabilityId,flowId,...a})=>({...a,...(taken.includes(capabilityId)?{}:{capabilityId}),...(flowId===flow?{}:{flowId})})),{roleId,contexts:wanted})});
  const r=roleStart(role,{...task,roleId,rules,notice,testing:asTest,missing,bare:sameCommand(root,['--contexts','--operation','--skill']),contexts,operations:named?[]:map?[...new Set(own)]:roleOperations(root,roleId,value.contextProfile?.catalog),boundary:boundaryText(root),keep:recordsRuns(root)?['finish']:[],command:sameCommand(root),plain:sameCommand(root,['--contexts']),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
  out(r,r.ok?0:1);
 };
