@@ -1,0 +1,109 @@
+# Hubs
+
+Optional. Use this only when the person has asked to work through hubs, or as a hub
+or lane. Setting up, changing or undoing hubs: Skill `hub-setup`.
+
+A **hub** is a chat that coordinates one area with a stream of work. A **lane** is a
+chat under a hub: **lasting** (holds a part of the area and is reused) or
+**temporary** (one stream, archived once accepted). Any chat may also use agents.
+Helpers, chats and their lifecycle follow Assistant Base: "Work side by side"
+(`parallel-agents.md`), "Several delegates and helper chats" (`delegation-status.md`)
+and refused starts (`docs/process/assistant-execution.md`). This module adds only
+what is specific to hubs.
+
+## Lines
+
+- Gardener → hub → lane. Work flows down and results flow up, one level at a time;
+  a lane never reports past its hub. Questions climb the same line, and only the top
+  Gardener asks the person.
+- Every message is a Request card or a filled Callback.
+- The card, not the runtime's tree of sessions, sets who reports to whom.
+- A hub answers to its parent for everything its lanes deliver, and reads each
+  result before it counts.
+
+## A hub stays free
+
+A hub reads cards, divides, briefs, reviews, accepts and keeps its board. Anything
+that would make the next card wait goes to a lane or an agent.
+
+## Rights
+
+- A hub may open, reuse and archive its own lanes, and give its lanes the same rights
+  for a lasting sub-area. Otherwise a lane uses agents.
+- Reuse comes first. Before opening a lane, look on the board for an idle one of the
+  subject whose context is not full.
+
+| Situation | Do |
+|---|---|
+| A fitting lane is idle | Send the item there |
+| All busy; the item is independent and lasts or waits | Open a lane (temporary for one stream) |
+| All busy; the item can wait | Queue it on the board |
+| A lane is full or has drifted | A fresh lane with a hand-over note; archive the old one |
+| One-off work without waits | An agent |
+
+A hub never opens a second assistant in charge, never writes outside the garden
+(Publisher does), never accepts its own work, and never routes a refused step.
+
+## Starting chats
+
+Starting a chat may be refused, for example on a turn that another assistant's
+message began. A refusal is handled as Assistant Base says. Keep starts rare:
+
+- open lasting lanes ahead, on the person's own turn;
+- reuse lanes, and keep a reserve lane per busy hub;
+- go on with agents meanwhile.
+
+## The hub board
+
+Each hub keeps one board file, and only the hub writes it. Per lane it records:
+
+- session, lasting or temporary, and state (busy, free, or waits for X);
+- current work, and the end condition of a temporary lane;
+- the queue.
+
+The Gardener reads boards instead of asking how work is going.
+
+## Communication
+
+**Lane → hub**
+
+- A Callback when an item is done or stuck: status, result reference, checks with
+  their output, what is not checked, refused steps, and proposed updates for places
+  the lane does not own.
+- A question or blocker card at once.
+- "Free" when it can take more. The hub assigns the next item and writes the board;
+  a lane never takes an item by itself.
+
+**Hub → Gardener**
+
+- One Callback per pool, after every item has reported and was reviewed. Its first
+  line is the status line:
+  `<hub> · pool <id> · done N/M · blocked K · questions Q · lanes busy B/L · next: <action>`.
+  Then, per item: outcome, reference and what the hub checked. Then leftovers,
+  proposed work-plan updates and free capacity.
+- At once: a question only the Gardener or the person holds, a blocker of the whole
+  pool, a refused step or start, and "pool running dry" (fewer ready items than free
+  lanes).
+
+**Gardener → hub: a work pool** (`bootstrap/templates/pool-card.md`)
+
+The items follow the handoff rules. A pool adds only:
+
+1. At least one ready item per lasting lane. Reserve lanes stay free for the
+   unplanned. A pool that cannot fill the lanes says why.
+2. `after: <ids>`. The hub may serialise more for a stated reason, never less.
+3. Every item has `writes` and `reads that others write`.
+4. "Done when", checkable by someone other than the author.
+5. Priority is a rank, not a date.
+6. The permissions that cover the items are named once; items add none.
+7. One open pool per hub, plus additions. Leftovers are carried over by id or
+   dropped by name.
+8. Optional pre-assignment of items to lanes.
+
+## Area extensions
+
+A package that serves an area may add its own context: its places, what divides,
+its single writers, its limits. A package above the Gardener declares
+`extends: ['gardener.hubs']`. A package the Gardener depends on states its facts for
+"several instances side by side" and names no hub; the Gardener or the project layer
+binds it. This module names no hub type.
