@@ -27,6 +27,18 @@ test('its ID as an ordinary word, a question and a better Skill do not go to it'
   assert.strictEqual((await ask('review the pull request', [TESTER])).skill, 'review-pull-request');
 });
 
+test('a Skill that gets the request without assistants of the project keeps it, unless the request names one', async () => {
+  const HELPER = ['sprint-helper', 'Plan the next sprint, review a pull request and write the sprint plan.', ['sprint.plan', 'pull.request.review']];
+  for (const request of ['plan the sprint', 'review the pull request', 'plan the next sprint and write the sprint plan', 'review pull request #12']) {
+    const without = await ask(request, []), r = await ask(request, [HELPER]);
+    assert.ok(without.action === 'run' || without.requested, request);
+    assert.deepStrictEqual(r, without, request);
+  }
+  assert.strictEqual((await ask('plan a family trip', [])).skill, 'plan-sprint');
+  assert.strictEqual((await ask('plan a family trip', [TRIPS])).assistant, 'trip-planner', 'one shared word is no claim');
+  assert.strictEqual((await ask('let the sprint helper plan the sprint', [HELPER])).assistant, 'sprint-helper');
+});
+
 test('items that the request names go with it; without it they are read first', async () => {
   const named = await ask('ask the tester to look at #12', [TESTER]);
   assert.deepStrictEqual([named.action, named.assistant, named.refs.length], ['run', 'tester', 1]);
@@ -34,7 +46,8 @@ test('items that the request names go with it; without it they are read first', 
 });
 
 test('an unclear request names the assistant among the candidates, never as a Skill', async () => {
-  const r = await ask('plan something', [TRIPS]);
+  const r = await ask('plan a trip', [TRIPS]);
+  assert.strictEqual(r.action, 'ask');
   for (const c of r.candidates) assert.ok(c.skill !== 'trip-planner');
   assert.ok(r.candidates.some(c => c.assistant === 'trip-planner'));
 });

@@ -100,6 +100,7 @@ test('C6 it may build on another assistant of the project', {skip}, () => each(r
   assert.ok(order.every((n, i) => n >= 0 && (i === 0 || n > order[i - 1])), order.join());
   assistant(root, 'tax-helper', {responsibility: 'x', parent: {id: 'tax-helper'}});
   assert.match(refused(root, ['role', 'tax-helper']), /cycle at tax-helper/);
+  fs.rmSync(path.join(root, '.cadence/custom/agents/tax-helper'), {recursive: true});
 }));
 
 test('C7 the ID of an installed role is refused, and a broken one stops nobody else', {skip}, () => each((root, plant) => {
@@ -117,7 +118,7 @@ test('C7 the ID of an installed role is refused, and a broken one stops nobody e
   assert.match(refused(root, ['role', 'lost', '--operation', 'lost.find']), /agents\/lost\/modules\/lost-find\.md is unavailable/);
   const all = ok(root, ['roles']);
   assert.ok(!all.project_assistants.some(a => a.id === taken) && all.not_used.length === 2);
-  assert.match(all.project_assistants.find(a => a.id === 'lost').problem, /lost-find\.md is missing/);
+  assert.match(all.project_assistants.find(a => a.id === 'lost').problem, /lost-find\.md is unavailable/);
   const warnings = gardener(root, ['doctor']).json.warnings.join('\n');
   for (const id of [taken, 'half', 'lost']) assert.match(warnings, new RegExp(`(agents/| assistant )${id} `), id);
   ok(root, ['role', 'bookkeeper']);
@@ -161,3 +162,50 @@ test('C11 an entry that the migration registered for the core of an assistant ch
   rules(root, [...JSON.parse(was).cadence.projectAdditions, {path: '.cadence/custom/agents/bookkeeper/core.md', roleId: 'bookkeeper'}]);
   try { assert.deepStrictEqual(ok(root, ['role', 'bookkeeper']).resources.map(r => r.path), before); } finally { fs.writeFileSync(file, was); }
 }));
+
+test('C12 one that cannot load says so in roles and doctor, with the reason that role gives', {skip}, () => each((root, plant) => {
+  const dir = '.cadence/custom/agents/', map = (id, change) => { const f = path.join(root, dir, id, 'context-map.json'), m = JSON.parse(fs.readFileSync(f, 'utf8')); change(m); fs.writeFileSync(f, JSON.stringify(m)); };
+  const broken = {'bad-parent': {id: 'bookeeper'}, 'circle-a': {id: 'circle-b'}, 'circle-b': {id: 'circle-a'}, 'bad-path': undefined, 'bad-number': undefined, 'below-bad': {id: 'bad-parent'}, ...(plant ? {'on-process-role': {id: 'qa'}} : {})};
+  for (const [id, parent] of Object.entries(broken)) assistant(root, id, {responsibility: 'Something.', operations: {[id.replace(/-/g, '') + '.go']: 'x'}, ...(parent ? {parent} : {})});
+  write(root, '.cadence/secret.md', 'SECRET\n');
+  map('bad-path', m => { m.modules[0].resources = ['agents/bad-path/../../../secret.md']; });
+  map('bad-number', m => { m.modules[0].resources = [7]; });
+  try {
+    const listed = ok(root, ['roles']).project_assistants, warnings = gardener(root, ['doctor']).json.warnings;
+    for (const id of Object.keys(broken)) {
+      const said = refused(root, ['role', id, ...(id === 'bad-path' ? ['--operation', 'badpath.go'] : [])]), problem = listed.find(a => a.id === id).problem;
+      assert.strictEqual(problem, said, id);
+      assert.ok(!/undefined|is not a function|SECRET/.test(said) && said.length > 30, `${id}: ${said}`);
+      assert.ok(warnings.includes(`The assistant ${id} of this project cannot load: ${said}`), id);
+      assert.notStrictEqual(ok(root, ['route', 'ask the ' + id.replace(/-/g, ' ') + ' for something']).assistant, id);
+    }
+    assert.match(listed.find(a => a.id === 'bad-parent').problem, /bad-parent extends bookeeper, which is neither base-assistant nor another assistant/);
+    assert.ok(!listed.find(a => a.id === 'bookkeeper').problem, 'the others go on');
+  } finally { for (const id of Object.keys(broken)) fs.rmSync(path.join(root, dir, id), {recursive: true}); }
+}));
+
+test('C13 in a test it gets the whole text of test mode first, and the texts of the real work', {skip}, () => each(root => {
+  const args = ['role', 'bookkeeper', '--operation', 'receipt.sort'], plain = ok(root, args), command = /(role bookkeeper --operation receipt\.sort --contexts execution\.test)/.exec(plain.test)[1].split(' ');
+  const whole = fs.readFileSync(path.join(root, 'node_modules/@cadence-garden/assistant-base/payload/agents/base-assistant/modules/test-mode.md'), 'utf8');
+  for (const v of [ok(root, command), gardener(root, args, {env: {CADENCE_EXECUTION_MODE: 'test', CADENCE_TEST_RUN: 'c13'}}).json]) {
+    assert.strictEqual(v.test_mode.content, whole);
+    assert.deepStrictEqual(v.resources.map(r => r.path), plain.resources.map(r => r.path));
+  }
+}));
+
+test('C14 with a damaged process package no folder of the project passes for an installed role, and doctor names the damage', {skip}, () => {
+  const root = gardens[true], at = path.join(root, 'node_modules/@cadence-garden/scrum-core'), files = ['package.json', 'payload/agents/qa/core.md'].map(f => path.join(at, f)), was = files.map(f => fs.readFileSync(f));
+  const damage = () => (gardener(root, ['doctor']).json.warnings || []).filter(w => /process package is damaged/.test(w));
+  assistant(root, 'qa', {responsibility: 'Not this one.', core: 'WRONG'});
+  try {
+    assert.deepStrictEqual(damage(), []);
+    for (const [i, text] of ['{', 'changed'].entries()) {
+      fs.writeFileSync(files[i], text);
+      const r = gardener(root, ['role', 'qa']), listed = ok(root, ['roles']);
+      assert.ok(r.status === 1 && !r.stdout.includes('WRONG'));
+      assert.ok(!listed.project_assistants.some(a => a.id === 'qa'));
+      assert.strictEqual(damage().length, 1);
+      fs.writeFileSync(files[i], was[i]);
+    }
+  } finally { files.forEach((f, i) => fs.writeFileSync(f, was[i])); fs.rmSync(path.join(root, '.cadence/custom/agents/qa'), {recursive: true}); }
+});

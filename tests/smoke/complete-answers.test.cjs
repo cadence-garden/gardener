@@ -61,7 +61,8 @@ test.before(async () => {
 
 test('K1 every offered task brings or names each text that it rests on', {skip: off}, async t => {
   const faults = [], tasks = [], moments = new Set(), report = {steps: [], split: []};
-  const roles = [...new Set(['gardener', 'interpreter', ...(plant ? plant.roles().map(r => r.id) : [])])];
+  const own = ['gardener', 'interpreter', ...((await run('roles --full')).json.project_assistants || []).filter(a => !a.problem).map(a => a.id)]; // their definitions are not in the package
+  const roles = [...new Set([...own, ...(plant ? plant.roles().map(r => r.id) : [])])];
   await inParallel(roles, async role => {
     let start = 'role ' + role, w = await walk(start); const caller = /^Only ([a-z-]+) calls /.exec(w.error || '');
     if (caller) w = await walk(start += ' --caller ' + caller[1]);
@@ -79,8 +80,8 @@ test('K1 every offered task brings or names each text that it rests on', {skip: 
     const operation = / --operation ([a-z0-9.-]+)/.exec(start)[1], has = f => w.texts.has(path.normalize(f));
     (Object.keys(w.first.missing_texts || {}).length ? report.split : report.steps).push(start);
     if (w.first.missing_texts) say(JSON.stringify(w.first.missing_texts.texts));
-    // What the definitions of the package select for it, at the start or at a named moment. The Gardener's own roles have theirs in its package.
-    let want = null; if (plant && !['gardener', 'interpreter'].includes(role)) for (const o of [{capabilityId: operation}, {contexts: [operation]}]) try { want = plant.resolveRole({consumer: root, profile: 'contextual', roleId: role, ...o}); break; } catch { /* the other form */ }
+    // What the definitions of the package select for it, at the start or at a named moment.
+    let want = null; if (plant && !own.includes(role)) for (const o of [{capabilityId: operation}, {contexts: [operation]}]) try { want = plant.resolveRole({consumer: root, profile: 'contextual', roleId: role, ...o}); break; } catch { /* the other form */ }
     const late = full ? new Set() : null; if (full) for (const n of w.names) for (const f of (await moment(w, n)).keys()) late.add(f);
     for (const r of want?.resources || []) if (!/context-map\.json$/.test(r.path) && !has(r.absolute) && (full ? !late.has(path.normalize(r.absolute)) : /skills\/.*SKILL\.md$|agents\/(?!base-assistant)/.test(r.path))) say('not here: ' + r.path);
     for (const [f, content] of w.texts) {

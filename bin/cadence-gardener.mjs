@@ -38,7 +38,7 @@ import {plantState,plantDrift} from '../lib/plant-state.mjs';
 import {effectivePreferences,gardenCopy,receivePreferences} from '../lib/preferences.mjs';
 import {delegateMarker,delegateTask,chooseRecipient,confirmQueued,recordEvent,relayAnswer,trackedState,rebuildState,forwardAreaHop,resumeOnStub,escalateToHuman,listOpenQuestionCards,clearHumanMark,closeQuestionCard,getQuestionCard,recordBreach,replacementTicket,limitLine} from '../lib/assignment.mjs';
 import {verifyResult,recordCommentLink,requestRevision,answerAcceptanceQuestion} from '../lib/acceptance.mjs';
-import {ownRoleIds,installedRoleIds,customRoleIds,customDir,CUSTOM,PROJECT,resolveGardenerRole,assistantBaseInstall,projectFiles,basePlant,readRoleMap} from '../lib/role.mjs';
+import {file as roleFile,ownRoleIds,installedRoleIds,customRoleIds,customDir,CUSTOM,PROJECT,resolveGardenerRole,assistantBaseInstall,projectFiles,basePlant,readRoleMap} from '../lib/role.mjs';
 import {customAssistants,customEntries,customIndex,customRoute,refusedAssistants} from '../lib/custom-roles.mjs';
 import {loadInstalledPlant} from '../lib/plant-package.mjs';
 import {interpretCheckCli} from '../lib/interpret-check.mjs';
@@ -89,9 +89,9 @@ const briefCommand=(root,id='<id>')=>`${commandPrefix(root)}brief ${id} --operat
 const projectAssistants=root=>customIndex(customAssistants(root,plantOrNull(root)),{brief:briefCommand(root),roles:commandPrefix(root)+'roles'});
 // What a caller reads about an assistant of the project: its interface, or its own text if it has none.
 const customInterface=(root,id)=>{
- const role=loadByMap(root,id),own=role.resources.filter(r=>r.owner===PROJECT&&r.path.startsWith(`agents/${id}/`)),file=path.join(customDir(root),'agents',id,'interface.md'),found=fs.existsSync(file);
+ const role=loadByMap(root,id),own=role.resources.filter(r=>r.owner===PROJECT&&r.path.startsWith(`agents/${id}/`)),found=fs.existsSync(path.join(customDir(root),'agents',id,'interface.md'));
  return {role:{id,owner:PROJECT,entry:`${CUSTOM}/agents/${id}/core.md`,extends:readRoleMap(id,customDir(root),PROJECT).extends.id},...(({responsibility,operations})=>({responsibility,operations}))(customAssistants(root,plantOrNull(root)).find(a=>a.id===id)),start:briefCommand(root,id),
-  resources:found?[{owner:PROJECT,path:`${CUSTOM}/agents/${id}/interface.md`,absolute:file,layer:'interface',content:fs.readFileSync(file,'utf8')}]:own.filter(r=>r.path.endsWith('/core.md')),
+  resources:found?[{owner:PROJECT,path:`${CUSTOM}/agents/${id}/interface.md`,layer:'interface',...(({absolute,content})=>({absolute,content}))(roleFile(customDir(root),`agents/${id}/interface.md`,id,PROJECT))}]:own.filter(r=>r.path.endsWith('/core.md')),
   delegateContext:{mode:found?'compact-interface':'core',compact:found,dispatch:'not-performed'},writes:[],activated:false};
 };
 // A role whose catalog entry names its callers (lib/callers.mjs): the answer for anyone else, or
@@ -467,7 +467,7 @@ try{
   }else if(command==='roles'){
    // Who works here: the installed roles by ID, and the project's own assistants with their operations.
    const plant=plantOrNull(root),refused=refusedAssistants(root,plant).map(r=>r.message);
-   read(root,{ok:true,roles:[...new Set([...ownRoleIds(),...(plant?.roles?.()||[]).map(r=>r.id)])].sort(),...(refused.length?{not_used:refused}:{}),project_assistants:customAssistants(root,plant).map(({checkedWith,...a})=>({...a,...(a.problem?{}:{start:briefCommand(root,a.id)})}))},{key:'project_assistants'});
+   read(root,{ok:true,roles:[...new Set([...ownRoleIds(),...(plant?.roles?.()||[]).map(r=>r.id)])].sort(),...(plant===null?{not_loaded:`The installed process package cannot load, so its roles and the project's own assistants are not listed here. Run: ${commandPrefix(root)}doctor`}:{}),...(refused.length?{not_used:refused}:{}),project_assistants:customAssistants(root,plant).map(({checkedWith,...a})=>({...a,...(a.problem?{}:{start:briefCommand(root,a.id)})}))},{key:'project_assistants'});
   }else if(command==='skills'){
    const s=setup(root);read(root,{ok:true,setup:s,skills:loadSkills(root).map(k=>({name:k.name,entry:k.entry,path:k.path,source:k.source,routable:k.routable,owner:k.owner,run_by:k.run_by,ready:k.routable?(k.readiness?.status || 'check the skill own prerequisites'):'gardener',description:k.description,status:k.status,prerequisites:k.prerequisites||[],readiness:k.readiness||null,task_context:k.task_context||null}))},{key:'skills'});
   }else if(command==='status'){
