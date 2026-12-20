@@ -6,10 +6,10 @@ const assert = require('node:assert');
 
 const skill = (name, description) => ({name, description, routable: true, owner: 'dev', run_by: 'assistant', source: 'plant', entry: 'public'});
 const skills = [skill('review-pull-request', 'Review a pull request.'), skill('plan-sprint', 'Plan the next sprint.')];
-async function ask(request, assistants) {
+async function ask(request, assistants, known = skills) {
   const {route} = await import('../lib/route.mjs'), {customEntries, customRoute} = await import('../lib/custom-roles.mjs');
   const list = assistants.map(([id, responsibility, operations]) => ({id, responsibility, operations}));
-  return customRoute(route(request, [...skills, ...customEntries(list)]), list, id => 'brief ' + id);
+  return customRoute(route(request, [...known, ...customEntries(list)]), list, id => 'brief ' + id);
 }
 const TESTER = ['tester', 'Try the recipes of the cookbook in the kitchen.', ['recipe.try']], TRIPS = ['trip-planner', 'Plan family trips and book nothing.', ['trip.plan']];
 
@@ -34,8 +34,16 @@ test('a Skill that gets the request without assistants of the project keeps it, 
     assert.ok(without.action === 'run' || without.requested, request);
     assert.deepStrictEqual(r, without, request);
   }
+  // The details of a request do not count against the Skill.
+  const SHIP = [skill('dev-story-ship', 'Implement a story, open its pull request and merge it.')], CODER = ['site-coder', 'Change the code of the site: pages, login and colours. Open a pull request.', ['site.change']];
+  for (const request of ['implement the story so that the family week stays free', 'merge the pull request', 'merge the pull request for the login page that Anna opened yesterday', 'merge pull request 12 into main once Tom has approved the new colours']) {
+    const without = await ask(request, [], SHIP);
+    assert.strictEqual(without.skill || without.requested, 'dev-story-ship', request);
+    assert.deepStrictEqual(await ask(request, [CODER, TRIPS], SHIP), without, request);
+  }
   assert.strictEqual((await ask('plan a family trip', [])).skill, 'plan-sprint');
   assert.strictEqual((await ask('plan a family trip', [TRIPS])).assistant, 'trip-planner', 'one shared word is no claim');
+  assert.strictEqual((await ask('plan a family trip to Rome in May with two children', [TRIPS])).assistant, 'trip-planner');
   assert.strictEqual((await ask('let the sprint helper plan the sprint', [HELPER])).assistant, 'sprint-helper');
 });
 
