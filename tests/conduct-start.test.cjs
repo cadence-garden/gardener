@@ -59,6 +59,18 @@ test('every heading that the map names exists in the installed text', {skip: nee
   }
 });
 
+test('hubs: the catalog lists them, and setting them up reaches the hub module and the hub-setup Skill', {skip: needBase}, t => {
+  const run = runner(garden(t)), want = ['bootstrap/references/hubs.md', 'bootstrap/skills/hub-setup/SKILL.md'];
+  const paths = rs => (rs || []).filter(r => r.content).map(r => r.path.replaceAll('\\', '/'));
+  const catalog = run(['conduct']).s;
+  for (const s of ['gardener.hubs', 'hubs.setup']) assert.ok(catalog.includes(s), `catalog: ${s}`);
+  const text = paths(run(['conduct', '--text', 'hubs']).j.resources);
+  for (const f of want) assert.ok(text.some(p => p.endsWith(f)), `--text hubs: ${f}`);
+  const parts = follow(run, ['conduct', '--contexts', 'hubs.setup']), got = parts.flatMap(p => paths(p.j.resources));
+  for (const l of later(parts[0].j.by_need).map(l => l.command)) for (const p of follow(run, words(l))) got.push(...paths(p.j.resources));
+  for (const f of want) assert.ok(got.some(p => p.endsWith(f)), `--contexts hubs.setup: ${f}`);
+});
+
 test('the protections come first, and the answer ends with the checks at the end of the work', {skip: needBase}, t => {
   const run = runner(garden(t)), one = run(START);
   assert.ok(one.s.length <= 24001, `${one.s.length} characters`);
