@@ -92,3 +92,18 @@ test('the Gardener layer registers Assistant Base hooks; doctor reports them und
   const other = cli(['hooks', 'status']).identity;
   assert.deepStrictEqual([other.state, other.owner], ['other-layer', 'plant']);
 });
+
+test("an entry's `if` filter is shown before consent, registered, and checked by the doctor", async () => {
+  const h = await load(); const {root, pkg} = garden(), o = {project: root, packageDir: pkg, layer: 'L'};
+  fs.writeFileSync(path.join(pkg, 'hooks', 'hooks.json'), JSON.stringify({set: 'demo', hooks: [
+    {id: 'a', event: 'PostToolUse', matcher: 'Bash', if: 'Bash(* role *)', script: 'hooks/a.cjs'},
+    {id: 'b', event: 'PostToolUse', matcher: 'PowerShell', if: 'PowerShell(* role *)', script: 'hooks/a.cjs'}]}));
+  assert.deepStrictEqual(h.installHookSet(o).plan.entries.map(e => e.if), ['Bash(* role *)', 'PowerShell(* role *)']);
+  h.installHookSet({...o, yes: true});
+  const s = settings(root);
+  assert.deepStrictEqual(s.hooks.PostToolUse.map(g => [g.matcher, g.hooks[0].if]), [['Bash', 'Bash(* role *)'], ['PowerShell', 'PowerShell(* role *)']]);
+  assert.strictEqual(h.checkHookSet(o).state, 'ok');
+  // Without its filter the hook would start at every command.
+  delete s.hooks.PostToolUse[0].hooks[0].if; fs.writeFileSync(path.join(root, '.claude', 'settings.json'), JSON.stringify(s));
+  assert.strictEqual(h.checkHookSet(o).state, 'partial');
+});
