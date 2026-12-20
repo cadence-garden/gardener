@@ -93,6 +93,18 @@ test('the steps of the task stand in the first answer, or its first line says th
   }
 });
 
+// The hook "Role return" asks for such a part and knows it by `last` in exactly this form.
+test('every answer says that steps of the task are still missing, until they have all come', async () => {
+  const {roleStart} = await lib(), skill = text('skills/qa/x/SKILL.md', 60000, {layer: 'task'}), late = text('agents/qa/modules/z.md', 18000);
+  const parts = follow(roleStart, await selected([skill, late]), options()), step = p => p.resources.some(r => /SKILL\.md$|modules\/z\.md$/.test(r.path));
+  const lastStep = parts.findLastIndex(step); assert.ok(lastStep > 2, 'a task of more than three answers');
+  parts.forEach((p, i) => {
+    const open = parts.slice(i + 1).some(step);
+    if (open) { assert.match(p.last, /^Before anything else, run: cmd role qa --from \d+ --of [0-9a-f]+$/, String(i)); assert.match(p.first, /^The steps of your task are not all in this answer\. They are in \S+\.md(?:, \S+\.md)*\. Before anything else/); }
+    else assert.ok(!/anything else|steps of your task/.test(p.first + (p.last || '')), i + ': ' + p.last);
+  });
+});
+
 test('a long rule of the person comes in pieces and its headings stand in the first answer', async () => {
   const {roleStart, ownRules} = await lib(), content = Array.from({length: 20}, (_, i) => `## Topic ${i}\n` + 'A rule. '.repeat(190)).join('\n');
   const rule = {owner: 'project', path: 'own.md', absolute: '/g/own.md', layer: 'project', content};
