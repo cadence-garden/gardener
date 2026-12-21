@@ -58,7 +58,9 @@ test('install, idempotent re-install, owner entries kept, doctor states, remove'
   // partial: an entry removed by hand
   h.installHookSet({project: root, packageDir: pkg, layer: 'L', yes: true});
   const cut = settings(root); delete cut.hooks.UserPromptSubmit; fs.writeFileSync(path.join(root, '.claude', 'settings.json'), JSON.stringify(cut));
-  assert.strictEqual(h.checkHookSet({project: root, packageDir: pkg, layer: 'L'}).state, 'partial');
+  const partial = h.checkHookSet({project: root, packageDir: pkg, layer: 'L', install: 'npm run gardener -- hooks install'});
+  assert.deepStrictEqual([partial.state, partial.missing], ['partial', ['b']]);
+  assert.match(partial.warnings[0], /^1 of 2 demo hook entries are missing from \.claude\/settings\.json \(b\); run npm run gardener -- hooks install\.$/);
   assert.strictEqual(h.removeHookSet({project: root, packageDir: pkg, layer: 'L', yes: true}).state, 'removed');
   assert.deepStrictEqual(settings(root).hooks, {PreToolUse: [{matcher: 'Bash', hooks: [{type: 'command', command: 'owner-hook'}]}]});
 });
@@ -91,4 +93,49 @@ test('the Gardener layer registers Assistant Base hooks; doctor reports them und
   edited.identity.layer = 'plant'; fs.writeFileSync(cfgFile, JSON.stringify(edited));
   const other = cli(['hooks', 'status']).identity;
   assert.deepStrictEqual([other.state, other.owner], ['other-layer', 'plant']);
+});
+
+test('after an update that adds a hook entry the doctor names the missing entry and the exact command, which closes it', {skip: needBase}, () => {
+  const base = path.dirname(require.resolve('@cadence-garden/assistant-base/package.json'));
+  // A garden with its own copy of Assistant Base and the gardener script, as an installed garden has them.
+  const make = () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hook-entries-'));
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'g', private: true, scripts: {gardener: 'cadence-gardener'}}));
+    const copy = path.join(root, 'node_modules', '@cadence-garden', 'assistant-base');
+    fs.cpSync(base, copy, {recursive: true, filter: from => !['.git', 'node_modules', 'tests'].includes(path.basename(from))});
+    return {root, copy};
+  };
+  const cli = (root, args) => { const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cadence-gardener.mjs'), ...args], {cwd: root, encoding: 'utf8', env: {...process.env, CADENCE_UNATTENDED: ''}}); return JSON.parse(r.stdout); };
+  const ids = copy => JSON.parse(fs.readFileSync(path.join(copy, 'hooks', 'hooks.json'), 'utf8')).hooks.map(h => h.id);
+  const hooks = JSON.parse(fs.readFileSync(path.join(base, 'hooks', 'hooks.json'), 'utf8')).hooks, all = ids(base);
+  const last = hooks.find(h => h.id === 'trace-shape') || hooks.at(-1);
+  // An updated garden: registered with an earlier version that lacked the newest entry, then updated.
+  const old = make(), manifest = path.join(old.copy, 'hooks', 'hooks.json'), pkg = path.join(old.copy, 'package.json');
+  const now = {manifest: fs.readFileSync(manifest, 'utf8'), pkg: fs.readFileSync(pkg, 'utf8')};
+  const before = JSON.parse(now.manifest); before.hooks = before.hooks.filter(h => h.id !== last.id); fs.writeFileSync(manifest, JSON.stringify(before));
+  fs.writeFileSync(pkg, JSON.stringify({...JSON.parse(now.pkg), version: '0.0.1'}));
+  assert.strictEqual(cli(old.root, ['hooks', 'install', '--yes']).state, 'installed');
+  fs.writeFileSync(manifest, now.manifest); fs.writeFileSync(pkg, now.pkg);
+  const doc = cli(old.root, ['doctor', '--project', old.root]), updated = doc.hooks.gardener.find(s => s.set === 'assistant-base');
+  assert.deepStrictEqual([updated.state, updated.missing], ['partial', [last.id]]);
+  assert.ok(doc.warnings.includes(`1 of ${all.length} assistant-base hook entries are missing from .claude/settings.json (${last.id}); run npm run gardener -- hooks install.`), doc.warnings.join('\n'));
+  assert.ok(doc.warnings.some(w => /registered for 0\.0\.1; .* Run npm run gardener -- hooks install to review/.test(w)));
+  // The named command closes it.
+  assert.strictEqual(cli(old.root, ['hooks', 'install', '--yes']).state, 'installed');
+  assert.strictEqual(cli(old.root, ['doctor', '--project', old.root]).hooks.gardener.find(s => s.set === 'assistant-base').state, 'ok');
+});
+
+test("an entry's `if` filter is shown before consent, registered, and checked by the doctor", async () => {
+  const h = await load(); const {root, pkg} = garden(), o = {project: root, packageDir: pkg, layer: 'L'};
+  fs.writeFileSync(path.join(pkg, 'hooks', 'hooks.json'), JSON.stringify({set: 'demo', hooks: [
+    {id: 'a', event: 'PostToolUse', matcher: 'Bash', if: 'Bash(* role *)', script: 'hooks/a.cjs'},
+    {id: 'b', event: 'PostToolUse', matcher: 'PowerShell', if: 'PowerShell(* role *)', script: 'hooks/a.cjs'}]}));
+  assert.deepStrictEqual(h.installHookSet(o).plan.entries.map(e => e.if), ['Bash(* role *)', 'PowerShell(* role *)']);
+  h.installHookSet({...o, yes: true});
+  const s = settings(root);
+  assert.deepStrictEqual(s.hooks.PostToolUse.map(g => [g.matcher, g.hooks[0].if]), [['Bash', 'Bash(* role *)'], ['PowerShell', 'PowerShell(* role *)']]);
+  assert.strictEqual(h.checkHookSet(o).state, 'ok');
+  // Without its filter the hook would start at every command.
+  delete s.hooks.PostToolUse[0].hooks[0].if; fs.writeFileSync(path.join(root, '.claude', 'settings.json'), JSON.stringify(s));
+  assert.strictEqual(h.checkHookSet(o).state, 'partial');
 });

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "name": "@cadence-garden/gardener",
-  "version": "0.1.20",
+  "version": "0.1.24",
   "entrypoints": {},
   "baseline": [],
   "ordinaryContext": [],
@@ -18,7 +18,7 @@
       "contextMap": "layers/gardener.context-map.json",
       "extends": {
         "id": "base-assistant",
-        "revision": "sha256:ac1da916338811ae8293352c7dfd416ec396820d67826f9c389e1b1bc05b31a8",
+        "revision": "sha256:2ec72cea8ca29f439fed04621303b28c2b700d07b50036d2fae9f5059f0bbe52",
         "patterns": "installed"
       },
       "mindset": "senior",
@@ -36,7 +36,7 @@
       "contextMap": "layers/interpreter.context-map.json",
       "extends": {
         "id": "base-assistant",
-        "revision": "sha256:ac1da916338811ae8293352c7dfd416ec396820d67826f9c389e1b1bc05b31a8",
+        "revision": "sha256:2ec72cea8ca29f439fed04621303b28c2b700d07b50036d2fae9f5059f0bbe52",
         "patterns": "installed"
       },
       "internal": true
@@ -50,17 +50,17 @@
     {
       "path": "agents/gardener/context-map.json",
       "owner": "@cadence-garden/gardener",
-      "sha256": "8e8032166d22bbccbff37972c2ae948beb126bc05867aa9e903dcbb660a87fb0"
+      "sha256": "635138d63e697d3fc4e5918b46f37806cf59eb20ef6e58f49d29d89288ee1077"
     },
     {
       "path": "agents/gardener/core.md",
       "owner": "@cadence-garden/gardener",
-      "sha256": "f7fe0df9737a110509e9fa6f33deb997760fe516d04185be0a7d0a84f52d6515"
+      "sha256": "7ebc7d2b9af78b5eb3135374dc161269846c07aff18aaf4ec6d6a04ef32d054a"
     },
     {
       "path": "agents/gardener/interface.md",
       "owner": "@cadence-garden/gardener",
-      "sha256": "2c2cc9bfa290d7148852bd4ed425482cc86492ee4ae5c4ebb568ccdccdde91b6"
+      "sha256": "ab5eb044f744296eb6dda82e3ca340b671c52baf2306e2f2228fce09777b529d"
     },
     {
       "path": "agents/gardener/modules/delegate-task.md",
@@ -75,7 +75,7 @@
     {
       "path": "agents/gardener/modules/orient-and-report.md",
       "owner": "@cadence-garden/gardener",
-      "sha256": "1b6bd862533b97884790199957cfc7e449012897933a943f5dd844f2f496d7d0"
+      "sha256": "4e4c1eedd4694e7dafa9370fa75bb5c0d8e60bd38c214a4efa1f2582e4cb5a22"
     },
     {
       "path": "agents/gardener/modules/plant.md",
@@ -95,7 +95,7 @@
     {
       "path": "agents/gardener/modules/usage-guard.md",
       "owner": "@cadence-garden/gardener",
-      "sha256": "74b70830aac484234dc2bfbee9b10aed16ee085916790611f9f25dba4321fb1b"
+      "sha256": "27b15256ca4f9ec1174721832c9e2eeb90415cd568e2b6f47f995a43e0d1b2b7"
     },
     {
       "path": "agents/gardener/modules/verify-and-accept.md",
@@ -105,17 +105,17 @@
     {
       "path": "agents/interpreter/context-map.json",
       "owner": "@cadence-garden/gardener",
-      "sha256": "57d1677ee7d8ab0a1e5f9aded00d9d6016de787c072a74d7cb50cd2882d50e90"
+      "sha256": "576efea2ecf8abd31402cb30a6b889848e7866d516f2a632f40e6fcb6e6b8d7c"
     },
     {
       "path": "agents/interpreter/core.md",
       "owner": "@cadence-garden/gardener",
-      "sha256": "0d0ff209c1f0510626527e4386a9f52086dc9660079ec72201e79550da6c5671"
+      "sha256": "fc235449651047e3fb63226283beb4f4405498b91f5315936ff4c9af2210f542"
     },
     {
       "path": "agents/interpreter/interface.md",
       "owner": "@cadence-garden/gardener",
-      "sha256": "06c7ebdea3c97d47923a6035b55e5123d1d51aac072b2cdfea1445023d65b7b0"
+      "sha256": "76135cd86a46e79e876c8a7f01bbd2ecf534d5beb6ff3629932620275ce54c1b"
     },
     {
       "path": "agents/interpreter/modules/request-interpret.md",
@@ -125,12 +125,12 @@
     {
       "path": "layers/gardener.context-map.json",
       "owner": "@cadence-garden/gardener",
-      "sha256": "5f863f465be393cb56bffb43368676ad563d383b1b9eeba130663bf8bc5e9cc6"
+      "sha256": "59e10709229193980cd228ec57dbc40649555827cc068709d424847ebdd3db4a"
     },
     {
       "path": "layers/interpreter.context-map.json",
       "owner": "@cadence-garden/gardener",
-      "sha256": "eb22c6d1f67028984bc2650c55784220a83afe87fbcd7fab510006c236a5b456"
+      "sha256": "1de87995d487e68f0aaa32ed4b4adc66e867e7ae39c21ca674d056ea2ddfe46d"
     }
   ]
 }

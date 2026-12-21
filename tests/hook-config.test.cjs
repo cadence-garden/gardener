@@ -111,3 +111,55 @@ test('hooks config propose: a pending change, its question, withdraw; writer fol
   const r = cli(['hooks', 'config', 'propose', 'runner', 'run.cjs', '--expires', new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), '--reason', 'model-run runner']);
   assert.match(r.summary, /waiver claudeRunners\.allow for [0-9a-f]{64} until .* \(reason: model-run runner \(run\.cjs\)\)/);
 });
+
+test('hooks install registers the command that loads a role and leaves the garden\'s own card lines alone', {skip: needBase}, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'role-command-')), file = path.join(root, '.cadence', 'hooks', 'config.json');
+  const pkg = scripts => fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'g', private: true, ...(scripts ? {scripts} : {})}));
+  const cli = args => JSON.parse(spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cadence-gardener.mjs'), ...args], {cwd: root, encoding: 'utf8', env: {...process.env, CADENCE_UNATTENDED: ''}}).stdout);
+  const cfg = () => JSON.parse(fs.readFileSync(file, 'utf8')), own = {writeChannel: 'the Writer', commitIdentity: 'X', lines: ['my last line']};
+  pkg(); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, JSON.stringify({rulesCard: own}));
+  cli(['hooks', 'install', '--yes']);
+  assert.deepStrictEqual(cfg().roleCommand, {command: 'npx --no-install cadence-gardener role {role}', layer: 'gardener'});
+  pkg({gardener: 'cadence-gardener'});
+  assert.strictEqual(cli(['hooks', 'status']).roleCommand.state, 'stale');
+  cli(['hooks', 'install', '--yes']);
+  assert.strictEqual(cfg().roleCommand.command, 'npm run gardener -- role {role}');
+  assert.deepStrictEqual(cfg().rulesCard, own, 'the garden\'s own lines are unchanged');
+  const st = cli(['hooks', 'status']);
+  assert.deepStrictEqual([st.state, st.roleCommand.state], ['ok', 'ok']);
+  // What a helper of this garden gets, from the installed hook.
+  const hook = path.join(path.dirname(require.resolve('@cadence-garden/assistant-base/package.json')), 'hooks', 'rules-card.cjs');
+  const out = spawnSync(process.execPath, [hook], {encoding: 'utf8', env: {...process.env, CLAUDE_PROJECT_DIR: root}, input: JSON.stringify({session_id: 'S', hook_event_name: 'UserPromptSubmit', prompt: 'Cadence delegate: role=qa parent=gardener operation=review.start\nwork'})}).stdout;
+  const lines = JSON.parse(out).hookSpecificOutput.additionalContext.split('\n');
+  assert.match(lines[1], /run: npm run gardener -- role qa --operation review\.start \(/);
+  assert.strictEqual(lines.at(-1), '- my last line', 'no line of the garden is lost');
+});
+
+test('the registered role command lists the installed roles; a list from before an added package is refreshed', {skip: needBase}, async () => {
+  const {gardenerHooks, refreshRoleCommand} = await import('../lib/gardener-hooks.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'role-list-')), file = path.join(root, '.cadence', 'hooks', 'config.json'), record = path.join(root, '.cadence', 'hooks', 'installed.json');
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'g', private: true, dependencies: {'@cadence-garden/gardener': '1.0.0'}}));
+  const read = f => JSON.parse(fs.readFileSync(f, 'utf8')), save = (f, v) => fs.writeFileSync(f, JSON.stringify(v));
+  const lock = path.join(root, 'node_modules', '.package-lock.json'); fs.mkdirSync(path.dirname(lock), {recursive: true}); save(lock, {packages: {}});
+  refreshRoleCommand(root); assert.ok(!fs.existsSync(file), 'nothing is registered without the hooks');
+  gardenerHooks(root, {action: 'install', yes: true});
+  const now = read(file).roleCommand;
+  assert.ok(now.roles.includes('gardener') && !now.roles.includes('helper-1'));
+  const {setHookConfig} = await import('../lib/hook-sets.mjs');
+  setHookConfig({project: root, layer: 'gardener', key: 'roleCommand', value: {command: now.command, roles: []}});
+  assert.strictEqual(gardenerHooks(root).roleCommand.state, 'stale');
+  refreshRoleCommand(root); assert.deepStrictEqual(read(file).roleCommand, now);
+  // An install that leaves the roles as they are is no finding; the next refresh takes its fingerprints.
+  save(lock, {packages: {'node_modules/x': {version: '1.0.0'}}});
+  assert.strictEqual(gardenerHooks(root).roleCommand.state, 'ok');
+  refreshRoleCommand(root); assert.notDeepStrictEqual(read(file).roleCommand.rolesFrom, now.rolesFrom); assert.deepStrictEqual(read(file).roleCommand.roles, now.roles);
+  // Linked packages can change without an install: no list, so every helper gets the command.
+  save(lock, {packages: {'node_modules/x': {link: true}}});
+  refreshRoleCommand(root); assert.deepStrictEqual(Object.keys(read(file).roleCommand).sort(), ['command', 'layer']);
+  // An edited key, and one of another layer, are left alone.
+  for (const change of [{command: 'mine'}, {layer: 'plant'}]) {
+    save(file, {...read(file), roleCommand: {...now, ...change}});
+    refreshRoleCommand(root); assert.deepStrictEqual(read(file).roleCommand, {...now, ...change});
+  }
+  assert.ok(read(record).config.roleCommand);
+});

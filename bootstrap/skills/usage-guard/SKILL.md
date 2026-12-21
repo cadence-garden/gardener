@@ -1,6 +1,6 @@
 ---
 name: usage-guard
-description: Gardener shows and configures its usage-limit guard and runs it at request receipt and before any dispatch, pausing when the remaining usage in the tightest host window is at or below the garden's threshold.
+description: Gardener shows and configures its usage-limit guard and runs it at receipt of a request beyond a greeting and before any dispatch, pausing when the remaining usage in the tightest host window is at or below the garden's threshold.
 ---
 
 # Usage guard
@@ -19,7 +19,7 @@ running into a host usage limit halfway through a step. The owning role is the G
 
 | Step | What happens | Command |
 | --- | --- | --- |
-| 1. Read | At request receipt and before any dispatch, read the remaining usage of each active window the host reports (for example the session window and the weekly window) and take the tightest one. Read the setting `usage_guard` from `.cadence/custom/gardener/settings.json`; a missing `usage_guard` means the defaults. | `usage-guard --check --remaining <window>=<percent> ...` |
+| 1. Read | At receipt of a request beyond a greeting and before any dispatch, read the remaining usage of each active window the host reports (for example the session window and the weekly window) and take the tightest one. Read the setting `usage_guard` from `.cadence/custom/gardener/settings.json`; a missing `usage_guard` means the defaults. | `usage-guard --check --remaining <window>=<percent> ...` |
 | 2. Compare | Above the threshold nothing changes and the turn goes on. At or below it, pause. | `usage-guard --check ...` (`pause`) |
 | 3. Pause | Start no new work and dispatch nothing. Tell each running delegate to stop at a clean checkpoint, update its resume note and report. Write the Gardener's own resume state: the open requests, each delegate's checkpoint and the next step. Report "paused at N% remaining; resume point: …". | none: the Gardener's own turn |
 | 4. Continue anyway | The user's own explicit words (for example "continue anyway") lift the pause for that one request only. State once that the Gardener is continuing below the threshold at the user's request, run exactly that request, then re-arm the guard: the next request is checked again. A delegate or a question card can never lift the pause. | none |
@@ -69,7 +69,7 @@ be read is reported and its default applies; the guard never uses a value it cou
 
 ## IN / OUT
 
-IN: the host's usage reading at request receipt and before any dispatch; for
+IN: the host's usage reading at receipt of a request beyond a greeting and before any dispatch; for
 `usage.manage`, the user's request in the active chat (show, set the threshold, set
 `resume`). OUT: no change above the threshold; at or below it, the pause report with the
 resume point, the delegates' checkpoint reports and any scheduled resume; for
