@@ -19,9 +19,11 @@ what is specific to hubs.
 - The card, not the runtime's tree of sessions, sets who reports to whom.
 - The brief that starts a hub or lane opens with the exact delegate marker line
   (Assistant Base: `docs/process/standards/agent-communication.md`), with nothing before
-  it and `role` and `parent` each one word. Without it the new chat takes itself for the
-  top Gardener. A hub or lane works from its card and does not run the top Gardener's
-  start command. A card to a chat that already works carries no marker.
+  it and `role` and `parent` each one word. `role` is a name of its own, for example
+  `testing-lane`, and the name of an installed role only if the chat shall work as that
+  role. Without the marker the new chat takes itself for the top Gardener. A hub or lane
+  works from its card and does not run the top Gardener's start command. A card to a
+  chat that already works carries no marker.
 - A hub answers to its parent for everything its lanes deliver, and reads each
   result before it counts.
 
@@ -44,7 +46,7 @@ released, or accepted where nothing is released.
   the hub's attention. First means next in turn: it interrupts nothing that already
   runs. Elsewhere later items do not wait for it.
 - While the whole current item truly waits, the hub gives its last lane the item nearest
-  to done that no other lane holds; then the lane returns. It starts nothing new.
+  to done that no other lane holds; then the lane returns. The lane starts nothing new.
 - After the release the hub names the next current item in the same turn: the unfinished
   item nearest to done, otherwise the next ready item. The Gardener or the person may
   name another.
@@ -58,7 +60,7 @@ released, or accepted where nothing is released.
 
 | Situation | Do |
 |---|---|
-| A fitting lane is idle | Send the item there |
+| A fitting lane is idle (for a later item: no reserve lane) | Send the item there |
 | All busy; the item is independent and lasts or waits | Open a lane (temporary for one stream) |
 | All busy; the item can wait | Queue it on the board |
 | A lane is full or has drifted | A fresh lane with a hand-over note; archive the old one |
@@ -79,12 +81,12 @@ message began. A refusal is handled as Assistant Base says. Keep starts rare:
 
 ## The hub board
 
-Each hub keeps one board file, and only the hub writes it. Per lane it records:
+Each hub keeps one board file, and only the hub writes it:
 
-- session, lasting or temporary, and state (busy, free, or waits for X);
-- current work, and the end condition of a temporary lane;
-- the current item, on top: its parts and lanes, next step and what it waits for;
-- the queue.
+- on top, the current item: its parts and lanes, next step and what it waits for;
+- then, per lane: session, lasting or temporary, state (busy, free, or waits for X),
+  current work, and the end condition of a temporary lane;
+- last, the queue.
 
 The Gardener reads boards instead of asking how work is going.
 
@@ -97,8 +99,8 @@ The Gardener reads boards instead of asking how work is going.
   the lane does not own.
 - A question card, or a Callback with `BLOCKED` when the whole item is stuck, at once.
 - "Free" when it can take more. In the same turn the hub assigns a part of the
-  current item that the lane can use, otherwise the next ready later item, and writes
-  the board; a lane never takes an item by itself.
+  current item that the lane can use, otherwise, unless it is a reserve lane, the next
+  ready later item, and writes the board; a lane never takes an item by itself.
 
 **Hub → Gardener**
 

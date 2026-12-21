@@ -1,4 +1,4 @@
-Cadence delegate: role=<lane name, one word> parent=<hub session id>
+Cadence delegate: role=<lane name, one word; an installed role only if it works as that role> parent=<hub session id>
 
 ## Request card
 

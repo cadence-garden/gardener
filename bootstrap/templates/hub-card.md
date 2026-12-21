@@ -1,4 +1,4 @@
-Cadence delegate: role=<hub name, one word> parent=<Gardener session id>
+Cadence delegate: role=<hub name, one word; an installed role only if it works as that role> parent=<Gardener session id>
 
 ## Request card
 
