@@ -193,9 +193,10 @@ test('S5 a rule of the person reaches its role: at the start, with its operation
     add('always.md', {roleId}); add('ask.md', {roleId, contexts: ['human.ask']}); add('verify.md', {roleId, capabilityId: op}); add('other-role.md', {roleId: 'qa'});
     fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
     const one = role(), at = paths(one);
-    assert.strictEqual(at.indexOf(dir + 'always.md'), 1, 'right after the protections');
+    assert.deepStrictEqual(one.resources.flatMap((r, i) => r.content.startsWith('# The laws\n') ? [i] : []), [1], 'the laws once, right after the protections');
+    assert.strictEqual(at.indexOf(dir + 'always.md'), 2, 'right after the protections and the laws');
     assert.ok(at.some(p => p.endsWith('agents/senior-developer/core.md')), 'the role itself keeps its place in the first answer');
-    assert.match(one.precedence, /where it differs from a package text, it applies, except/);
+    assert.match(one.precedence, /where it differs from a package text, it applies, below the laws, except/);
     const line = name => later(one.by_need).find(l => l.when.includes(dir + name));
     assert.match(line('ask.md').when, /^before you ask anyone a question \(with the project's own rules: /);
     assert.ok(paths(follow(line('ask.md'))).includes(dir + 'ask.md'));

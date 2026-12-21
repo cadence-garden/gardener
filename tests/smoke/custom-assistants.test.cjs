@@ -24,7 +24,9 @@ const bookkeeper = (root, extra) => assistant(root, 'bookkeeper', {responsibilit
 const rules = (root, list) => { const f = path.join(root, 'package.json'), pkg = JSON.parse(fs.readFileSync(f, 'utf8')); pkg.cadence = {...pkg.cadence, projectAdditions: list}; fs.writeFileSync(f, JSON.stringify(pkg, null, 2)); };
 const ok = (root, args) => { const r = gardener(root, args); assert.strictEqual(r.status, 0, `${args.join(' ')}: ${(r.stdout + r.stderr).slice(0, 400)}`); assert.ok(r.stdout.length <= 24001, args.join(' ')); return r.json; };
 const refused = (root, args) => { const r = gardener(root, args); assert.strictEqual(r.status, 1, args.join(' ')); return r.json.error; };
-const ends = (v, file) => v.resources.findIndex(r => r.path.endsWith(file));
+// The laws come as a text of their own with the path of the entry file, right after the protections.
+const isLaws = r => r.content.startsWith('# The laws\n');
+const ends = (v, file) => v.resources.findIndex(r => r.path.endsWith(file) && !isLaws(r));
 const ticket = more => ({requestId: 'c-' + Math.random().toString(36).slice(2), correlationId: 'c', caller: 'gardener', outcome: 'done', scope: 'the receipts', authority: 'read', returnRoute: 'gardener', parentAddress: 'gardener', chainOfCommand: 'Ask only the parent Gardener.', criteria: ['sorted'], ...more});
 
 test('C1 a project without assistants of its own gets no line about them', {skip}, () => each(root => {
@@ -59,6 +61,7 @@ test('C3 role loads one operation, in the agreed order, with the installed Base 
   const v = ok(root, ['role', 'bookkeeper', '--operation', 'receipt.sort']);
   const order = ['role-boundary.md', 'agents/bookkeeper/core.md', 'modules/receipt-sort.md', 'instructions/assistant-core.md', 'agents/base-assistant/core.md', 'directory-boundary.md', 'AGENTS.md'].map(f => ends(v, f));
   assert.ok(order.every((n, i) => n >= 0 && (i === 0 || n > order[i - 1])), order.join());
+  assert.deepStrictEqual(v.resources.flatMap((r, i) => isLaws(r) ? [i] : []), [1], 'the laws once, right after the protections');
   assert.ok(!JSON.stringify(v).includes('One page for each month'), 'not the text of the other operation');
   const open = ok(root, ['role', 'bookkeeper']);
   assert.ok(open.task_commands.some(c => /role bookkeeper --operation receipt\.sort$/.test(c)));
@@ -84,9 +87,10 @@ test('C5 another Base Assistant, a rule of the person and a new version of the a
   for (const core of ['You are bookkeeper.', 'You are the new bookkeeper.']) {
     bookkeeper(root, {core});
     const v = ok(root, ['role', 'bookkeeper', '--operation', 'receipt.sort']);
-    assert.ok(ends(v, 'rules/receipts.md') === 1 && ends(v, 'agents/bookkeeper/core.md') === 2, 'the rule stands right after the protections');
-    assert.ok(v.resources[2].content.includes(core));
-    assert.match(v.precedence, /where it differs from a package text, it applies, except that it never grants what the protections forbid/);
+    assert.ok(isLaws(v.resources[1]), 'the laws right after the protections');
+    assert.ok(ends(v, 'rules/receipts.md') === 2 && ends(v, 'agents/bookkeeper/core.md') === 3, 'the rule stands right after the protections and the laws');
+    assert.ok(v.resources[3].content.includes(core));
+    assert.match(v.precedence, /where it differs from a package text, it applies, below the laws, except that it never grants what the protections forbid/);
     assert.ok(ends(v, 'rules/year.md') < 0 && v.by_need.some(l => /^for the Flow year\.end .*rules\/year\.md.*: .* --flow year\.end$/.test(l)), 'a rule for a Flow is named with its command');
   }
   const flow = ok(root, ['role', 'bookkeeper', '--operation', 'receipt.sort', '--flow', 'year.end']);
@@ -207,16 +211,23 @@ test('C15 a rule of the person for one operation comes with it, and is named wit
     rules(root, [{path: rule, roleId: 'bookkeeper'}, {path: rule, capabilityId: 'receipt.sort'}, {path: rule, contexts: ['receipt.sort']}, {path: 'AGENTS.md', roleId: 'bookkeeper'}]);
     write(root, 'AGENTS.md', text);
     const all = ok(root, ['role', 'bookkeeper', '--operation', 'receipt.sort']);
-    for (const file of [rule, 'AGENTS.md']) assert.deepStrictEqual(all.resources.filter(r => r.path === file).map(r => r.content), [text], file);
+    for (const file of [rule, 'AGENTS.md']) assert.deepStrictEqual(all.resources.filter(r => r.path === file && !isLaws(r)).map(r => r.content), [text], file);
   } finally { fs.writeFileSync(path.join(root, 'package.json'), was); fs.rmSync(path.join(root, rule)); }
 }));
 
+// Every text of the start, in order: the first answer and those that its `last` line leads to.
+const wholeStart = (root, v) => {
+  const seen = v.resources.map(r => [r.path, r.content]);
+  for (let next = v; (next = / run: .*?(role .* --from \d+ --of \w+)/.exec(next.last || '')?.[1]);) seen.push(...(next = ok(root, next.split(' '))).resources.map(r => [r.path, r.content]));
+  return seen;
+};
 test('C13 in a test it gets the whole text of test mode first, and the texts of the real work', {skip}, () => each(root => {
   const args = ['role', 'bookkeeper', '--operation', 'receipt.sort'], plain = ok(root, args), command = /(role bookkeeper --operation receipt\.sort --contexts execution\.test)/.exec(plain.test)[1].split(' ');
   const whole = fs.readFileSync(path.join(root, 'node_modules/@cadence-garden/assistant-base/payload/agents/base-assistant/modules/test-mode.md'), 'utf8');
   for (const v of [ok(root, command), gardener(root, args, {env: {CADENCE_EXECUTION_MODE: 'test', CADENCE_TEST_RUN: 'c13'}}).json]) {
     assert.strictEqual(v.test_mode.content, whole);
-    assert.deepStrictEqual(v.resources.map(r => r.path), plain.resources.map(r => r.path));
+    // The text of test mode takes room: what no longer fits comes with the command that the answer names.
+    assert.deepStrictEqual(wholeStart(root, v), wholeStart(root, plain));
   }
 }));
 
