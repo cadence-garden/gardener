@@ -6,7 +6,7 @@
 | Request | Run work pool <id> (<new / addition N to id>); assign the items to your lanes |
 | Goal | <what this pool achieves for the person, one or two sentences> |
 | Current item | <the item to finish first: ids of its parts that can run side by side, and how many lanes they can use; "none unfinished"> |
-| Lanes known | <N lasting + R reserve, from the hub board at revision <x>>; at least one ready later item per lasting lane that the current item cannot use, reserves stay free |
+| Lanes known | <N lasting + R reserve, from the hub board at revision <x>>; at least one ready later item per lasting lane that the current item cannot use, reserves take no later items |
 | Permissions | <the task itself, a yes, or a standing permission that covers the items, named once; items add none> |
 | Carried over | <item ids kept from the previous pool; ids dropped, each with its reason; "none"> |
 | Limits | <privacy, places not to touch, shared resources> |

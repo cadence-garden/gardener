@@ -38,7 +38,8 @@ released, or accepted where nothing is released.
 - The hub first splits the current item into parts that can run side by side, and gives
   them as many lanes as they can use: at least one, and none that would only wait.
 - Only the remaining lanes get later items. When the current item can use more lanes,
-  they return to it at their next safe stopping point.
+  the hub calls them back. A lane comes when its running step has ended and the state
+  and next step of its item are written down; the hub puts that item back in the queue.
 - The current item goes first for what lanes share: reviewers, machines, publishing and
   the hub's attention. First means next in turn: it interrupts nothing that already
   runs. Elsewhere later items do not wait for it.
@@ -121,8 +122,8 @@ The Gardener answers a pool request with an addition to the pool, or with the re
 there is none. The items follow the handoff rules. A pool adds only:
 
 1. The current item, split into parts, and at least one ready later item per lasting
-   lane it cannot use. Reserve lanes stay free for the unplanned. A pool that cannot
-   fill the lanes says why.
+   lane it cannot use. Reserve lanes take no later items; they are for the unplanned
+   and for the current item. A pool that cannot fill the lanes says why.
 2. `after: <ids>`. The hub may serialise more for a stated reason, never less.
 3. Every item has `writes` (for a text it replaces: the hash of the live text it
    starts from) and `reads that others write`.
