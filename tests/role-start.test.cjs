@@ -264,3 +264,16 @@ test('a card form outside the project is not named', async () => {
   assert.strictEqual(at('/g-other/node_modules/p/ticket.md'), undefined, 'a folder whose name only begins like the project');
   for (const inside of ['/g/node_modules/p/ticket.md', '/g/.cadence/custom/ticket.md']) assert.deepStrictEqual(at(inside).files, ['refine: ' + inside.slice(3)]);
 });
+
+test('a role with further Skills is told to read a start to its end, even if it knows the texts from another start', async () => {
+  const {roleStart} = await lib(), v = await selected([text('skills/qa/plan/SKILL.md', 9000, {layer: 'task'}), text('docs/tasks/plan.md', 12000)]), o = options({command: 'cmd role qa --operation plan', bare: 'cmd role qa', skills: ['record']});
+  const parts = follow(roleStart, v, o), more = parts[0].first; assert.ok(parts.length > 2);
+  assert.match(more, /^Before you change anything, run this, even if you know its texts: cmd role qa --operation plan --from \d+ --of [0-9a-f]{12}$/);
+  assert.strictEqual(parts[0].last, more); assert.ok(parts.every(p => JSON.stringify(p).length <= 24000));
+  // Only there: not in a further part, not without another Skill, not where the role still has to choose its task.
+  for (const other of [...parts.slice(1, -1), roleStart(v, {...o, skills: []})]) assert.match(other.first, /^Before you change anything, run: cmd /);
+  assert.match(roleStart(v, {...o, operations: ['plan']}).first, /^If no task in task_commands fits: before you change anything, run: cmd /);
+  // Where steps of the task are missing, the words that the hook reads stay.
+  const long = roleStart(await selected([text('skills/qa/plan/SKILL.md', 20000, {layer: 'task'}), text('agents/qa/modules/plan.md', 9000, {layer: 'task'})]), o);
+  assert.match(long.last, /^Before anything else, run: cmd role qa --operation plan --from /);
+});
