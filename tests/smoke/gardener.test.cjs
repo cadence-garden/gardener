@@ -266,6 +266,18 @@ test('G8 intake as code: no read, no card; the handoff answers itself; two findi
   assert.deepStrictEqual(fx.all(), [], 'no git, gh or npm');
 });
 
+test('bootstrap with the owner\'s yes registers every hook entry of Assistant Base, the newest included', {skip}, () => {
+  const garden = buildGarden({plant: true});
+  fs.writeFileSync(path.join(garden, 'AGENTS.md'), '# Garden\n\nThis project is a garden.\n');
+  const boot = gardener(garden, ['bootstrap', '--runtimes', 'claude', '--yes']); assert.strictEqual(boot.status, 0, boot.stdout + boot.stderr);
+  assert.strictEqual(boot.json.hooks.state, 'installed');
+  const hooks = JSON.parse(fs.readFileSync(path.join(garden, 'node_modules/@cadence-garden/assistant-base/hooks/hooks.json'), 'utf8')).hooks;
+  const set = gardener(garden, ['doctor', '--project', garden]).json.hooks.gardener.find(s => s.set === 'assistant-base');
+  assert.deepStrictEqual([set.state, set.entries, set.present], ['ok', hooks.length, hooks.length]);
+  const settings = JSON.parse(fs.readFileSync(path.join(garden, '.claude', 'settings.json'), 'utf8')).hooks;
+  for (const h of hooks) assert.ok(settings[h.event].some(g => (g.matcher || undefined) === h.matcher && g.hooks.some(c => c.command.endsWith('/' + h.script + '"'))), h.id + ' is registered');
+});
+
 test('a process package added after the hooks: a helper of one of its roles gets the role command at once', {skip}, () => {
   const garden = buildGarden(), pkgFile = path.join(garden, 'package.json'), config = () => JSON.parse(fs.readFileSync(path.join(garden, '.cadence/hooks/config.json'), 'utf8')).roleCommand;
   fs.writeFileSync(path.join(garden, 'AGENTS.md'), '# Garden\n\nThis project is a garden.\n');
