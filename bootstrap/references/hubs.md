@@ -92,9 +92,9 @@ Each hub keeps one board file, and only the hub writes it:
 
 The board takes the place of the work plan for a hub. Where a text that loads with this
 module tells its reader to record, keep or reconcile something in the work plan, a hub
-does it on its board and proposes the entry to its parent; a lane puts it into its
-Callback. Only the Gardener writes the work plan. The Gardener reads boards instead of
-asking how work is going.
+does it on its board and proposes what the work plan needs in its Callback to its
+parent; a lane puts it into its Callback. Only the Gardener writes the work plan. The
+Gardener reads boards instead of asking how work is going.
 
 ## Communication
 
