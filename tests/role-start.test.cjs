@@ -219,3 +219,27 @@ test('without an operation the answer opens with the tasks of the role, each wit
   assert.deepStrictEqual(parts[0].task_commands, ['cmd role qa --operation qa-verify', 'cmd role qa --operation qa.docs.requested']);
   for (const other of [...parts.slice(1), roleStart(v, {...o, operations: []}), roleStart(v, {...o, text: 'cards'})]) assert.strictEqual(other.task, undefined, 'only at the start, and only when there is something to choose');
 });
+
+// The start names this moment to every role, and the resolver selects the module only for its operation.
+test('the moment `helpers` opens with the module on starting a helper, also when the resolver did not select it', async t => {
+  const {roleStart, helperText, HELPER} = await lib(), root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'helper-text-'));
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  assert.deepStrictEqual(helperText(root, []), [], 'an Assistant Base without the module changes nothing');
+  const file = path.join(root, 'node_modules/@cadence-garden/assistant-base/payload', HELPER); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, 'Try the start once.');
+  const base = await selected(), v = {...base, resources: base.resources.filter(r => r.path !== HELPER)}, full = {...v, resources: [...v.resources, ...helperText(root, v.resources)]};
+  assert.strictEqual(roleStart(full, options({text: 'helpers'})).resources[0].content, 'Try the start once.');
+  assert.ok(!follow(roleStart, full, options()).flatMap(p => p.resources).some(r => r.path.endsWith('temporary-work.md')), 'the start itself does not grow');
+  assert.deepStrictEqual(helperText(root, base.resources), [], 'a selected module comes once');
+});
+
+test('the card forms of other roles stand in the first answer and before a hand-over, and only there', async () => {
+  const {roleStart} = await lib(), v = await selected([text('skills/qa/x/SKILL.md', 12000, {layer: 'task'})]), o = options({root: '/g', forms: [{skill: 'refine', absolute: '/g/node_modules/p/skills/rc/refine/ticket.md'}, {skill: 'refine-x', variantOf: 'refine', absolute: '/g/node_modules/x/skills/rc/refine-x/ticket.md'}]});
+  const parts = follow(roleStart, v, o), [a] = parts;
+  assert.deepStrictEqual(a.card_forms.files, ['refine: node_modules/p/skills/rc/refine/ticket.md', 'refine-x (the variant of refine in this project: read both forms, and where they differ this one applies): node_modules/x/skills/rc/refine-x/ticket.md']);
+  assert.match(a.card_forms.note, /Open only the form: the other texts of that role are for that role\./);
+  for (const p of parts) assert.ok(JSON.stringify(p).length <= 24000);
+  assert.ok(parts.length > 1 && parts.slice(1).every(p => !p.card_forms));
+  for (const name of ['cards', 'helpers']) assert.deepStrictEqual(roleStart(v, {...o, text: name}).card_forms, a.card_forms, name);
+  assert.strictEqual(roleStart(v, {...o, text: 'finish'}).card_forms, undefined);
+  assert.strictEqual(roleStart(v, {...o, forms: []}).card_forms, undefined, 'a task without a hand-over says nothing');
+});

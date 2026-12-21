@@ -43,3 +43,19 @@ test('a base that no package has, or that belongs to another role, is named', as
   assert.deepStrictEqual((await steps(p, 'a-x')).missing, [{text: 'skills/flows/a', of: 'a-x'}]);
   assert.deepStrictEqual((await steps(p, 'b-x')).missing, [{text: 'b', of: 'b-x', role: 'rev'}]);
 });
+
+test('a text that names Skills of other roles brings the files of their card forms, and no other text of those roles', async t => {
+  const p = plant(t, [
+    ['lead', 'po', 'core', 'po/lead', 'Send it via `refine` on `refine-card`, `own`, `later`, `bare` or `write`; then `refine` again.'],
+    ['refine', 'rc', 'core', 'rc/refine', '# Refine'], ['refine-x', 'rc', 'x', 'rc/refine-x', 'Parent: Refine (skills/rc/refine)'], ['refine-old', 'rc', 'x', 'rc/refine-old', 'Parent: Refine (skills/rc/refine)', 'retired'], ['own', 'po', 'core', 'po/own', '# Own'], ['later', 'rc', 'core', 'rc/later', '# Later', 'planned'],
+    ['bare', 'rc', 'core', 'rc/bare', '# No card'], ['write', 'crud', 'core', 'crud/write', '# Only for one caller'], ['unnamed', 'rc', 'core', 'rc/unnamed', '# Not named'],
+  ]);
+  for (const c of p.capabilities()) if (c.id !== 'bare') fs.writeFileSync(path.join(path.dirname(p.resource(c.entry, c.owner)), 'ticket.md'), 'card');
+  const {skillIndex, otherForms} = await import('../lib/task-texts.mjs'), index = skillIndex(p), absolute = index.files.get('lead');
+  const forms = (roleId, resources = [{absolute, content: fs.readFileSync(absolute, 'utf8')}]) => otherForms(index, {roleId, resources, closed: id => id === 'crud'});
+  const form = id => path.join(path.dirname(index.files.get(id)), 'ticket.md'), both = [{skill: 'refine', absolute: form('refine')}, {skill: 'refine-x', absolute: form('refine-x'), variantOf: 'refine'}];
+  assert.deepStrictEqual(forms('po'), both);
+  // A text that names only the variant: its form rests on the form of the base.
+  assert.deepStrictEqual(forms('po', [{absolute, content: 'Send it via `refine-x`.'}]), both);
+  assert.deepStrictEqual(forms('po', []), []);
+});

@@ -17,7 +17,7 @@ import {outputPreflight} from '../lib/output-preflight.mjs';
 import {previewWorkspaceImport,applyWorkspaceImport} from '../lib/workspace-import.mjs';
 import {preflightJournalMirror} from '../lib/journal-mirror.mjs';
 import {projectRoot,output} from '../lib/files.mjs';
-import {LINKS,otherSkills,ownTickets,readingOrder,skillIndex,taskSteps} from '../lib/task-texts.mjs';
+import {LINKS,otherForms,otherSkills,ownTickets,readingOrder,skillIndex,taskSteps} from '../lib/task-texts.mjs';
 import {checkDaily,checkAsked,approveUpdate,approveMajorUpgrade} from '../lib/daily-updates.mjs';
 import {planMigration,applyMigration} from '../lib/migration-map.mjs';
 import {extensionCommand,extensionModules,extensionSummary} from '../lib/extensions.mjs';
@@ -30,7 +30,7 @@ import {IDENTITY,CONDUCT_NEXT} from '../lib/identity.mjs';
 import {checkCaller} from '../lib/callers.mjs';
 import {BOUNDARIES,ROUTE,activeRules,conductIndex,fullCatalog} from '../lib/conduct-view.mjs';
 import {answerLimit,readable,textsFirst} from '../lib/readable.mjs';
-import {boundaryText,ownRules,roleStart,rulesText} from '../lib/role-start.mjs';
+import {boundaryText,helperText,ownRules,roleStart,rulesText} from '../lib/role-start.mjs';
 import {conductStart,groupContexts,momentContexts} from '../lib/conduct-start.mjs';
 import {addExtension,catalog as extensionCatalog} from '../lib/add-extension.mjs';
 import {bridgeStatus,preflight,runBridge,PENDING_ACTION,PENDING_FILE,OLD_GARDENER,NEW_GARDENER} from '../lib/bridge.mjs';
@@ -133,11 +133,11 @@ const withPlanned=(root,roleId,contexts,value)=>{
 const plannedNote=id=>`${id} is planned and not released. Its text may serve as a guide. The rules of your role decide whether you do this work or return the card. Nothing counts as verified by this Skill. Say in your result what was missing.`;
 // The texts that the procedure of the task rests on come with it (lib/task-texts.mjs): the base of a
 // variant and the Skill that a Flow has the role carry out, each as if it were loaded itself. A text
-// that cannot be loaded is named. `skills`, `tickets`: what the texts name for a later step.
+// that cannot be loaded is named. `skills`, `tickets`, `forms`: what the texts name for a later step.
 const wholeTask=(root,roleId,value,operation)=>{
- const none={value,ids:operation?[operation]:[],skills:[],tickets:[],procedure:{}};
+ const none={value,ids:operation?[operation]:[],skills:[],tickets:[],forms:[],procedure:{}};
  if(byMap(root,roleId)||isGardenerOnlyGarden(root))return none;
- const index=skillIndex(loadInstalledPlant(root)),{steps,missing}=operation?taskSteps(index,operation):{steps:[],missing:[]};
+ const plant=loadInstalledPlant(root),index=skillIndex(plant),{steps,missing}=operation?taskSteps(index,operation):{steps:[],missing:[]};
  const lost=missing.map(m=>`${m.of} names ${m.text} as its base, and ${m.role?`that Skill belongs to ${m.role}`:'no installed package has it'}.`),resources=[],seen=new Set(),read=[];
  for(const s of steps.length?steps:[{id:operation}]){
   let own=value;
@@ -146,6 +146,7 @@ const wholeTask=(root,roleId,value,operation)=>{
  }
  const texts=resources.filter(r=>/(^|\/)SKILL\.md$/.test(r.path)||(r.path.startsWith(`agents/${roleId}/`)&&!/(^|\/)(core|interface|context-map)\.(md|json)$/.test(r.path))),tickets=ownTickets(texts),ids=read.map(s=>s.id).filter(Boolean),order=readingOrder({steps:read});
  return {value:{...value,resources},ids,tickets,skills:otherSkills(index,{roleId,resources:[...texts,...tickets],loaded:ids}),
+  forms:otherForms(index,{roleId,resources:texts,closed:id=>{const only=plant.roles().find(r=>r.id===id)?.callers;return Boolean(only?.length)&&!only.includes(roleId);}}),
   procedure:{...(order?{procedure:order}:{}),...(lost.length?{missing_texts:{note:'Texts that your task rests on are not here. Do not guess what they say: name them in your result.',texts:lost}}:{}),...([...texts,...tickets].some(r=>r.content.includes('cadence-resource:@'))?{links:LINKS}:{})}};
 };
 // What a role reads at its start (lib/role-start.mjs). --full prints everything, for a program.
@@ -161,7 +162,7 @@ const showRole=(root,roleId)=>loaded=>{
  const asked=flags.operation===undefined?contextFlags().contexts??[]:[],notice=testNotice(root,{testing,command:`${sameCommand(root,['--contexts'])} --contexts ${[...asked,TEST_TRIGGER].join(',')}`});
  // The operations of this call, under each of their names. A moment or test mode is none: then the rules for an operation are named.
  const taken=[...ids,...sameOperation(contexts.filter(c=>c===flags.operation||own.includes(c)||c.startsWith(roleId+'.')),map?map.modules:value.contextProfile?.catalog||[])];
- const role={...value,resources:[...value.resources.filter(r=>!isTestText(r)),rulesText(root)]},additions=additionsFor(root,roleId),operation=taken.length?taken:undefined,flow=typeof flags.flow==='string'?flags.flow:undefined;
+ const role={...value,resources:[...value.resources.filter(r=>!isTestText(r)),rulesText(root),...helperText(root,value.resources)]},additions=additionsFor(root,roleId),operation=taken.length?taken:undefined,flow=typeof flags.flow==='string'?flags.flow:undefined;
  const rules=ownRules(additions,{roleId,contexts,operation,ownsOperation:id=>own.includes(id)||loadSkills(root).some(s=>s.name===id&&s.owner===roleId)||Boolean(plantOrNull(root)?.capabilities?.().some(c=>c.id===id&&c.actor===roleId)),flow,files:wanted=>projectFiles(root,additions.map(({capabilityId,flowId,...a})=>({...a,...(taken.includes(capabilityId)?{}:{capabilityId}),...(flowId===flow?{}:{flowId})})),{roleId,contexts:wanted})});
  const r=roleStart(role,{...task,roleId,rules,notice,testing:asTest,missing,bare:sameCommand(root,['--contexts','--operation','--skill']),contexts,operations:named?[]:map?[...new Set(own)]:roleOperations(root,roleId,value.contextProfile?.catalog),boundary:boundaryText(root),keep:recordsRuns(root)?['finish']:[],command:sameCommand(root),plain:sameCommand(root,['--contexts']),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
  out(r,r.ok?0:1);
