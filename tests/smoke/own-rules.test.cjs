@@ -130,4 +130,11 @@ for (const plant of [false, true]) test(`O4 doctor names a rule for an operation
     assert.match(about(op)[0], /Correct its capabilityId .*or remove the entry\.$/);
   }
   assert.strictEqual(warnings.filter(w => w.includes('which no role of this garden has')).length, slips.length, warnings.join('\n'));
+  // When an assistant of the project does not load, its operations cannot be known: then no rule is called unknown.
+  write(root, '.cadence/custom/agents/broken/core.md', '# broken\n'); write(root, '.cadence/custom/agents/broken/context-map.json', '{');
+  pkg.cadence.projectAdditions.push({path: DIR + 'y.md', roleId: 'broken', capabilityId: 'broken.fix'});
+  fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
+  const after = gardener(root, ['doctor']).json.warnings || [];
+  assert.ok(after.some(w => w.includes('broken')), after.join('\n'));
+  assert.deepStrictEqual(after.filter(w => w.includes('which no role of this garden has')), [], after.join('\n'));
 });
