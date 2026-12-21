@@ -69,9 +69,9 @@ test('hubs: the hub and lane cards open with a marker that the installed hooks r
   }
   assert.ok(!card('pool-card.md').includes('Cadence delegate:'));
 });
-test('hubs: a pool names its finishing item, and the hub reports it before its status', () => {
+test('hubs: a pool names its current item, and the hub reports it before its status', () => {
   const [request, callback] = fs.readFileSync(path.join(__dirname, '..', 'bootstrap', 'templates', 'pool-card.md'), 'utf8').split('# Callback:');
-  assert.match(request, /^\| Finishing item \|/m);
+  assert.match(request, /^\| Current item \|/m);
   const at = s => callback.indexOf(s);
   assert.ok(at('**Finishing:**') > 0 && at('**Finishing:**') < at('**Status:**') && at('**Status:**') < at('**Queue:**'));
 });

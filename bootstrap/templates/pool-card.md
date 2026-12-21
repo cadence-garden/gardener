@@ -5,12 +5,12 @@
 | From → to | <Gardener> → <hub name> |
 | Request | Run work pool <id> (<new / addition N to id>); assign the items to your lanes |
 | Goal | <what this pool achieves for the person, one or two sentences> |
-| Finishing item | <item id or name that one lane takes to its release first; "none unfinished"> |
-| Lanes known | <N lasting + R reserve, from the hub board at revision <x>>; at least one ready item per lasting lane other than the finishing one, reserves stay free |
+| Current item | <the item to finish first: ids of its parts that can run side by side, and how many lanes they can use; "none unfinished"> |
+| Lanes known | <N lasting + R reserve, from the hub board at revision <x>>; at least one ready later item per lasting lane that the current item cannot use, reserves stay free |
 | Permissions | <the task itself, a yes, or a standing permission that covers the items, named once; items add none> |
 | Carried over | <item ids kept from the previous pool; ids dropped, each with its reason; "none"> |
 | Limits | <privacy, places not to touch, shared resources> |
-| Reply required | Yes: one Callback when every item has reported; questions, blockers, refused steps and a pool request (ready items below the lasting lanes other than the finishing one) at once |
+| Reply required | Yes: one Callback when every item has reported; questions, blockers, refused steps and a pool request (ready later items below the lasting lanes that the current item cannot use) at once |
 
 ### Items
 
@@ -24,7 +24,7 @@
 
 # Callback: resume Gardener, <hub> pool <id>
 
-- **Finishing:** <item> · next: <step> · waits for: <what, or "nothing">
+- **Finishing:** <item> · lanes <n> · next: <step> · waits for: <what, or "nothing">
 - **Status:** <hub> · pool <id> · done <N>/<M> · blocked <K> · questions <Q> · lanes busy <B>/<L> · next: <action>
 - **Queue:** <N> ready items left; idle lanes: <names>
 - **Items:** <id · outcome · reference · checked by the hub · limits; one line each>
