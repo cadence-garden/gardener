@@ -1,3 +1,5 @@
+Cadence delegate: role=<hub name, one word> parent=<Gardener session id>
+
 ## Request card
 
 | Field | Value |

@@ -1,3 +1,5 @@
+Cadence delegate: role=<lane name, one word> parent=<hub session id>
+
 ## Request card
 
 | Field | Value |

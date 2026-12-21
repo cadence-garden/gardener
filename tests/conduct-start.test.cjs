@@ -59,6 +59,16 @@ test('every heading that the map names exists in the installed text', {skip: nee
   }
 });
 
+test('hubs: the hub and lane cards open with a marker that the installed hooks recognise; a pool card has none', {skip: needBase}, () => {
+  const {markerOf} = require(path.join(path.dirname(require.resolve('@cadence-garden/assistant-base/package.json')), 'hooks', 'hook-lib.cjs'));
+  const card = f => fs.readFileSync(path.join(__dirname, '..', 'bootstrap', 'templates', f), 'utf8');
+  for (const f of ['hub-card.md', 'lane-card.md']) {
+    const brief = card(f).replace('role=<' + /role=<([^>]*)>/.exec(card(f))[1] + '>', 'role=lane-a').replace(/parent=<[^>]*>/, 'parent=local_1');
+    assert.deepStrictEqual(markerOf(brief), {role: 'lane-a', parent: 'local_1'}, f);
+    assert.deepStrictEqual(markerOf('Background (from the session that started this one):\nctx\n\nTask:\n' + brief), {role: 'lane-a', parent: 'local_1'}, f + ' in a started chat');
+  }
+  assert.ok(!card('pool-card.md').includes('Cadence delegate:'));
+});
 test('hubs: the catalog lists them, and setting them up reaches the hub module and the hub-setup Skill', {skip: needBase}, t => {
   const run = runner(garden(t)), want = ['bootstrap/references/hubs.md', 'bootstrap/skills/hub-setup/SKILL.md'];
   const paths = rs => (rs || []).filter(r => r.content).map(r => r.path.replaceAll('\\', '/'));

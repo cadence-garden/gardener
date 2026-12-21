@@ -17,6 +17,11 @@ what is specific to hubs.
   a lane never reports past its hub, and its questions go to its hub (Assistant Base:
   ask only your parent; cards and Callbacks as there).
 - The card, not the runtime's tree of sessions, sets who reports to whom.
+- The brief that starts a hub or lane opens with the exact delegate marker line
+  (Assistant Base: `docs/process/standards/agent-communication.md`), with nothing before
+  it and `role` and `parent` each one word. Without it the new chat takes itself for the
+  top Gardener. A hub or lane works from its card and does not run the top Gardener's
+  start command. A card to a chat that already works carries no marker.
 - A hub answers to its parent for everything its lanes deliver, and reads each
   result before it counts.
 
