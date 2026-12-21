@@ -243,3 +243,24 @@ test('the card forms of other roles stand in the first answer and before a hand-
   assert.strictEqual(roleStart(v, {...o, text: 'finish'}).card_forms, undefined);
   assert.strictEqual(roleStart(v, {...o, forms: []}).card_forms, undefined, 'a task without a hand-over says nothing');
 });
+
+test('the card forms never push a text out of the first answer: they give way to one line, or to nothing', async () => {
+  const {roleStart} = await lib(), forms = Array.from({length: 7}, (_, i) => ({skill: 'a-skill-with-a-long-name-' + i, absolute: `/g/node_modules/p/skills/another-role/a-skill-with-a-long-name-${i}/ticket.md`})), seen = new Set();
+  for (let length = 500; length <= 26000; length += 250) {
+    const v = await selected([text('skills/qa/x/SKILL.md', length, {layer: 'task'})]), plain = roleStart(v, options({root: '/g'})), a = roleStart(v, options({root: '/g', forms}));
+    assert.deepStrictEqual(a.resources, plain.resources, 'the same texts at ' + length);
+    assert.deepStrictEqual([a.first, a.last], [plain.first, plain.last]);
+    assert.ok(JSON.stringify(a).length <= 24000, String(length));
+    if (typeof a.card_forms === 'string') assert.match(a.card_forms, /: run cmd role qa --text cards$/);
+    seen.add(a.card_forms === undefined ? 'nothing' : typeof a.card_forms);
+    assert.strictEqual(roleStart(v, options({root: '/g', forms, text: 'cards'})).card_forms.files.length, 7, 'always before a hand-over');
+  }
+  assert.ok(seen.has('object') && seen.has('string'), [...seen].join());
+});
+
+test('a card form outside the project is not named', async () => {
+  const {roleStart} = await lib(), v = await selected(), at = absolute => roleStart(v, options({root: '/g', forms: [{skill: 'refine', absolute}]})).card_forms;
+  assert.strictEqual(at('/elsewhere/p/ticket.md'), undefined);
+  assert.strictEqual(at('/g-other/node_modules/p/ticket.md'), undefined, 'a folder whose name only begins like the project');
+  for (const inside of ['/g/node_modules/p/ticket.md', '/g/.cadence/custom/ticket.md']) assert.deepStrictEqual(at(inside).files, ['refine: ' + inside.slice(3)]);
+});
