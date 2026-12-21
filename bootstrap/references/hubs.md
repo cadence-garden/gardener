@@ -30,6 +30,18 @@ what is specific to hubs.
 A hub reads cards, divides, briefs, reviews, accepts and keeps its board. Anything
 that would make the next card wait goes to a lane or an agent.
 
+## The finishing lane
+
+While a hub has unfinished work, at least one lane is its **finishing lane**. It holds
+one named item until that item is released, or accepted where nothing is released.
+The other lanes work side by side on what comes next.
+
+- The finishing item goes first for what lanes share: reviewers, machines, publishing
+  and the hub's attention. Elsewhere the other lanes do not wait for it.
+- While it truly waits, the lane closes the item nearest to done, then returns. It
+  starts nothing new.
+- After the release the hub names the next finishing item in the same turn.
+
 ## Rights
 
 - A hub may open, reuse and archive its own lanes, and give its lanes the same rights
@@ -64,6 +76,7 @@ Each hub keeps one board file, and only the hub writes it. Per lane it records:
 
 - session, lasting or temporary, and state (busy, free, or waits for X);
 - current work, and the end condition of a temporary lane;
+- the finishing item, on top: its lane, next step and what it waits for;
 - the queue.
 
 The Gardener reads boards instead of asking how work is going.
@@ -77,33 +90,36 @@ The Gardener reads boards instead of asking how work is going.
   the lane does not own.
 - A question card, or a Callback with `BLOCKED` when the whole item is stuck, at once.
 - "Free" when it can take more. The hub assigns the next ready item in the same turn
-  and writes the board; a lane never takes an item by itself.
+  (to the finishing lane: the next finishing item) and writes the board; a lane never
+  takes an item by itself.
 
 **Hub → Gardener**
 
-- One Callback per pool, after every item has reported and was reviewed. Its first
-  line is the status line:
+- One Callback per pool, after every item has reported and was reviewed. It opens
+  with the finishing item: `Finishing: <item> · next: <step> · waits for: <what or "nothing">`.
+  Second line, the status line:
   `<hub> · pool <id> · done N/M · blocked K · questions Q · lanes busy B/L · next: <action>`.
-  Second line: `Queue: N ready items left; idle lanes: <names>`.
+  Third line: `Queue: N ready items left; idle lanes: <names>`.
   Then, per item: outcome, reference and what the hub checked. Then leftovers,
   proposed work-plan updates and free capacity. A hub with only one possible
   reviewer says so there.
 - At once: a question only the Gardener or the person holds, a blocker of the whole
   pool, a refused step or start, and a **pool request** when ready items fall below
-  the lasting lanes; it names the kind of work the idle lanes can take.
+  the lasting lanes other than the finishing one; it names the kind of work the idle
+  lanes can take.
 
 **Gardener → hub: a work pool** (`bootstrap/templates/pool-card.md`)
 
 The Gardener answers a pool request with an addition to the pool, or with the reason
 there is none. The items follow the handoff rules. A pool adds only:
 
-1. At least one ready item per lasting lane. Reserve lanes stay free for the
-   unplanned. A pool that cannot fill the lanes says why.
+1. The finishing item, and at least one ready item per other lasting lane. Reserve
+   lanes stay free for the unplanned. A pool that cannot fill the lanes says why.
 2. `after: <ids>`. The hub may serialise more for a stated reason, never less.
 3. Every item has `writes` (for a text it replaces: the hash of the live text it
    starts from) and `reads that others write`.
 4. "Done when", checkable by someone other than the author.
-5. Priority is a rank, not a date.
+5. Priority is a rank, not a date; the finishing item stands before all ranks.
 6. The permissions that cover the items are named once; items add none.
 7. One open pool per hub; additions may come at any time, before the queue is empty.
    Leftovers are carried over by id or dropped by name.

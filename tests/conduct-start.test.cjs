@@ -69,6 +69,12 @@ test('hubs: the hub and lane cards open with a marker that the installed hooks r
   }
   assert.ok(!card('pool-card.md').includes('Cadence delegate:'));
 });
+test('hubs: a pool names its finishing item, and the hub reports it before its status', () => {
+  const [request, callback] = fs.readFileSync(path.join(__dirname, '..', 'bootstrap', 'templates', 'pool-card.md'), 'utf8').split('# Callback:');
+  assert.match(request, /^\| Finishing item \|/m);
+  const at = s => callback.indexOf(s);
+  assert.ok(at('**Finishing:**') > 0 && at('**Finishing:**') < at('**Status:**') && at('**Status:**') < at('**Queue:**'));
+});
 test('hubs: the catalog lists them, and setting them up reaches the hub module and the hub-setup Skill', {skip: needBase}, t => {
   const run = runner(garden(t)), want = ['bootstrap/references/hubs.md', 'bootstrap/skills/hub-setup/SKILL.md'];
   const paths = rs => (rs || []).filter(r => r.content).map(r => r.path.replaceAll('\\', '/'));
