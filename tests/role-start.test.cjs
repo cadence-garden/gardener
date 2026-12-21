@@ -268,7 +268,7 @@ test('a card form outside the project is not named', async () => {
 test('a role with further Skills is told to read a start to its end, even if it knows the texts from another start', async () => {
   const {roleStart} = await lib(), v = await selected([text('skills/qa/plan/SKILL.md', 9000, {layer: 'task'}), text('docs/tasks/plan.md', 12000)]), o = options({command: 'cmd role qa --operation plan', bare: 'cmd role qa', skills: ['record']});
   const parts = follow(roleStart, v, o), more = parts[0].first; assert.ok(parts.length > 2);
-  assert.match(more, /^Before you change anything, even if you know its texts, run: cmd role qa --operation plan --from \d+ --of [0-9a-f]{12}$/);
+  assert.match(more, /^Before you go on, even if you know its texts, run: cmd role qa --operation plan --from \d+ --of [0-9a-f]{12}$/);
   assert.strictEqual(parts[0].last, more); assert.ok(parts.every(p => JSON.stringify(p).length <= 24000));
   // Only there: not in a further part, not without another Skill, not where the role still has to choose its task.
   for (const other of [...parts.slice(1, -1), roleStart(v, {...o, skills: []})]) assert.match(other.first, /^Before you change anything, run: cmd /);
