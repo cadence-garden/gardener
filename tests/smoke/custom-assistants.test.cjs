@@ -22,7 +22,7 @@ function assistant(root, id, {responsibility, operations = {}, parent = {id: 'ba
 }
 const bookkeeper = (root, extra) => assistant(root, 'bookkeeper', {responsibility: 'Sort the receipts of the household and prepare the monthly expense report.', operations: {'receipt.sort': 'Sort by date.', 'expense.report': 'One page for each month.'}, ...extra});
 const rules = (root, list) => { const f = path.join(root, 'package.json'), pkg = JSON.parse(fs.readFileSync(f, 'utf8')); pkg.cadence = {...pkg.cadence, projectAdditions: list}; fs.writeFileSync(f, JSON.stringify(pkg, null, 2)); };
-const ok = (root, args) => { const r = gardener(root, args); assert.strictEqual(r.status, 0, `${args.join(' ')}: ${(r.stdout + r.stderr).slice(0, 400)}`); assert.ok(r.stdout.length <= 24001, args.join(' ')); return r.json; };
+const ok = (root, args, opts) => { const r = gardener(root, args, opts); assert.strictEqual(r.status, 0, `${args.join(' ')}: ${(r.stdout + r.stderr).slice(0, 400)}`); assert.ok(r.stdout.length <= 24001, args.join(' ')); return r.json; };
 const refused = (root, args) => { const r = gardener(root, args); assert.strictEqual(r.status, 1, args.join(' ')); return r.json.error; };
 // The laws come as a text of their own with the path of the entry file, right after the protections.
 const isLaws = r => r.content.startsWith('# The laws\n');
@@ -94,7 +94,7 @@ test('C5 another Base Assistant, a rule of the person and a new version of the a
     assert.ok(ends(v, 'rules/year.md') < 0 && v.by_need.some(l => /^for the Flow year\.end .*rules\/year\.md.*: .* --flow year\.end$/.test(l)), 'a rule for a Flow is named with its command');
   }
   const flow = ok(root, ['role', 'bookkeeper', '--operation', 'receipt.sort', '--flow', 'year.end']);
-  assert.ok(ends(flow, 'rules/year.md') === 2);
+  assert.strictEqual(ends(flow, 'rules/year.md'), 3, 'after the rule without a Flow');
   assert.ok(!(gardener(root, ['doctor']).json.warnings || []).some(w => /bookkeeper/.test(w)), 'a parent named without a revision needs no check');
 }));
 
@@ -216,20 +216,21 @@ test('C15 a rule of the person for one operation comes with it, and is named wit
 }));
 
 // Every text of the start, in order: the first answer and those that its `last` line leads to.
-const wholeStart = (root, v) => {
+const wholeStart = (root, v, opts) => {
   const seen = v.resources.map(r => [r.path, r.content]);
-  for (let next = v; (next = / run: .*?(role .* --from \d+ --of \w+)/.exec(next.last || '')?.[1]);) seen.push(...(next = ok(root, next.split(' '))).resources.map(r => [r.path, r.content]));
+  for (let next = v; (next = / run: .*?(role .* --from \d+ --of \w+)/.exec(next.last || '')?.[1]);) seen.push(...(next = ok(root, next.split(' '), opts)).resources.map(r => [r.path, r.content]));
   return seen;
 };
 test('C13 in a test it gets the whole text of test mode first, and the texts of the real work', {skip}, () => each(root => {
   const args = ['role', 'bookkeeper', '--operation', 'receipt.sort'], plain = ok(root, args), command = /(role bookkeeper --operation receipt\.sort --contexts execution\.test)/.exec(plain.test)[1].split(' ');
   const whole = fs.readFileSync(path.join(root, 'node_modules/@cadence-garden/assistant-base/payload/agents/base-assistant/modules/test-mode.md'), 'utf8');
-  for (const v of [ok(root, command), gardener(root, args, {env: {CADENCE_EXECUTION_MODE: 'test', CADENCE_TEST_RUN: 'c13'}}).json]) {
+  const byEnvironment = {env: {CADENCE_EXECUTION_MODE: 'test', CADENCE_TEST_RUN: 'c13'}};
+  for (const [v, opts] of [[ok(root, command)], [ok(root, args, byEnvironment), byEnvironment]]) {
     assert.strictEqual(v.test_mode.content, whole);
     // The text of test mode takes room: general rules of the packages give way, the directory boundary and the garden's own rules do not.
     for (const file of ['modules/receipt-sort.md', 'directory-boundary.md', 'AGENTS.md']) assert.ok(ends(v, file) > 0, file + ' in the first answer');
     const inOrder = list => list.map(x => x.join('\n')).sort();
-    assert.deepStrictEqual(inOrder(wholeStart(root, v)), inOrder(wholeStart(root, plain)));
+    assert.deepStrictEqual(inOrder(wholeStart(root, v, opts)), inOrder(wholeStart(root, plain)));
   }
 }));
 
