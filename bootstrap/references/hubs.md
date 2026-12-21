@@ -15,7 +15,9 @@ what is specific to hubs.
 
 - Gardener → hub → lane. Work flows down and results flow up, one level at a time;
   a lane never reports past its hub, and its questions go to its hub (Assistant Base:
-  ask only your parent; cards and Callbacks as there).
+  ask only your parent; cards and Callbacks as there). Direct peer
+  coordination (`coordination.md`) is for Gardeners of different projects; hubs and
+  lanes keep to these lines.
 - The card, not the runtime's tree of sessions, sets who reports to whom.
 - The brief that starts a hub or lane opens with the exact delegate marker line
   (Assistant Base: `docs/process/standards/agent-communication.md`), with nothing before
@@ -88,7 +90,11 @@ Each hub keeps one board file, and only the hub writes it:
   current work, and the end condition of a temporary lane;
 - last, the queue.
 
-The Gardener reads boards instead of asking how work is going.
+The board takes the place of the work plan for a hub. Where a text that loads with this
+module tells its reader to record, keep or reconcile something in the work plan, a hub
+does it on its board and proposes the entry to its parent; a lane puts it into its
+Callback. Only the Gardener writes the work plan. The Gardener reads boards instead of
+asking how work is going.
 
 ## Communication
 

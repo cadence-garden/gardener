@@ -11,7 +11,7 @@ Cadence delegate: role=<hub name, one word; an installed role only if it works a
 | Lanes | <lasting lanes started for you, with session links; reserve lanes> |
 | Board | <path of your board file; only you write it> |
 | Rights | Open, reuse and archive your own lanes; use agents; never delete a chat |
-| Writes | <places you and your lanes may change; outside the garden only through Publisher> |
+| Writes | <your board; the places your lanes and agents may change; outside the garden only through Publisher> |
 | Permissions | <the task itself, a yes, or a standing permission that covers this area; "none beyond the task"> |
 | Limits | <privacy, places not to touch, shared resources> |
 | Reply required | Yes: an acknowledgement now; then one Callback per pool |
