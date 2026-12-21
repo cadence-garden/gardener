@@ -25,7 +25,7 @@ const rules = (root, list) => { const f = path.join(root, 'package.json'), pkg =
 const ok = (root, args, opts) => { const r = gardener(root, args, opts); assert.strictEqual(r.status, 0, `${args.join(' ')}: ${(r.stdout + r.stderr).slice(0, 400)}`); assert.ok(r.stdout.length <= 24001, args.join(' ')); return r.json; };
 const refused = (root, args) => { const r = gardener(root, args); assert.strictEqual(r.status, 1, args.join(' ')); return r.json.error; };
 // The laws come as a text of their own with the path of the entry file, right after the protections.
-const isLaws = r => r.content.startsWith('# The laws\n');
+const isLaws = r => r.content?.startsWith('# The laws\n');
 const ends = (v, file) => v.resources.findIndex(r => r.path.endsWith(file) && !isLaws(r));
 const ticket = more => ({requestId: 'c-' + Math.random().toString(36).slice(2), correlationId: 'c', caller: 'gardener', outcome: 'done', scope: 'the receipts', authority: 'read', returnRoute: 'gardener', parentAddress: 'gardener', chainOfCommand: 'Ask only the parent Gardener.', criteria: ['sorted'], ...more});
 
