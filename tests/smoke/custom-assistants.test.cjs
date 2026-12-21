@@ -226,8 +226,10 @@ test('C13 in a test it gets the whole text of test mode first, and the texts of 
   const whole = fs.readFileSync(path.join(root, 'node_modules/@cadence-garden/assistant-base/payload/agents/base-assistant/modules/test-mode.md'), 'utf8');
   for (const v of [ok(root, command), gardener(root, args, {env: {CADENCE_EXECUTION_MODE: 'test', CADENCE_TEST_RUN: 'c13'}}).json]) {
     assert.strictEqual(v.test_mode.content, whole);
-    // The text of test mode takes room: what no longer fits comes with the command that the answer names.
-    assert.deepStrictEqual(wholeStart(root, v), wholeStart(root, plain));
+    // The text of test mode takes room: general rules of the packages give way, the directory boundary and the garden's own rules do not.
+    for (const file of ['modules/receipt-sort.md', 'directory-boundary.md', 'AGENTS.md']) assert.ok(ends(v, file) > 0, file + ' in the first answer');
+    const inOrder = list => list.map(x => x.join('\n')).sort();
+    assert.deepStrictEqual(inOrder(wholeStart(root, v)), inOrder(wholeStart(root, plain)));
   }
 }));
 

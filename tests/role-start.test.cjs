@@ -31,8 +31,8 @@ test('protections and the role come first; the next command is the first and the
   assert.strictEqual(parts.length, 2);
   const [a] = parts, keys = Object.keys(a);
   assert.deepStrictEqual([keys[0], keys.at(-1)], ['first', 'last']);
-  assert.strictEqual(a.first, a.last);
-  assert.match(a.first, /^Before you change anything, run: cmd role qa --from \d+ --of [0-9a-f]{12}$/);
+  assert.ok(a.first.endsWith(a.last));
+  assert.match(a.first, /^Rules that bind you are not all in this answer\. They are in \S+directory-boundary\.md\. Before anything else, run: cmd role qa --from \d+ --of [0-9a-f]{12}$/);
   assert.deepStrictEqual(a.resources.slice(0, 4).map(r => r.path.split('/').slice(-2).join('/')), ['g/role-boundary.md', 'qa/core.md', 'x/SKILL.md', 'instructions/assistant-core.md']);
   assert.strictEqual(parts[1].last, 'Before you say that it is done, run: cmd role qa --text finish');
 });
@@ -129,11 +129,30 @@ test('many rules of the person never push the text of the role out of the first 
   assert.ok(early[0] > early[1] && early[1] > early[2], 'the rules give way: ' + early);
 });
 
-test('a project text keeps the last word and a long one is named', async () => {
+// Seen in a garden with the laws: test mode took the room, and the garden's own rules came only with the next answer.
+test('without room the general rules of the packages wait, never the directory boundary or a text of the project', async () => {
+  const {roleStart} = await lib(), end = p => p.path.split('/').at(-1);
+  const seen = new Set(), project = text('AGENTS.md', 900, {layer: 'project', absolute: '/g/AGENTS.md'}), second = text('rules.md', 500, {layer: 'project', absolute: '/g/rules.md'});
+  for (let n = 100; n <= 40000; n += 700) {
+    const v = await selected([text('skills/qa/x/SKILL.md', 100, {layer: 'task'}), text('agents/qa/modules/x.md', n), project, second]), parts = follow(roleStart, v, options({root: '/g', limit: 30000}));
+    const at = parts.map(p => p.resources.map(end)), binding = ['directory-boundary.md', 'AGENTS.md', 'rules.md'], general = ['assistant-core.md', 'core.md', 'strict-execution.md'];
+    const inFirst = f => f === 'core.md' ? parts[0].resources.some(r => r.path.endsWith('base-assistant/core.md')) : at[0].includes(f);
+    if (general.some(inFirst) && !/^The steps/.test(parts[0].first)) assert.ok(binding.every(inFirst), n + ': ' + at[0]);
+    assert.strictEqual(new Set(at.flat().filter(f => binding.includes(f))).size, 3, 'nothing is lost');
+    // What had no room opens the next answer: no general rule stands between.
+    const all = parts.flatMap(p => p.resources.map(r => r.path)), last = Math.max(...binding.map(f => all.findIndex(p => p.endsWith(f)))), here = parts[0].resources.length;
+    if (last >= here) for (const p of all.slice(here, last)) assert.ok(!/assistant-core\.md$|base-assistant\/core\.md$|strict-execution\.md$/.test(p), n + ': ' + p + ' before a rule that binds');
+    parts.forEach((p, i) => { if (binding.some(f => at.slice(i + 1).some(a => a.includes(f)))) assert.match(p.last, /^Before anything else, run: cmd role qa --from \d+ --of [0-9a-f]+$/, n + '/' + i); });
+    seen.add(binding.every(inFirst) ? general.every(inFirst) ? 'all' : 'general waits' : 'sent on');
+  }
+  assert.deepStrictEqual([...seen], ['all', 'general waits', 'sent on']);
+});
+
+test('a project text comes whole, a long one is named, and it applies over a package text', async () => {
   const {roleStart} = await lib(), v = await selected([text('AGENTS.md', 2000, {layer: 'project', absolute: '/g/AGENTS.md'}), text('plan.md', 90000, {layer: 'project', absolute: '/g/plan.md'})]);
   const parts = follow(roleStart, v, options({root: '/g'})), got = parts.flatMap(p => p.resources);
   assert.match(parts[0].precedence, /never grants what the protections forbid/);
-  assert.deepStrictEqual(got.slice(-2).map(r => [r.path, r.layer, Boolean(r.omitted)]), [['AGENTS.md', 'project', false], ['plan.md', 'project', true]]);
+  assert.deepStrictEqual(got.filter(r => r.layer === 'project').map(r => [r.path, r.layer, Boolean(r.omitted)]), [['AGENTS.md', 'project', false], ['plan.md', 'project', true]]);
   assert.ok(parts.some(p => p.read_files?.includes('plan.md')));
 });
 
