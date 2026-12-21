@@ -63,6 +63,45 @@ jobs:
       - name: Gardener tests with the packed Assistant Base (no skips)
         run: CADENCE_REQUIRE_BASE=1 npm test
 
+  # The same tests on macOS, for a test branch. Not for merge.
+  test-macos:
+    runs-on: macos-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # One test needs Python with PyYAML. Python on macOS refuses packages from outside its own
+      # manager, so this makes a folder of its own for it.
+      - name: Python with PyYAML
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py"
+          "$RUNNER_TEMP/py/bin/pip" install --disable-pip-version-check pyyaml==6.0.3
+          echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
+      - name: The system
+        run: sw_vers; uname -m; node --version; npm --version; git --version; python3 --version; bash --version | head -1
+      # Assistant Base from the branch of the same name, else main, as the composition job does.
+      - name: Install the dependencies, with Assistant Base packed from source
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          url=https://github.com/cadence-garden/assistant-base.git
+          ref=main
+          if [ -n "$HEAD_REF" ] && git ls-remote --exit-code --heads "$url" "refs/heads/$HEAD_REF" >/dev/null; then ref="$HEAD_REF"; fi
+          echo "assistant-base: $ref"
+          git clone --quiet --depth 1 --branch "$ref" "$url" ../assistant-base
+          tgz=$(cd ../assistant-base && npm pack --ignore-scripts | tail -1)
+          deps=$(node -p "Object.entries(require('./package.json').dependencies||{}).filter(([n])=>!n.startsWith('@cadence-garden/')).map(([n,v])=>n+'@'+v).join(' ')")
+          npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts $deps "../assistant-base/$tgz"
+      - name: Gardener tests with the packed Assistant Base (no skips)
+        run: CADENCE_REQUIRE_BASE=1 npm test
+
   composition:
     # Needs the four public repos; runs once they are public.
     if: ${{ !github.event.repository.private }}
@@ -131,3 +170,131 @@ jobs:
           for p in gardener agentic-scrum; do
             if [ -d "src/$p/tests/smoke" ]; then node --test "src/$p/tests/smoke/*.test.cjs"; else echo "$p: no smoke tests on this ref"; fi
           done
+
+  composition-macos:
+    # Needs the four public repos; runs once they are public.
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # One test needs Python with PyYAML. Python on macOS refuses packages from outside its own
+      # manager, so this makes a folder of its own for it.
+      - name: Python with PyYAML
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py"
+          "$RUNNER_TEMP/py/bin/pip" install --disable-pip-version-check pyyaml==6.0.3
+          echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
+      # Compose the change set, not a mix: for a pull request, each sibling repo uses the
+      # branch of the same name when it has one (a coordinated release uses one branch name
+      # in all four repos), else main. This repository always uses the checked-out event ref.
+      - name: Pick the matching ref of each repo
+        id: refs
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          for p in assistant-base gardener scrum-core agentic-scrum; do
+            ref=main
+            if [ "cadence-garden/$p" = "$GITHUB_REPOSITORY" ]; then ref=""
+            elif [ -n "$HEAD_REF" ] && git ls-remote --exit-code --heads "https://github.com/cadence-garden/$p.git" "refs/heads/$HEAD_REF" >/dev/null; then ref="$HEAD_REF"
+            fi
+            echo "$(echo "$p" | tr - _)=$ref" >> "$GITHUB_OUTPUT"
+            echo "$p: ${ref:-this event}"
+          done
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: {repository: cadence-garden/assistant-base, path: src/assistant-base, ref: '${{ steps.refs.outputs.assistant_base }}', persist-credentials: false}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: {repository: cadence-garden/gardener, path: src/gardener, ref: '${{ steps.refs.outputs.gardener }}', persist-credentials: false}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: {repository: cadence-garden/scrum-core, path: src/scrum-core, ref: '${{ steps.refs.outputs.scrum_core }}', persist-credentials: false}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: {repository: cadence-garden/agentic-scrum, path: src/agentic-scrum, ref: '${{ steps.refs.outputs.agentic_scrum }}', persist-credentials: false}
+      - name: Pack all four from source
+        run: |
+          mkdir -p tarballs
+          for p in assistant-base gardener scrum-core agentic-scrum; do (cd src/$p && npm pack --ignore-scripts --pack-destination ../../tarballs); done
+      - name: Install a fresh garden with no registry token
+        run: |
+          mkdir garden && cd garden
+          node -e "const fs=require('fs');const t=fs.readdirSync('../tarballs');const f=n=>'file:../tarballs/'+t.find(x=>x.startsWith('cadence-garden-'+n+'-'));fs.writeFileSync('package.json',JSON.stringify({name:'garden',private:true,dependencies:{'@cadence-garden/gardener':f('gardener'),'@cadence-garden/agentic-scrum':f('agentic-scrum')},overrides:{'@cadence-garden/assistant-base':f('assistant-base'),'@cadence-garden/scrum-core':f('scrum-core'),'@cadence-garden/gardener':f('gardener')}}))"
+          npm install --no-audit --no-fund
+      - run: node src/agentic-scrum/scripts/compose-check.cjs garden
+      - name: Gardener tests with the packed Assistant Base (no skips)
+        run: |
+          cd src/gardener
+          deps=$(node -p "Object.entries(require('./package.json').dependencies||{}).filter(([n])=>!n.startsWith('@cadence-garden/')).map(([n,v])=>n+'@'+v).join(' ')")
+          npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts $deps ../../tarballs/$(cd ../../tarballs && ls cadence-garden-assistant-base-*.tgz)
+          CADENCE_REQUIRE_BASE=1 npm test
+      - name: Gardener-only garden talks and routes plant work to add
+        run: |
+          mkdir garden-only && cd garden-only
+          node -e "const fs=require('fs');const t=fs.readdirSync('../tarballs');const f=n=>'file:../tarballs/'+t.find(x=>x.startsWith('cadence-garden-'+n+'-'));fs.writeFileSync('package.json',JSON.stringify({name:'garden-only',private:true,dependencies:{'@cadence-garden/gardener':f('gardener')},overrides:{'@cadence-garden/assistant-base':f('assistant-base')}}))"
+          npm install --no-audit --no-fund
+          printf '# Garden\n\nThis project is a garden.\n' > AGENTS.md
+          npx cadence-gardener doctor > ../only-doctor.json
+          npx cadence-gardener conduct --profile contextual --contexts extension.add > ../only-conduct.json
+          npx cadence-gardener conduct --profile contextual --contexts extension.add --full > ../only-full.json
+          npx cadence-gardener role product-owner > ../only-role.json || true
+          node -e "const d=require('../only-doctor.json'),c=require('../only-conduct.json'),f=require('../only-full.json'),r=require('../only-role.json');if(!d.ok)throw Error('doctor: '+JSON.stringify(d.problems));if(!c.ok||c.gardenerOnly?.route!=='cadence-gardener add <extension>')throw Error('conduct: '+JSON.stringify(c).slice(0,400));if(!f.ok||!f.gardenerContext?.selected?.includes('gardener.setup'))throw Error('conduct --full: '+JSON.stringify(f).slice(0,400));if(r.ok||!/cadence-gardener add agentic-scrum/.test(r.error))throw Error('role: '+JSON.stringify(r));console.log('gardener-only garden ok')"
+      # Smoke tests in test mode: the assistants run as installed, every git/gh/npm call reaches a
+      # fake program that records it and executes nothing (see tests/smoke in gardener and agentic-scrum).
+      - name: Smoke tests (test mode)
+        if: ${{ !cancelled() }}
+        env:
+          SMOKE_TARBALLS: ${{ github.workspace }}/tarballs
+        run: |
+          for p in gardener agentic-scrum; do
+            if [ -d "src/$p/tests/smoke" ]; then node --test "src/$p/tests/smoke/*.test.cjs"; else echo "$p: no smoke tests on this ref"; fi
+          done
+
+  garden-macos:
+    # Needs the four public repos; runs once they are public.
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # One test needs Python with PyYAML. Python on macOS refuses packages from outside its own
+      # manager, so this makes a folder of its own for it.
+      - name: Python with PyYAML
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py"
+          "$RUNNER_TEMP/py/bin/pip" install --disable-pip-version-check pyyaml==6.0.3
+          echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
+      # Compose the change set, not a mix: for a pull request, each sibling repo uses the
+      # branch of the same name when it has one (a coordinated release uses one branch name
+      # in all four repos), else main. This repository always uses the checked-out event ref.
+      - name: Pick the matching ref of each repo
+        id: refs
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          for p in assistant-base gardener scrum-core agentic-scrum; do
+            ref=main
+            if [ "cadence-garden/$p" = "$GITHUB_REPOSITORY" ]; then ref=""
+            elif [ -n "$HEAD_REF" ] && git ls-remote --exit-code --heads "https://github.com/cadence-garden/$p.git" "refs/heads/$HEAD_REF" >/dev/null; then ref="$HEAD_REF"
+            fi
+            echo "$(echo "$p" | tr - _)=$ref" >> "$GITHUB_OUTPUT"
+            echo "$p: ${ref:-this event}"
+          done
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: {repository: cadence-garden/assistant-base, path: src/assistant-base, ref: '${{ steps.refs.outputs.assistant_base }}', persist-credentials: false}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: {repository: cadence-garden/gardener, path: src/gardener, ref: '${{ steps.refs.outputs.gardener }}', persist-credentials: false}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: {repository: cadence-garden/scrum-core, path: src/scrum-core, ref: '${{ steps.refs.outputs.scrum_core }}', persist-credentials: false}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: {repository: cadence-garden/agentic-scrum, path: src/agentic-scrum, ref: '${{ steps.refs.outputs.agentic_scrum }}', persist-credentials: false}
+      - name: Pack all four from source
+        run: |
+          mkdir -p tarballs
+          for p in assistant-base gardener scrum-core agentic-scrum; do (cd src/$p && npm pack --ignore-scripts --pack-destination ../../tarballs); done
+      # As a person does it: an empty folder, `prepare`, `hooks install --yes`, `doctor`. This version is
+      # not on npm, so a local server offers the packed files under their real names.
+      - name: A garden from an empty folder, its hooks and doctor
+        run: |
+          (cd tarballs && npm pack --silent semver@$(node -p "require('../src/gardener/package.json').dependencies.semver"))
+          mkdir garden
+          node src/gardener/.github/macos/garden.cjs tarballs garden
