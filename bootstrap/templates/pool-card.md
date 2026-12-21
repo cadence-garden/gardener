@@ -10,7 +10,7 @@
 | Permissions | <the task itself, a yes, or a standing permission that covers the items, named once; items add none> |
 | Carried over | <item ids kept from the previous pool; ids dropped, each with its reason; "none"> |
 | Limits | <privacy, places not to touch, shared resources> |
-| Reply required | Yes: one Callback when every item has reported; questions, blockers, refused steps and a pool request (ready later items below the lasting lanes that the current item cannot use) at once |
+| Reply required | Yes: one Callback when every item has reported; questions, blockers, refused steps and a pool request (ready later items below the lasting lanes that the current item cannot use, or no current item left) at once |
 
 ### Items
 

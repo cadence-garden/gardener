@@ -40,10 +40,13 @@ released, or accepted where nothing is released.
 - Only the remaining lanes get later items. When the current item can use more lanes,
   they return to it at their next safe stopping point.
 - The current item goes first for what lanes share: reviewers, machines, publishing and
-  the hub's attention. Elsewhere later items do not wait for it.
-- While the whole current item truly waits, its last lane closes the item nearest to
-  done, then returns. It starts nothing new.
-- After the release the hub names the next current item in the same turn.
+  the hub's attention. First means next in turn: it interrupts nothing that already
+  runs. Elsewhere later items do not wait for it.
+- While the whole current item truly waits, the hub gives its last lane the item nearest
+  to done that no other lane holds; then the lane returns. It starts nothing new.
+- After the release the hub names the next current item in the same turn: the unfinished
+  item nearest to done, otherwise the next ready item. The Gardener or the person may
+  name another.
 
 ## Rights
 
@@ -109,8 +112,8 @@ The Gardener reads boards instead of asking how work is going.
   reviewer says so there.
 - At once: a question only the Gardener or the person holds, a blocker of the whole
   pool, a refused step or start, and a **pool request** when ready later items
-  fall below the lasting lanes that the current item cannot use; it names the kind of
-  work the idle lanes can take.
+  fall below the lasting lanes that the current item cannot use, or when no current item
+  is left; it names the kind of work the idle lanes can take.
 
 **Gardener → hub: a work pool** (`bootstrap/templates/pool-card.md`)
 
@@ -118,12 +121,13 @@ The Gardener answers a pool request with an addition to the pool, or with the re
 there is none. The items follow the handoff rules. A pool adds only:
 
 1. The current item, split into parts, and at least one ready later item per lasting
-   lane it cannot use. Reserve lanes stay free for the unplanned. A pool that cannot fill the lanes says why.
+   lane it cannot use. Reserve lanes stay free for the unplanned. A pool that cannot
+   fill the lanes says why.
 2. `after: <ids>`. The hub may serialise more for a stated reason, never less.
 3. Every item has `writes` (for a text it replaces: the hash of the live text it
    starts from) and `reads that others write`.
 4. "Done when", checkable by someone other than the author.
-5. Priority is a rank, not a date; the current item stands before all ranks.
+5. Priority is a rank, not a date. Ranks order the later items.
 6. The permissions that cover the items are named once; items add none.
 7. One open pool per hub; additions may come at any time, before the queue is empty.
    Leftovers are carried over by id or dropped by name.
