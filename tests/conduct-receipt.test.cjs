@@ -30,8 +30,11 @@ const conduct = (root, args = [], env = {}) => spawnSync(process.execPath, [path
 test('the boundaries, Publisher first, and the route command are in the first part of every receipt', {skip: needBase}, t => {
   const root = garden(t);
   const contexts = ['--profile', 'contextual', '--contexts', 'request.receive,task.delegate,work.accept'];
+  // Several parts and texts without room: the first line is long, and still nothing of this moves out of sight.
+  const several = ['--contexts', 'request.receive,work.start,project.orient,mode.manage'];
+  const many = ['--contexts', 'request.receive,work.start,agent.delegate,task.delegate,work.accept,document.author,artifact.publish,human.ask,project.orient,mode.manage,behavior.correct,hub.coordinate'];
   const unattended = {CADENCE_UNATTENDED: '1', CADENCE_RUN_ID: 'night'}, testMode = {CADENCE_EXECUTION_MODE: 'test', CADENCE_TEST_RUN: 'run'};
-  for (const args of [[], contexts]) for (const [mode, env] of Object.entries({normal: {}, unattended, test: testMode, both: {...unattended, ...testMode}})) {
+  for (const args of [[], contexts, several, many]) for (const [mode, env] of Object.entries({normal: {}, unattended, test: testMode, both: {...unattended, ...testMode}})) {
     const s = conduct(root, args, env), c = JSON.parse(s);
     assert.strictEqual(c.ok, true, s.slice(0, 300));
     const texts = [...c.boundaries, c.route, ...(c.active_rules || [])];
@@ -39,7 +42,7 @@ test('the boundaries, Publisher first, and the route command are in the first pa
     assert.match(c.boundaries[0], /^Only Publisher writes to providers .* never call a role marked as called only by Publisher/);
     for (const text of texts) {
       const at = s.indexOf(JSON.stringify(text).slice(1, -1));
-      assert.ok(at > 0 && at + text.length < FIRST_PART, `${mode}, ${args.length ? 'with contexts' : 'default'}: "${text.slice(0, 40)}" ends at ${at + text.length}`);
+      assert.ok(at > 0 && at + text.length < FIRST_PART, `${mode}, ${args.at(-1) || 'default'}: "${text.slice(0, 40)}" ends at ${at + text.length}`);
     }
   }
 });
