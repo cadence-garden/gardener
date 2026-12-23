@@ -22,7 +22,8 @@ import {checkDaily,checkAsked,approveUpdate,approveMajorUpgrade} from '../lib/da
 import {planMigration,applyMigration} from '../lib/migration-map.mjs';
 import {extensionCommand,extensionModules,extensionSummary} from '../lib/extensions.mjs';
 import {installedExtensions,CORE_COMMANDS,gardenerLayer,isGardenerOnlyGarden} from '../lib/registry.mjs';
-import {doctor} from '../lib/doctor.mjs';
+import {doctor,gardenLawsWarning} from '../lib/doctor.mjs';
+import {lawsState,applyLaws,changeLaws,restoreLaws,withLawText,withoutLaws,lawsLine} from '../lib/laws.mjs';
 import {commandPrefix,gardenerHooks,packageDir,refreshRoleCommand} from '../lib/gardener-hooks.mjs';
 import {hookConfig} from '../lib/hook-config.mjs';
 import {guardCommand} from '../lib/guard.mjs';
@@ -153,8 +154,10 @@ const wholeTask=(root,roleId,value,operation)=>{
 let testAsked=false; // `role … --contexts execution.test`
 const showRole=(root,roleId)=>loaded=>{
  const asTest=testAsked,testing=asTest||executionModeState({root}).active,contexts=[...(contextFlags().contexts??[]),...(testing?[TEST_TRIGGER]:[])],{value:first,planned,skill}=withPlanned(root,roleId,contexts,loaded),refused=refusedAssistants(root,plantOrNull(root)).find(r=>r.id===roleId),missing={...missingRules(root,roleId),...(refused?{not_used:refused.message}:{}),...planned};
- if(flags.full===true)return out({...first,...missing});
- const {value,ids,...task}=wholeTask(root,roleId,first,first.capability?.id??skill??undefined);
+ if(flags.full===true)return out({...first,resources:withLawText(root,first.resources),...missing});
+ const {value:whole,ids,...task}=wholeTask(root,roleId,first,first.capability?.id??skill??undefined);
+ // After wholeTask: it keeps one text of a file, and the laws stand in the entry file beside the project's own rules.
+ const value={...whole,resources:withLawText(root,whole.resources)};
  const map=ownRoleIds().includes(roleId)?readRoleMap(roleId).map:isCustom(root,roleId)?readRoleMap(roleId,customDir(root),PROJECT).map:null;
  const own=map?map.modules.flatMap(m=>m.triggers):(value.contextProfile?.catalog||[]).filter(m=>m.id.startsWith(roleId+'.')).flatMap(m=>m.triggers);
  const named=typeof flags.skill==='string'||planned.planned!==undefined||contexts.some(c=>own.includes(c)||c.startsWith(roleId+'.'));
@@ -353,18 +356,18 @@ try{
    if(flags.text!==undefined)flags.contexts=(groupContexts(String(flags.text))??['request.receive']).join(',');
    const u=unattended(),x=executionModeState({root,unattended:u.active}),c=loadInstalledContext(root,contextFlags());
    if(flags.catalog!==undefined)return read(root,{ok:true,boundaries:BOUNDARIES,catalog:fullCatalog(c,flags.catalog)},{key:'catalog'});
-   const bare=flags.contexts===undefined,missing=bare?[]:notLoaded(contextFlags().contexts,c.contextProfile.catalog,c.contextProfile.selected||[],(c.roleCatalog||[]).map(r=>r.id));
-   const value={identity:IDENTITY,...missingRules(root),...projectAssistants(root),...(x.active||u.active?{active_rules:activeRules(x,u)}:{}),boundaries:BOUNDARIES,route:ROUTE,...(x.active?{execution_mode:x}:{}),...(u.active?{unattended:u}:{}),...(bare?{next:CONDUCT_NEXT}:{...(missing.length?{not_loaded:missing}:{}),loaded:conductLoaded(c)}),ok:true,mode:modeReceipt(root,projectMode(root)),operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),...conductIndex(c),...(printOnly?{}:{update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined})}),bridge:bridgeStatus(root)};
+   const bare=flags.contexts===undefined,laws=gardenLawsWarning(root),missing=bare?[]:notLoaded(contextFlags().contexts,c.contextProfile.catalog,c.contextProfile.selected||[],(c.roleCatalog||[]).map(r=>r.id));
+   const value={identity:IDENTITY,...missingRules(root),...projectAssistants(root),...(x.active||u.active?{active_rules:activeRules(x,u)}:{}),boundaries:BOUNDARIES,...(laws?{laws}:{}),route:ROUTE,...(x.active?{execution_mode:x}:{}),...(u.active?{unattended:u}:{}),...(bare?{next:CONDUCT_NEXT}:{...(missing.length?{not_loaded:missing}:{}),loaded:conductLoaded(c)}),ok:true,mode:modeReceipt(root,projectMode(root)),operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),...conductIndex(c),...(printOnly?{}:{update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined})}),bridge:bridgeStatus(root)};
    const testing=asTest||x.active,notice=testNotice(root,{testing,command:`${sameCommand(root,['--contexts'])} --contexts ${[...(contextFlags().contexts??['request.receive','work.start']),TEST_TRIGGER].join(',')}`});
    if(bare){const {identity,active_rules,boundaries,route,execution_mode,...rest}=value;return read(root,{identity,...(active_rules?{active_rules}:{}),...(notice.test?notice:{}),boundaries,route,...(execution_mode?{execution_mode}:{}),...(rest.unattended?.active?{unattended:rest.unattended}:{}),...(notice.test_mode?notice:{}),...rest},{pointers:bare});}
    if(flags.full===true)return read(root,value,{pointers:bare});
    // An assistant gets what it acts on; the status and receipt fields stay in --full, for programs.
    const {identity,active_rules,boundaries,route,execution_mode,unattended:night,not_loaded,update_check,bridge,gardenerOnly,operatingMode:mode}=value,gone=c.gardenerContext.unavailable;
-   const records=recordsRuns(root);
+   const records=recordsRuns(root),lawLine=lawsLine(root);
    // Texts of the project that belong to this moment, and not already to the start of work.
    const texts=contexts=>loadInstalledContext(root,{profile:'contextual',contexts}).resources.filter(x=>x.layer==='project'),mine=flags.text===undefined?[]:momentContexts(String(flags.text));
-   const started=mine.length?new Set(texts(['request.receive','work.start']).map(x=>x.absolute)):null,own=[...(flags.text==='preferences'?[rulesText(root)]:[]),...(started?texts(mine).filter(x=>!started.has(x.absolute)):[])];
-   const r=conductStart({...value,resources:value.resources.filter(t=>!isTestText(t))},{head:{identity:{identity,...(active_rules?{active_rules}:{}),...(notice.test?notice:{})},rest:{...missingRules(root),boundaries,route,...projectAssistants(root),...(execution_mode?{execution_mode}:{}),...(notice.test_mode?notice:{}),...(u.active?{unattended:night}:{}),...(mode.fallback||mode.active!=='accountable'?{operatingMode:mode}:{}),...(not_loaded?{not_loaded}:{}),...(gone?.length?{gardenerContext:{unavailable:gone,unavailableReason:c.gardenerContext.unavailableReason}}:{}),...(gardenerOnly?{gardenerOnly}:{}),...(bridge?.next?{bridge}:{})}},
+   const started=mine.length?new Set(texts(['request.receive','work.start']).map(x=>x.absolute)):null,own=[...(flags.text==='preferences'?[rulesText(root)]:[]),...(started?withoutLaws(texts(mine).filter(x=>!started.has(x.absolute))):[])];
+   const r=conductStart({...value,resources:withoutLaws(value.resources.filter(t=>!isTestText(t)))},{head:{identity:{identity,...(active_rules?{active_rules}:{}),...(notice.test?notice:{})},rest:{...missingRules(root),boundaries,...(lawLine?{laws:lawLine}:{}),route,...projectAssistants(root),...(execution_mode?{execution_mode}:{}),...(notice.test_mode?notice:{}),...(u.active?{unattended:night}:{}),...(mode.fallback||mode.active!=='accountable'?{operatingMode:mode}:{}),...(not_loaded?{not_loaded}:{}),...(gone?.length?{gardenerContext:{unavailable:gone,unavailableReason:c.gardenerContext.unavailableReason}}:{}),...(gardenerOnly?{gardenerOnly}:{}),...(bridge?.next?{bridge}:{})}},
     once:{...(update_check?.prompt?{update_check}:update_check?.state==='check-unavailable'?{update_check:`Today's update check could not finish, so it is unknown whether a newer version exists. Say so briefly and go on. To try again when the person wants it, run: ${commandPrefix(root)}updates --check`}:{})},
     asked:sameOperation(contextFlags().contexts,[...c.gardenerContext.catalog,...c.contextProfile.catalog]),boundary:boundaryText(root),own,rules:new Set(projectAdditions(root).map(a=>a.path).filter(p=>p!=='AGENTS.md')),keep:records?['finish']:[],...(asTest?{run:`${sameCommand(root,['--contexts'])} --contexts ${TEST_TRIGGER}`,index:`${sameCommand(root,['--contexts'])} --contexts ${TEST_TRIGGER} --catalog`}:{run:sameCommand(root,['--contexts'])}),command:sameCommand(root),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
    return out(r,r.ok?0:1);
@@ -374,6 +377,15 @@ try{
   else if(command==='bridge'){if(flags.run){const r=runBridge(root);out(r,r.ok?0:1);}else if(flags.preflight){const {inventory,...r}=preflight(root);out({...r,summary:{customAssistants:inventory.customAssistants.map(a=>a.id),skills:inventory.skills.length,files:inventory.files.length,dependents:inventory.dependents.map(d=>({name:d.name,declared:Boolean(d.declared),bridgeData:d.source,successor:d.bridge?.successor??null})),assistantBase:inventory.assistantBase,unauthoredRoles:inventory.unauthoredRoles.map(r=>({id:r.id,decision:r.decision})),followUps:inventory.unauthoredRoles.filter(r=>r.decision==='migrate').map(r=>({id:r.id,path:r.from+'/',action:PENDING_ACTION,record:PENDING_FILE})),unfinished:inventory.work.open.length}},r.ok?0:1);}else out(bridgeStatus(root));}
   // Operating modes: the built-in mode is read-only; custom modes and the setting live in .cadence/custom/gardener.
   else if(command==='mode')modeCommand(root);
+  // The laws in the entry file: show, write after an update, change by the owner, take back.
+  else if(command==='laws'){
+   const verb=positional[0]??'show',options={entryFile:projectMode(root).entryFile||'AGENTS.md'},said=flags.said;
+   if(positional.length>1||!['show','apply','change','restore'].includes(verb))out({ok:false,usage:'laws [show] | laws apply | laws change --file <new text> --said "<owner\'s words>" --consequence "<what they were told>" | laws restore [--to package|<id>] [--said "<owner\'s words>"]'},2);
+   else if(verb==='show'){const r=lawsState(root,options);out({ok:['current','changed','none'].includes(r.state),...r});}
+   else if(verb==='apply'){const r=applyLaws(root,options);out(r,r.ok?0:1);}
+   else if(verb==='change'){if(typeof flags.file!=='string')throw Error('laws change needs --file with the complete new law text.');const r=changeLaws(root,{...options,text:fs.readFileSync(output(root,flags.file),'utf8'),said,consequence:flags.consequence});out(r,r.ok?0:1);}
+   else{const r=restoreLaws(root,{...options,to:flags.to,said});out(r,r.ok?0:1);}
+  }
   // Usage-limit guard: show, check a host reading, or change the setting (the user only).
   else if(command==='usage-guard')usageGuardCommand(root);
   else if(command==='updates'){

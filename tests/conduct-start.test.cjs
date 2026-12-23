@@ -59,6 +59,41 @@ test('every heading that the map names exists in the installed text', {skip: nee
   }
 });
 
+test('hubs: the hub and lane cards open with a marker that the installed hooks recognise; a pool card has none', {skip: needBase}, () => {
+  const {markerOf} = require(path.join(path.dirname(require.resolve('@cadence-garden/assistant-base/package.json')), 'hooks', 'hook-lib.cjs'));
+  const card = f => fs.readFileSync(path.join(__dirname, '..', 'bootstrap', 'templates', f), 'utf8');
+  for (const f of ['hub-card.md', 'lane-card.md']) {
+    const brief = card(f).replace('role=<' + /role=<([^>]*)>/.exec(card(f))[1] + '>', 'role=lane-a').replace(/parent=<[^>]*>/, 'parent=local_1');
+    assert.deepStrictEqual(markerOf(brief), {role: 'lane-a', parent: 'local_1'}, f);
+    assert.deepStrictEqual(markerOf('Background (from the session that started this one):\nctx\n\nTask:\n' + brief), {role: 'lane-a', parent: 'local_1'}, f + ' in a started chat');
+  }
+  assert.ok(!card('pool-card.md').includes('Cadence delegate:'));
+  // Without a role of its own the chat gets its rules from the second line: both cores, at their installed place.
+  const base = path.dirname(require.resolve('@cadence-garden/assistant-base/package.json'));
+  for (const f of ['hub-card.md', 'lane-card.md']) {
+    const named = [...card(f).split('\n')[1].matchAll(/`node_modules\/@cadence-garden\/assistant-base\/([^`]+)`/g)].map(m => m[1]);
+    assert.deepStrictEqual(named.map(p => path.basename(p)), ['assistant-core.md', 'core.md'], f);
+    for (const p of named) assert.ok(fs.existsSync(path.join(base, p)), p);
+  }
+});
+test('hubs: a pool names its current item, and the hub reports it before its status', () => {
+  const [request, callback] = fs.readFileSync(path.join(__dirname, '..', 'bootstrap', 'templates', 'pool-card.md'), 'utf8').split('# Callback:');
+  assert.match(request, /^\| Current item \|/m);
+  const at = s => callback.indexOf(s);
+  assert.ok(at('**Finishing:**') > 0 && at('**Finishing:**') < at('**Status:**') && at('**Status:**') < at('**Queue:**'));
+});
+test('hubs: the catalog lists them, and setting them up reaches the hub module and the hub-setup Skill', {skip: needBase}, t => {
+  const run = runner(garden(t)), want = ['bootstrap/references/hubs.md', 'bootstrap/skills/hub-setup/SKILL.md'];
+  const paths = rs => (rs || []).filter(r => r.content).map(r => r.path.replaceAll('\\', '/'));
+  const catalog = run(['conduct']).s;
+  for (const s of ['gardener.hubs', 'hubs.setup']) assert.ok(catalog.includes(s), `catalog: ${s}`);
+  const text = paths(run(['conduct', '--text', 'hubs']).j.resources);
+  for (const f of want) assert.ok(text.some(p => p.endsWith(f)), `--text hubs: ${f}`);
+  const parts = follow(run, ['conduct', '--contexts', 'hubs.setup']), got = parts.flatMap(p => paths(p.j.resources));
+  for (const l of later(parts[0].j.by_need).map(l => l.command)) for (const p of follow(run, words(l))) got.push(...paths(p.j.resources));
+  for (const f of want) assert.ok(got.some(p => p.endsWith(f)), `--contexts hubs.setup: ${f}`);
+});
+
 test('the protections come first, and the answer ends with the checks at the end of the work', {skip: needBase}, t => {
   const run = runner(garden(t)), one = run(START);
   assert.ok(one.s.length <= 24001, `${one.s.length} characters`);
@@ -87,10 +122,66 @@ test('every text of --full is in the answer or behind a command that it names', 
   }
 });
 
+test('conduct names the laws in one line, also when they need work, and stays at one answer', {skip: needBase}, t => {
+  const root = garden(t), run = runner(root), start = ['conduct', '--contexts', 'request.receive,work.start'];
+  assert.match(run(start).j.laws, /laws apply/);
+  assert.strictEqual(run(['laws', 'apply']).j.ok, true);
+  const parts = follow(run, start);
+  assert.strictEqual(parts.length, 1);
+  assert.match(parts[0].j.laws, /top of AGENTS\.md, above every text here\. If you cannot see their text now, read it first/);
+  assert.strictEqual(run(['conduct']).j.laws, undefined);
+  // The block with the laws makes the entry file longer; its own rules stay in the answer, the laws do not come twice.
+  const json = path.join(root, 'package.json'), pkg = JSON.parse(fs.readFileSync(json, 'utf8'));
+  pkg.cadence.projectAdditions = [{path: 'AGENTS.md', required: true}]; fs.writeFileSync(json, JSON.stringify(pkg));
+  fs.appendFileSync(path.join(root, 'AGENTS.md'), '\nAsk before you change the budget.\n');
+  const again = follow(run, start), entry = again[0].j.resources.find(r => r.path === 'AGENTS.md'), file = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8');
+  assert.strictEqual(again.length, 1); assert.strictEqual(again[0].j.read_files, undefined);
+  assert.match(file, /cadence-gardener:laws/);
+  assert.ok(entry, 'the entry file is in the answer');
+  assert.doesNotMatch(entry.content, /cadence-gardener:laws|Purpose: a person can hand over/);
+  assert.ok(entry.content.includes(file.split('<!-- /cadence-gardener:laws -->')[1].trim()));
+});
+
 test('an operation is printed whole or named with its command, never cut', {skip: needBase}, t => {
   const one = runner(garden(t))(['conduct', '--contexts', 'request.receive,work.start,artifact.publish']).j;
   assert.notStrictEqual(one.resources.some(r => base(r) === 'publication-artifacts.md'), later(one.by_need).some(l => l.command.endsWith('--text publish')));
   assert.ok(one.resources.every(r => !r.piece));
+});
+
+test('texts that were asked for and have no room are announced at the beginning and at the end, with their commands', {skip: needBase}, t => {
+  const run = runner(garden(t)), print = 'npm run gardener -- conduct --text ', ends = ['Before you ask anyone a question, run: ' + print + 'questions', 'Before you say that it is done, run: ' + print + 'finish'];
+  const commands = groups => groups.map(([when, id]) => `${when}, run: ${print}${id}`), say = groups => 'Not all texts of the operations you named are in this answer. ' + commands(groups).join('. ');
+  const short = 'Not all texts of the operations you named are in this answer: missing_texts has the commands for them';
+  const work = ['Before you change anything yourself', 'work'], helpers = ['Before you start a helper or hand work to one', 'helpers'], results = ['Before you accept the result of a helper, or have work reviewed, merged or released', 'results'], next = /^Before you change anything, run: npm run gardener -- conduct --contexts \S+ --from \d+ --of [0-9a-f]{12}$/;
+  // [operations, the groups that have no room, more than one part]
+  for (const [contexts, left, several] of [
+    ['request.receive,delivery.coordinate,work.start', [work], false],
+    ['request.receive,task.delegate', [helpers], false],
+    ['request.receive,delivery.coordinate,work.start,task.delegate', [work, helpers], false],
+    ['request.receive,report.summary,work.start,project.orient', [work], true],
+    ['request.receive,mode.manage,work.start', [work], true],
+    // The resolver selects none of these texts for this operation; the map of the moments asks for them.
+    ['result.accept', [results], false],
+    ['request.receive,work.start,result.accept', [results], false],
+  ]) {
+    const parts = follow(run, ['conduct', '--contexts', contexts]), first = parts[0].j.first, last = parts.at(-1).j, message = say(left), working = contexts.includes('work.start');
+    for (const p of parts) assert.ok(p.s.length <= 24001, `${contexts}: ${p.s.length} characters`);
+    assert.strictEqual(parts.length > 1, several, contexts);
+    assert.deepStrictEqual(parts[0].j.missing_texts, commands(left), contexts);
+    // The command for the next part ends the first line, so that a reader can take it from there.
+    if (several) { assert.ok(first.startsWith(short + '. '), contexts); assert.match(first.slice(short.length + 2), next, contexts); assert.strictEqual(last.first, message, contexts); }
+    else assert.strictEqual(first, short, contexts);
+    assert.strictEqual(last.last, [message, ...(working ? ends : [])].join('. '), contexts);
+    // Each command prints the texts of its group, and none of them was in the answer.
+    const here = parts.flatMap(p => p.j.resources.map(base));
+    for (const [, id] of left) {
+      const texts = follow(run, ['conduct', '--text', id]).flatMap(p => p.j.resources);
+      assert.ok(texts.length && texts.some(r => !here.includes(base(r))), `${contexts}: ${id}`);
+      if (id === 'work') assert.deepStrictEqual(['directory-boundary.md', 'strict-execution.md'].filter(f => !texts.some(r => base(r) === f)), []);
+    }
+  }
+  const whole = run(START);
+  assert.ok(!/Not all texts of the operations|missing_texts/.test(whole.s), 'an answer with every text says nothing');
 });
 
 test('an unknown group and changed texts are errors that name the way on', {skip: needBase}, t => {
@@ -134,8 +225,9 @@ test('long texts of the project push out no protection and no part of an operati
 });
 
 test('the named commands keep the flags of the call, and the moments every work meets are named', {skip: needBase}, t => {
-  const run = runner(garden(t)), one = run(['conduct', '--unattended', '--run-id', 'night', '--contexts', 'request.receive,work.start']).j;
-  const lines = [...later(one.by_need).map(l => l.command), ...later(one.by_need).example, ...one.last.split('. ')];
+  const run = runner(garden(t)), parts = follow(run, ['conduct', '--unattended', '--run-id', 'night', '--contexts', 'request.receive,work.start']).map(p => p.j), one = parts[0];
+  assert.ok(parts.length <= 2, 'one answer, or a second one that the first names');
+  const lines = [...later(one.by_need).map(l => l.command), ...later(one.by_need).example, ...parts.flatMap(p => p.last.split('. '))];
   for (const l of lines) assert.match(l, /conduct --unattended --run-id night( --|$)/, l);
   for (const id of ['publish', 'results', 'helpers', 'questions', 'finish']) assert.ok(lines.some(l => l.endsWith('--text ' + id)), id);
   assert.strictEqual(run(words(later(one.by_need).find(l => l.name === 'results').command)).code, 0);

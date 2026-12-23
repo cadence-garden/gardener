@@ -136,6 +136,26 @@ test('a folder without package.json, or the Gardener itself, is not a Gardener-o
   assert.strictEqual(isGardenerOnlyGarden(path.resolve(__dirname, '..')), false);
 });
 
+test('Git ignores what the hooks write in a created garden, and keeps the files a project shares', async () => {
+  const {planGardenFiles} = await import('../lib/garden.mjs'), {spawnSync} = require('node:child_process');
+  const ignored = ['asks/release-1.json', 'hooks/asks.jsonl', 'hooks/events.jsonl', 'hooks/approvals.jsonl', 'hooks/input-targets.json', 'hooks/pending/a1b2.json', 'hooks/sessions/s.json', 'hooks/sessions/s.timeouts'];
+  const shared = ['hooks/config.json', 'hooks/installed.json', 'work-plan.md', 'custom/rules/mine.md'];
+  for (const before of [null, 'dist/', '# mine\ndist/\n.cadence/asks/\n']) {
+    const root = dest(); fs.mkdirSync(root);
+    if (before !== null) fs.writeFileSync(path.join(root, '.gitignore'), before);
+    const plan = () => planGardenFiles({dest: root, name: 'Garden', repository: 'https://github.com/example/garden', plantSpec: '0.1.9', plantName: P, gardenerSpec: '0.1.9'}).actions.find(a => a.path === '.gitignore');
+    const text = plan().content;
+    if (before !== null) assert.ok(text.startsWith(before), 'the lines of the project stay first');
+    assert.strictEqual(text.split('\n').filter(l => l === '.cadence/asks/').length, 1);
+    fs.writeFileSync(path.join(root, '.gitignore'), text);
+    assert.notStrictEqual(plan().action, 'update', 'a second setup adds nothing');
+    assert.strictEqual(spawnSync('git', ['init', '-q'], {cwd: root}).status, 0);
+    const check = f => spawnSync('git', ['check-ignore', '-q', '.cadence/' + f], {cwd: root}).status;
+    for (const f of ignored) assert.strictEqual(check(f), 0, f);
+    for (const f of shared) assert.strictEqual(check(f), 1, f);
+  }
+});
+
 test('conduct offers no bridge run in a new garden of this Gardener', async () => {
   const {prepare} = await import('../lib/prepare.mjs');
   const {bridgeStatus} = await import('../lib/bridge.mjs');

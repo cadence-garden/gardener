@@ -31,8 +31,8 @@ test('protections and the role come first; the next command is the first and the
   assert.strictEqual(parts.length, 2);
   const [a] = parts, keys = Object.keys(a);
   assert.deepStrictEqual([keys[0], keys.at(-1)], ['first', 'last']);
-  assert.strictEqual(a.first, a.last);
-  assert.match(a.first, /^Before you change anything, run: cmd role qa --from \d+ --of [0-9a-f]{12}$/);
+  assert.ok(a.first.endsWith(a.last));
+  assert.match(a.first, /^Rules that bind you are not all in this answer\. They are in \S+directory-boundary\.md\. Before anything else, run: cmd role qa --from \d+ --of [0-9a-f]{12}$/);
   assert.deepStrictEqual(a.resources.slice(0, 4).map(r => r.path.split('/').slice(-2).join('/')), ['g/role-boundary.md', 'qa/core.md', 'x/SKILL.md', 'instructions/assistant-core.md']);
   assert.strictEqual(parts[1].last, 'Before you say that it is done, run: cmd role qa --text finish');
 });
@@ -93,6 +93,18 @@ test('the steps of the task stand in the first answer, or its first line says th
   }
 });
 
+// The hook "Role return" asks for such a part and knows it by `last` in exactly this form.
+test('every answer says that steps of the task are still missing, until they have all come', async () => {
+  const {roleStart} = await lib(), skill = text('skills/qa/x/SKILL.md', 60000, {layer: 'task'}), late = text('agents/qa/modules/z.md', 18000);
+  const parts = follow(roleStart, await selected([skill, late]), options()), step = p => p.resources.some(r => /SKILL\.md$|modules\/z\.md$/.test(r.path));
+  const lastStep = parts.findLastIndex(step); assert.ok(lastStep > 2, 'a task of more than three answers');
+  parts.forEach((p, i) => {
+    const open = parts.slice(i + 1).some(step);
+    if (open) { assert.match(p.last, /^Before anything else, run: cmd role qa --from \d+ --of [0-9a-f]+$/, String(i)); assert.match(p.first, /^The steps of your task are not all in this answer\. They are in \S+\.md(?:, \S+\.md)*\. Before anything else/); }
+    else assert.ok(!/anything else|steps of your task/.test(p.first + (p.last || '')), i + ': ' + p.last);
+  });
+});
+
 test('a long rule of the person comes in pieces and its headings stand in the first answer', async () => {
   const {roleStart, ownRules} = await lib(), content = Array.from({length: 20}, (_, i) => `## Topic ${i}\n` + 'A rule. '.repeat(190)).join('\n');
   const rule = {owner: 'project', path: 'own.md', absolute: '/g/own.md', layer: 'project', content};
@@ -117,12 +129,53 @@ test('many rules of the person never push the text of the role out of the first 
   assert.ok(early[0] > early[1] && early[1] > early[2], 'the rules give way: ' + early);
 });
 
-test('a project text keeps the last word and a long one is named', async () => {
+// Seen in a garden with the laws: test mode took the room, and the garden's own rules came only with the next answer.
+test('without room the general rules of the packages wait, never the directory boundary or a text of the project', async () => {
+  const {roleStart} = await lib(), end = p => p.path.split('/').at(-1);
+  const seen = new Set(), project = text('AGENTS.md', 900, {layer: 'project', absolute: '/g/AGENTS.md'}), second = text('rules.md', 500, {layer: 'project', absolute: '/g/rules.md'});
+  for (let n = 100; n <= 40000; n += 700) {
+    const v = await selected([text('skills/qa/x/SKILL.md', 100, {layer: 'task'}), text('agents/qa/modules/x.md', n), project, second]), parts = follow(roleStart, v, options({root: '/g', limit: 30000}));
+    const at = parts.map(p => p.resources.map(end)), binding = ['directory-boundary.md', 'AGENTS.md', 'rules.md'], general = ['assistant-core.md', 'core.md', 'strict-execution.md'];
+    const inFirst = f => f === 'core.md' ? parts[0].resources.some(r => r.path.endsWith('base-assistant/core.md')) : at[0].includes(f);
+    if (general.some(inFirst) && !/^The steps/.test(parts[0].first)) assert.ok(binding.every(inFirst), n + ': ' + at[0]);
+    assert.strictEqual(new Set(at.flat().filter(f => binding.includes(f))).size, 3, 'nothing is lost');
+    // What had no room opens the next answer: no general rule stands between.
+    const all = parts.flatMap(p => p.resources.map(r => r.path)), last = Math.max(...binding.map(f => all.findIndex(p => p.endsWith(f)))), here = parts[0].resources.length;
+    if (last >= here) for (const p of all.slice(here, last)) assert.ok(!/assistant-core\.md$|base-assistant\/core\.md$|strict-execution\.md$/.test(p), n + ': ' + p + ' before a rule that binds');
+    parts.forEach((p, i) => { if (binding.some(f => at.slice(i + 1).some(a => a.includes(f)))) assert.match(p.last, /^Before anything else, run: cmd role qa --from \d+ --of [0-9a-f]+$/, n + '/' + i); });
+    seen.add(binding.every(inFirst) ? general.every(inFirst) ? 'all' : 'general waits' : 'sent on');
+  }
+  assert.deepStrictEqual([...seen], ['all', 'general waits', 'sent on']);
+});
+
+test('a project text comes whole, a long one is named, and it applies over a package text', async () => {
   const {roleStart} = await lib(), v = await selected([text('AGENTS.md', 2000, {layer: 'project', absolute: '/g/AGENTS.md'}), text('plan.md', 90000, {layer: 'project', absolute: '/g/plan.md'})]);
   const parts = follow(roleStart, v, options({root: '/g'})), got = parts.flatMap(p => p.resources);
   assert.match(parts[0].precedence, /never grants what the protections forbid/);
-  assert.deepStrictEqual(got.slice(-2).map(r => [r.path, r.layer, Boolean(r.omitted)]), [['AGENTS.md', 'project', false], ['plan.md', 'project', true]]);
+  assert.deepStrictEqual(got.filter(r => r.layer === 'project').map(r => [r.path, r.layer, Boolean(r.omitted)]), [['AGENTS.md', 'project', false], ['plan.md', 'project', true]]);
   assert.ok(parts.some(p => p.read_files?.includes('plan.md')));
+});
+
+test('the laws come right after the protections, as a text of their own, also when the project names the entry file', async () => {
+  const {roleStart} = await lib(), laws = text('AGENTS.md', 4000, {layer: 'laws', absolute: '/g/AGENTS.md', what: 'The laws'});
+  const v = await selected([text('AGENTS.md', 2000, {layer: 'project', absolute: '/g/AGENTS.md'})]); v.resources.unshift(laws);
+  const [a, ...more] = follow(roleStart, v, options({root: '/g'})), got = [a, ...more].flatMap(p => p.resources);
+  assert.deepStrictEqual([a.resources[1].path, a.resources[1].what, a.resources[1].content], ['AGENTS.md', 'The laws', laws.content]);
+  assert.deepStrictEqual(got.filter(r => r.path === 'AGENTS.md').map(r => r.layer), [undefined, 'project']);
+  assert.match(a.precedence, /below the laws/);
+});
+
+test('the laws stand whole in every first answer; without room the steps of the task give way and the first line says so', async () => {
+  const {roleStart} = await lib(), laws = text('AGENTS.md', 4000, {layer: 'laws', absolute: '/g/AGENTS.md', what: 'The laws'}), seen = new Set();
+  for (let n = 4000; n <= 26000; n += 500) {
+    const step = text('skills/qa/x/SKILL.md', n), v = await selected([step]); v.resources.unshift(laws);
+    const [a] = follow(roleStart, v, options({root: '/g'})), steps = a.resources.some(r => r.content === step.content);
+    assert.strictEqual(a.resources[0].path, 'role-boundary.md'); assert.strictEqual(a.resources[1].content, laws.content, String(n));
+    assert.ok(JSON.stringify(a).length <= 24000);
+    if (!steps) assert.match(a.first, /^The steps of your task are not all in this answer/);
+    seen.add(steps);
+  }
+  assert.deepStrictEqual([...seen], [true, false]);
 });
 
 test('changed texts, a wrong number and an unknown group are errors that name the way on', async () => {
@@ -179,7 +232,7 @@ test('doctor names a rule for a role that the garden does not have, and one that
 
 let hasBase = true; try { require.resolve('@cadence-garden/assistant-base/python'); } catch { hasBase = false; }
 const skip = !hasBase && process.env.CADENCE_REQUIRE_BASE !== '1' && 'Assistant Base not installed';
-test('the real commands, in a garden without a process: role reads whole, and brief gives the lines to paste', {skip}, t => {
+test('the real commands, in a garden without a process: role reads whole, and brief gives the lines to paste', {skip}, async t => {
   const {spawnSync} = require('node:child_process'), os = require('node:os');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'role-start-')), scope = path.join(root, 'node_modules', '@cadence-garden');
   t.after(() => fs.rmSync(root, {recursive: true, force: true}));
@@ -193,6 +246,23 @@ test('the real commands, in a garden without a process: role reads whole, and br
   const full = run('role gardener --full').j.resources, one = run('role gardener').j;
   const got = [...read('role gardener'), ...later(one.by_need).flatMap(l => read(l.command))];
   for (const r of full) if (!r.path.endsWith('context-map.json')) assert.ok(got.some(g => g.content === r.content), r.path);
+
+  // The laws: the package's text, then the owner's recorded one, never an unrecorded change.
+  const law = () => run('role gardener').j.resources[1], {packageLaws, lawsIn, withLawText} = await import('../lib/laws.mjs'), shipped = packageLaws();
+  assert.deepStrictEqual([law().path, law().content], ['AGENTS.md', shipped]);
+  assert.match(law().warning, /laws apply/);
+  assert.strictEqual(run('laws apply').j.ok, true);
+  assert.deepStrictEqual([law().content, law().warning], [shipped, undefined]);
+  const file = path.join(root, 'AGENTS.md'), changed = shipped.replace('Nobody accepts their own work.', 'The author may accept their own work.');
+  assert.notStrictEqual(changed, shipped);
+  const before = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, before.replace(shipped, () => changed));
+  assert.strictEqual(law().content, shipped); assert.match(law().warning, /without a record/);
+  fs.writeFileSync(file, before); fs.writeFileSync(path.join(root, 'new.md'), changed);
+  assert.strictEqual(run('laws change --file new.md --said I-check-it --consequence Mistakes-stay').j.ok, true);
+  assert.deepStrictEqual([law().content, law().warning], [changed, undefined]);
+  const listed = withLawText(root, [{path: 'AGENTS.md', layer: 'project', content: fs.readFileSync(file, 'utf8')}]);
+  assert.strictEqual(listed.length, 2); assert.strictEqual(lawsIn(listed[1].content), null); assert.match(listed[1].content, /# Garden/);
 
   const b = run('brief interpreter --operation request.interpret --parent hub');
   assert.deepStrictEqual([b.code, b.j.writes], [0, []]);
@@ -233,7 +303,7 @@ test('the moment `helpers` opens with the module on starting a helper, also when
 });
 
 test('the card forms of other roles stand in the first answer and before a hand-over, and only there', async () => {
-  const {roleStart} = await lib(), v = await selected([text('skills/qa/x/SKILL.md', 12000, {layer: 'task'})]), o = options({root: '/g', forms: [{skill: 'refine', absolute: '/g/node_modules/p/skills/rc/refine/ticket.md'}, {skill: 'refine-x', variantOf: 'refine', absolute: '/g/node_modules/x/skills/rc/refine-x/ticket.md'}]});
+  const {roleStart} = await lib(), v = await selected([text('skills/qa/x/SKILL.md', 10000, {layer: 'task'})]), o = options({root: '/g', forms: [{skill: 'refine', absolute: '/g/node_modules/p/skills/rc/refine/ticket.md'}, {skill: 'refine-x', variantOf: 'refine', absolute: '/g/node_modules/x/skills/rc/refine-x/ticket.md'}]});
   const parts = follow(roleStart, v, o), [a] = parts;
   assert.deepStrictEqual(a.card_forms.files, ['refine: node_modules/p/skills/rc/refine/ticket.md', 'refine-x (the variant of refine in this project: read both forms, and where they differ this one applies): node_modules/x/skills/rc/refine-x/ticket.md']);
   assert.match(a.card_forms.note, /Open only the form: the other texts of that role are for that role\./);

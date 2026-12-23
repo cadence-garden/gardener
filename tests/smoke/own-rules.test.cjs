@@ -113,3 +113,28 @@ test('O3 doctor says why a form that is not documented brings no rule, and how t
   assert.strictEqual(about('old-form').length, 1, warnings.join('\n'));
   assert.match(about('old-form')[0], /it has no context-map\.json.*custom-team\.md\. Entries for it in package\.json can stay\./);
 });
+
+// A rule for an operation that no role has never loads. doctor names it, with the closest name when one is
+// near, with and without a process package. Rules for operations that exist get no line (O1 and O2).
+for (const plant of [false, true]) test(`O4 doctor names a rule for an operation that no role has${plant ? ', with a process package' : ''}`, {skip}, () => {
+  const {root} = garden(plant), file = path.join(root, 'package.json'), pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
+  write(root, DIR + 'y.md', textOf('y'));
+  const slips = [['tools.lned', 'tools.lend'], ['nothing-like-this-at-all', null], ...(plant ? [['implement-storys', 'implement-stories'], ['publisher.draft.requestd', 'publisher.draft.requested']] : [['task.delegat', 'task.delegate']])];
+  pkg.cadence.projectAdditions.push(...slips.map(([op], i) => ({path: DIR + 'y.md', ...(i % 2 ? {roleId: 'tool-keeper'} : {}), capabilityId: op})));
+  fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
+  const warnings = gardener(root, ['doctor']).json.warnings || [], about = s => warnings.filter(w => w.includes(`the operation ${s},`));
+  for (const [op, near] of slips) {
+    assert.strictEqual(about(op).length, 1, `${op}:\n${warnings.join('\n')}`);
+    assert.match(about(op)[0], /which no role of this garden has, so its rule never loads\./);
+    if (near) assert.ok(about(op)[0].includes(` Did you mean ${near}? `), about(op)[0]); else assert.doesNotMatch(about(op)[0], /Did you mean/);
+    assert.match(about(op)[0], /Correct its capabilityId .*or remove the entry\.$/);
+  }
+  assert.strictEqual(warnings.filter(w => w.includes('which no role of this garden has')).length, slips.length, warnings.join('\n'));
+  // When an assistant of the project does not load, its operations cannot be known: then no rule is called unknown.
+  write(root, '.cadence/custom/agents/broken/core.md', '# broken\n'); write(root, '.cadence/custom/agents/broken/context-map.json', '{');
+  pkg.cadence.projectAdditions.push({path: DIR + 'y.md', roleId: 'broken', capabilityId: 'broken.fix'});
+  fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
+  const after = gardener(root, ['doctor']).json.warnings || [];
+  assert.ok(after.some(w => w.includes('broken')), after.join('\n'));
+  assert.deepStrictEqual(after.filter(w => w.includes('which no role of this garden has')), [], after.join('\n'));
+});

@@ -14,7 +14,7 @@ impact. Only the owner's own words create a standing permission for updates, and
 record quotes them. When the project has one, install the offer without asking only when all of
 these hold: it meets the permission's conditions, the project's acceptance checks passed
 for these exact versions, and the current files and lock are kept as the way back. Then
-run `doctor` and the project's own checks; when one fails, restore the kept files and
+run `laws apply`, `doctor` and the project's own checks; when one fails, restore the kept files and
 report. If any of these is missing, treat the offer as not covered. Without one, ask
 once: offer a standing permission together with this update. Do not ask again for a
 later offer the permission covers. Entry alone authorizes no installation, service

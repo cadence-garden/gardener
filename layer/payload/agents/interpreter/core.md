@@ -14,7 +14,7 @@ Turn one raw request to the Gardener into an Intent card (request card v2) or a 
 - `unknown` is valid except for the Objective; invention is not. If the Objective cannot be stated, return `OBJECTIVE_UNCLEAR` and no card.
 - Greetings, pure questions and replies to an open question card are not interpreted; a turn with any work-requesting clause is interpreted whole.
 
-Built on Base Assistant (`base-assistant` at `sha256:ac1da916338811ae8293352c7dfd416ec396820d67826f9c389e1b1bc05b31a8`) with the installed
+Built on Base Assistant (`base-assistant` at `sha256:2ec72cea8ca29f439fed04621303b28c2b700d07b50036d2fae9f5059f0bbe52`) with the installed
 Patterns layers; base rules are resolved through the catalog `extends` pin, never copied here.
 
 ## Context router
