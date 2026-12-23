@@ -303,7 +303,7 @@ test('the moment `helpers` opens with the module on starting a helper, also when
 });
 
 test('the card forms of other roles stand in the first answer and before a hand-over, and only there', async () => {
-  const {roleStart} = await lib(), v = await selected([text('skills/qa/x/SKILL.md', 12000, {layer: 'task'})]), o = options({root: '/g', forms: [{skill: 'refine', absolute: '/g/node_modules/p/skills/rc/refine/ticket.md'}, {skill: 'refine-x', variantOf: 'refine', absolute: '/g/node_modules/x/skills/rc/refine-x/ticket.md'}]});
+  const {roleStart} = await lib(), v = await selected([text('skills/qa/x/SKILL.md', 10000, {layer: 'task'})]), o = options({root: '/g', forms: [{skill: 'refine', absolute: '/g/node_modules/p/skills/rc/refine/ticket.md'}, {skill: 'refine-x', variantOf: 'refine', absolute: '/g/node_modules/x/skills/rc/refine-x/ticket.md'}]});
   const parts = follow(roleStart, v, o), [a] = parts;
   assert.deepStrictEqual(a.card_forms.files, ['refine: node_modules/p/skills/rc/refine/ticket.md', 'refine-x (the variant of refine in this project: read both forms, and where they differ this one applies): node_modules/x/skills/rc/refine-x/ticket.md']);
   assert.match(a.card_forms.note, /Open only the form: the other texts of that role are for that role\./);
