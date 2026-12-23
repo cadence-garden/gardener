@@ -68,6 +68,13 @@ test('hubs: the hub and lane cards open with a marker that the installed hooks r
     assert.deepStrictEqual(markerOf('Background (from the session that started this one):\nctx\n\nTask:\n' + brief), {role: 'lane-a', parent: 'local_1'}, f + ' in a started chat');
   }
   assert.ok(!card('pool-card.md').includes('Cadence delegate:'));
+  // Without a role of its own the chat gets its rules from the second line: both cores, at their installed place.
+  const base = path.dirname(require.resolve('@cadence-garden/assistant-base/package.json'));
+  for (const f of ['hub-card.md', 'lane-card.md']) {
+    const named = [...card(f).split('\n')[1].matchAll(/`node_modules\/@cadence-garden\/assistant-base\/([^`]+)`/g)].map(m => m[1]);
+    assert.deepStrictEqual(named.map(p => path.basename(p)), ['assistant-core.md', 'core.md'], f);
+    for (const p of named) assert.ok(fs.existsSync(path.join(base, p)), p);
+  }
 });
 test('hubs: a pool names its current item, and the hub reports it before its status', () => {
   const [request, callback] = fs.readFileSync(path.join(__dirname, '..', 'bootstrap', 'templates', 'pool-card.md'), 'utf8').split('# Callback:');

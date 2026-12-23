@@ -21,11 +21,13 @@ what is specific to hubs.
 - The card, not the runtime's tree of sessions, sets who reports to whom.
 - The brief that starts a hub or lane opens with the exact delegate marker line
   (Assistant Base: `docs/process/standards/agent-communication.md`), with nothing before
-  it and `role` and `parent` each one word. `role` is a name of its own, for example
-  `testing-lane`, and the name of an installed role only if the chat shall work as that
-  role. Without the marker the new chat takes itself for the top Gardener. A hub or lane
-  works from its card and does not run the top Gardener's start command. A card to a
-  chat that already works carries no marker.
+  it and `role` and `parent` each one word. `role` names an installed role or one of this
+  project; for work that needs no role of its own it is `delegate`, never a made-up name.
+  The chat's own name stands in the card under From → to. The card's second line brings
+  the chat its rules: the command that loads its role, or for `delegate` both cores.
+  Without the marker the new chat takes itself for the top Gardener. A hub or lane works
+  from its card and does not run the top Gardener's start command. A card to a chat that
+  already works carries no marker.
 - A hub answers to its parent for everything its lanes deliver, and reads each
   result before it counts.
 

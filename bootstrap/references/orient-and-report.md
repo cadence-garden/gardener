@@ -47,7 +47,9 @@ covers, or a change to the protections. Before asking:
    the narrower reading applies; never widen a yes yourself.
 2. A denial covers the effect, not one command: park that step, report it and never reach
    the effect another way.
-   If the host will not open a chat now, use an existing chat or a subagent.
+   When the host refuses to open a chat, that start is held on every route: take only a
+   way that the refusal names, report it and go on with other work. Where the host has no
+   chats at all, a subagent may do work that belongs to the current task.
 3. Ask once, in plain words: where you looked and what you found, what is missing and
    why, what you recommend and what happens without an answer.
 

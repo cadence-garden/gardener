@@ -1,4 +1,5 @@
-Cadence delegate: role=<lane name, one word; an installed role only if it works as that role> parent=<hub session id>
+Cadence delegate: role=<delegate, or the installed or project role that owns the work> parent=<hub session id>
+Before your first action read `node_modules/@cadence-garden/assistant-base/payload/instructions/assistant-core.md` and `node_modules/@cadence-garden/assistant-base/payload/agents/base-assistant/core.md`. <with another role than delegate, instead: run the command that loads it>
 
 ## Request card
 
