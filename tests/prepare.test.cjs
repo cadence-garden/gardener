@@ -138,8 +138,8 @@ test('a folder without package.json, or the Gardener itself, is not a Gardener-o
 
 test('Git ignores what the hooks write in a created garden, and keeps the files a project shares', async () => {
   const {planGardenFiles} = await import('../lib/garden.mjs'), {spawnSync} = require('node:child_process');
-  const ignored = ['asks/release-1.json', 'hooks/asks.jsonl', 'hooks/events.jsonl', 'hooks/approvals.jsonl', 'hooks/pending/a1b2.json', 'hooks/sessions/s.json', 'hooks/sessions/s.timeouts'];
-  const shared = ['hooks/config.json', 'hooks/installed.json', 'hooks/input-targets.json', 'work-plan.md', 'custom/rules/mine.md'];
+  const ignored = ['asks/release-1.json', 'hooks/asks.jsonl', 'hooks/events.jsonl', 'hooks/approvals.jsonl', 'hooks/input-targets.json', 'hooks/pending/a1b2.json', 'hooks/sessions/s.json', 'hooks/sessions/s.timeouts'];
+  const shared = ['hooks/config.json', 'hooks/installed.json', 'work-plan.md', 'custom/rules/mine.md'];
   for (const before of [null, 'dist/', '# mine\ndist/\n.cadence/asks/\n']) {
     const root = dest(); fs.mkdirSync(root);
     if (before !== null) fs.writeFileSync(path.join(root, '.gitignore'), before);
