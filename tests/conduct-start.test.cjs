@@ -141,10 +141,11 @@ test('an operation is printed whole or named with its command, never cut', {skip
   assert.ok(one.resources.every(r => !r.piece));
 });
 
-test('texts that were asked for and have no room are announced in the first and the last line, with their commands', {skip: needBase}, t => {
+test('texts that were asked for and have no room are announced at the beginning and at the end, with their commands', {skip: needBase}, t => {
   const run = runner(garden(t)), print = 'npm run gardener -- conduct --text ', ends = ['Before you ask anyone a question, run: ' + print + 'questions', 'Before you say that it is done, run: ' + print + 'finish'];
-  const say = (...groups) => 'Not all texts of the operations you named are in this answer. ' + groups.map(([when, id]) => `${when}, run: ${print}${id}`).join('. ');
-  const work = ['Before you change anything yourself', 'work'], helpers = ['Before you start a helper or hand work to one', 'helpers'], results = ['Before you accept the result of a helper, or have work reviewed, merged or released', 'results'], next = /^Before you change anything, run: npm run gardener -- conduct --contexts \S+ --from \d+ --of [0-9a-f]{12}/;
+  const commands = groups => groups.map(([when, id]) => `${when}, run: ${print}${id}`), say = groups => 'Not all texts of the operations you named are in this answer. ' + commands(groups).join('. ');
+  const short = 'Not all texts of the operations you named are in this answer: missing_texts has the commands for them';
+  const work = ['Before you change anything yourself', 'work'], helpers = ['Before you start a helper or hand work to one', 'helpers'], results = ['Before you accept the result of a helper, or have work reviewed, merged or released', 'results'], next = /^Before you change anything, run: npm run gardener -- conduct --contexts \S+ --from \d+ --of [0-9a-f]{12}$/;
   // [operations, the groups that have no room, more than one part]
   for (const [contexts, left, several] of [
     ['request.receive,delivery.coordinate,work.start', [work], false],
@@ -156,11 +157,13 @@ test('texts that were asked for and have no room are announced in the first and 
     ['result.accept', [results], false],
     ['request.receive,work.start,result.accept', [results], false],
   ]) {
-    const parts = follow(run, ['conduct', '--contexts', contexts]), first = parts[0].j.first, last = parts.at(-1).j, message = say(...left), working = contexts.includes('work.start');
+    const parts = follow(run, ['conduct', '--contexts', contexts]), first = parts[0].j.first, last = parts.at(-1).j, message = say(left), working = contexts.includes('work.start');
     for (const p of parts) assert.ok(p.s.length <= 24001, `${contexts}: ${p.s.length} characters`);
     assert.strictEqual(parts.length > 1, several, contexts);
-    if (several) { assert.match(first, next, contexts); assert.strictEqual(first.replace(next, ''), '. ' + message, contexts); assert.strictEqual(last.first, message, contexts); }
-    else assert.strictEqual(first, message, contexts);
+    assert.deepStrictEqual(parts[0].j.missing_texts, commands(left), contexts);
+    // The command for the next part ends the first line, so that a reader can take it from there.
+    if (several) { assert.ok(first.startsWith(short + '. '), contexts); assert.match(first.slice(short.length + 2), next, contexts); assert.strictEqual(last.first, message, contexts); }
+    else assert.strictEqual(first, short, contexts);
     assert.strictEqual(last.last, [message, ...(working ? ends : [])].join('. '), contexts);
     // Each command prints the texts of its group, and none of them was in the answer.
     const here = parts.flatMap(p => p.j.resources.map(base));
@@ -171,7 +174,7 @@ test('texts that were asked for and have no room are announced in the first and 
     }
   }
   const whole = run(START);
-  assert.ok(!whole.s.includes('Not all texts of the operations'), 'an answer with every text says nothing');
+  assert.ok(!/Not all texts of the operations|missing_texts/.test(whole.s), 'an answer with every text says nothing');
 });
 
 test('an unknown group and changed texts are errors that name the way on', {skip: needBase}, t => {

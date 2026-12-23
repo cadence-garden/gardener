@@ -47,7 +47,7 @@ function load(root, args) {
     assert.strictEqual(r.status, 0, `${call.join(' ')}: ${(r.stdout + r.stderr).slice(0, 400)}`);
     for (const x of r.json.resources || []) if (x.path.startsWith(DIR)) got.set(x.path, (got.get(x.path) || '') + x.content);
     if (r.json.by_need) named.push(...r.json.by_need);
-    const next = [r.json.last, r.json.first].find(l => l && / --from \d/.test(l));
+    const next = [r.json.first, r.json.last].find(l => l && / --from \d/.test(l));
     call = next ? / run: (.*)$/.exec(next)[1].replace(PREFIX, '').trim().split(' ') : null;
   }
   for (const [f, content] of got) assert.strictEqual(content, textOf(f), `${args.join(' ')}: ${f} is whole and comes once`);
