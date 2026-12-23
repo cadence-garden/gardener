@@ -141,6 +141,36 @@ test('an operation is printed whole or named with its command, never cut', {skip
   assert.ok(one.resources.every(r => !r.piece));
 });
 
+test('texts that were asked for and have no room are announced in the first and the last line, with their commands', {skip: needBase}, t => {
+  const run = runner(garden(t)), print = 'npm run gardener -- conduct --text ', ends = ['Before you ask anyone a question, run: ' + print + 'questions', 'Before you say that it is done, run: ' + print + 'finish'];
+  const say = (...groups) => 'Not all texts of the operations you named are in this answer. ' + groups.map(([when, id]) => `${when}, run: ${print}${id}`).join('. ');
+  const work = ['Before you change anything yourself', 'work'], helpers = ['Before you start a helper or hand work to one', 'helpers'], next = /^Before you change anything, run: npm run gardener -- conduct --contexts \S+ --from \d+ --of [0-9a-f]{12}/;
+  // [operations, the groups that have no room, more than one part]
+  for (const [contexts, left, several] of [
+    ['request.receive,delivery.coordinate,work.start', [work], false],
+    ['request.receive,task.delegate', [helpers], false],
+    ['request.receive,delivery.coordinate,work.start,task.delegate', [work, helpers], false],
+    ['request.receive,report.summary,work.start,project.orient', [work], true],
+    ['request.receive,mode.manage,work.start', [work], true],
+  ]) {
+    const parts = follow(run, ['conduct', '--contexts', contexts]), first = parts[0].j.first, last = parts.at(-1).j, message = say(...left), working = contexts.includes('work.start');
+    for (const p of parts) assert.ok(p.s.length <= 24001, `${contexts}: ${p.s.length} characters`);
+    assert.strictEqual(parts.length > 1, several, contexts);
+    if (several) { assert.match(first, next, contexts); assert.strictEqual(first.replace(next, ''), '. ' + message, contexts); assert.strictEqual(last.first, message, contexts); }
+    else assert.strictEqual(first, message, contexts);
+    assert.strictEqual(last.last, [message, ...(working ? ends : [])].join('. '), contexts);
+    // Each command prints the texts of its group, and none of them was in the answer.
+    const here = parts.flatMap(p => p.j.resources.map(base));
+    for (const [, id] of left) {
+      const texts = follow(run, ['conduct', '--text', id]).flatMap(p => p.j.resources);
+      assert.ok(texts.length && texts.some(r => !here.includes(base(r))), `${contexts}: ${id}`);
+      if (id === 'work') assert.deepStrictEqual(['directory-boundary.md', 'strict-execution.md'].filter(f => !texts.some(r => base(r) === f)), []);
+    }
+  }
+  const whole = run(START);
+  assert.ok(!whole.s.includes('Not all texts of the operations'), 'an answer with every text says nothing');
+});
+
 test('an unknown group and changed texts are errors that name the way on', {skip: needBase}, t => {
   const run = runner(garden(t));
   assert.match(run(['conduct', '--text', 'nothing']).j.error, /^No text group "nothing"\. Groups: work, /);
