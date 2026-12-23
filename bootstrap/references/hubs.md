@@ -79,7 +79,8 @@ message began. A refusal is handled as Assistant Base says. Keep starts rare:
 
 - open lasting lanes ahead, on the person's own turn;
 - reuse lanes, and keep a reserve lane per busy hub;
-- go on with agents meanwhile.
+- go on with independent work meanwhile, by agents where that helps; the part that
+  needed the refused start stays held.
 
 ## The hub board
 
