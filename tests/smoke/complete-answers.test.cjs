@@ -34,7 +34,8 @@ async function walk(start, mode) {
   for (let j = first.json, n = 0; ; n++) {
     assert.ok(n < 30, start + ' does not end');
     for (const r of j.resources || []) { const f = norm(r.path); texts.set(f, (texts.get(f) || '') + r.content); }
-    const next = [j.first, j.last].filter(Boolean).map(l => / --from \d/.test(l) ? / run: (?:.*?)(?:cadence-gardener|npm run gardener --) (.*)$/.exec(l)?.[1] : null).find(Boolean);
+    // `last` first: there the next part stands alone; `first` can go on after it.
+    const next = [j.last, j.first].filter(Boolean).map(l => / --from \d/.test(l) ? / run: (?:.*?)(?:cadence-gardener|npm run gardener --) (.*)$/.exec(l)?.[1] : null).find(Boolean);
     if (!next) break;
     const r = await run(next.trim(), mode); assert.strictEqual(r.json.ok, true, next + ': ' + r.json.error); assert.ok(r.size <= 24100, next + ': ' + r.size); j = r.json;
   }
