@@ -144,7 +144,7 @@ test('an operation is printed whole or named with its command, never cut', {skip
 test('texts that were asked for and have no room are announced in the first and the last line, with their commands', {skip: needBase}, t => {
   const run = runner(garden(t)), print = 'npm run gardener -- conduct --text ', ends = ['Before you ask anyone a question, run: ' + print + 'questions', 'Before you say that it is done, run: ' + print + 'finish'];
   const say = (...groups) => 'Not all texts of the operations you named are in this answer. ' + groups.map(([when, id]) => `${when}, run: ${print}${id}`).join('. ');
-  const work = ['Before you change anything yourself', 'work'], helpers = ['Before you start a helper or hand work to one', 'helpers'], next = /^Before you change anything, run: npm run gardener -- conduct --contexts \S+ --from \d+ --of [0-9a-f]{12}/;
+  const work = ['Before you change anything yourself', 'work'], helpers = ['Before you start a helper or hand work to one', 'helpers'], results = ['Before you accept the result of a helper, or have work reviewed, merged or released', 'results'], next = /^Before you change anything, run: npm run gardener -- conduct --contexts \S+ --from \d+ --of [0-9a-f]{12}/;
   // [operations, the groups that have no room, more than one part]
   for (const [contexts, left, several] of [
     ['request.receive,delivery.coordinate,work.start', [work], false],
@@ -152,6 +152,9 @@ test('texts that were asked for and have no room are announced in the first and 
     ['request.receive,delivery.coordinate,work.start,task.delegate', [work, helpers], false],
     ['request.receive,report.summary,work.start,project.orient', [work], true],
     ['request.receive,mode.manage,work.start', [work], true],
+    // The resolver selects none of these texts for this operation; the map of the moments asks for them.
+    ['result.accept', [results], false],
+    ['request.receive,work.start,result.accept', [results], false],
   ]) {
     const parts = follow(run, ['conduct', '--contexts', contexts]), first = parts[0].j.first, last = parts.at(-1).j, message = say(...left), working = contexts.includes('work.start');
     for (const p of parts) assert.ok(p.s.length <= 24001, `${contexts}: ${p.s.length} characters`);
