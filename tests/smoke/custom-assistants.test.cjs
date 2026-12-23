@@ -63,6 +63,8 @@ test('C3 role loads one operation, in the agreed order, with the installed Base 
   assert.ok(order.every((n, i) => n >= 0 && (i === 0 || n > order[i - 1])), order.join());
   assert.deepStrictEqual(v.resources.flatMap((r, i) => isLaws(r) ? [i] : []), [1], 'the laws once, right after the protections');
   assert.ok(!JSON.stringify(v).includes('One page for each month'), 'not the text of the other operation');
+  assert.ok(!('card_forms' in v), 'a garden without cards of other roles says nothing about them');
+  assert.match(ok(root, ['role', 'bookkeeper', '--text', 'helpers']).resources[0].path, /assistant-base\/payload\/agents\/base-assistant\/modules\/temporary-work\.md$/, 'the moment `helpers` brings the module that it is about');
   const open = ok(root, ['role', 'bookkeeper']);
   assert.ok(open.task_commands.some(c => /role bookkeeper --operation receipt\.sort$/.test(c)));
   assert.match(refused(root, ['role', 'bookkeeper', '--operation', 'sort.nothing']), /^Unknown operation of bookkeeper: sort\.nothing\. Run /);

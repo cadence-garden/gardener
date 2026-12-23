@@ -289,3 +289,61 @@ test('without an operation the answer opens with the tasks of the role, each wit
   assert.deepStrictEqual(parts[0].task_commands, ['cmd role qa --operation qa-verify', 'cmd role qa --operation qa.docs.requested']);
   for (const other of [...parts.slice(1), roleStart(v, {...o, operations: []}), roleStart(v, {...o, text: 'cards'})]) assert.strictEqual(other.task, undefined, 'only at the start, and only when there is something to choose');
 });
+
+// The start names this moment to every role, and the resolver selects the module only for its operation.
+test('the moment `helpers` opens with the module on starting a helper, also when the resolver did not select it', async t => {
+  const {roleStart, helperText, HELPER} = await lib(), root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'helper-text-'));
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  assert.deepStrictEqual(helperText(root, []), [], 'an Assistant Base without the module changes nothing');
+  const file = path.join(root, 'node_modules/@cadence-garden/assistant-base/payload', HELPER); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, 'Try the start once.');
+  const base = await selected(), v = {...base, resources: base.resources.filter(r => r.path !== HELPER)}, full = {...v, resources: [...v.resources, ...helperText(root, v.resources)]};
+  assert.strictEqual(roleStart(full, options({text: 'helpers'})).resources[0].content, 'Try the start once.');
+  assert.ok(!follow(roleStart, full, options()).flatMap(p => p.resources).some(r => r.path.endsWith('temporary-work.md')), 'the start itself does not grow');
+  assert.deepStrictEqual(helperText(root, base.resources), [], 'a selected module comes once');
+});
+
+test('the card forms of other roles stand in the first answer and before a hand-over, and only there', async () => {
+  const {roleStart} = await lib(), v = await selected([text('skills/qa/x/SKILL.md', 12000, {layer: 'task'})]), o = options({root: '/g', forms: [{skill: 'refine', absolute: '/g/node_modules/p/skills/rc/refine/ticket.md'}, {skill: 'refine-x', variantOf: 'refine', absolute: '/g/node_modules/x/skills/rc/refine-x/ticket.md'}]});
+  const parts = follow(roleStart, v, o), [a] = parts;
+  assert.deepStrictEqual(a.card_forms.files, ['refine: node_modules/p/skills/rc/refine/ticket.md', 'refine-x (the variant of refine in this project: read both forms, and where they differ this one applies): node_modules/x/skills/rc/refine-x/ticket.md']);
+  assert.match(a.card_forms.note, /Open only the form: the other texts of that role are for that role\./);
+  for (const p of parts) assert.ok(JSON.stringify(p).length <= 24000);
+  assert.ok(parts.length > 1 && parts.slice(1).every(p => !p.card_forms));
+  for (const name of ['cards', 'helpers']) assert.deepStrictEqual(roleStart(v, {...o, text: name}).card_forms, a.card_forms, name);
+  assert.strictEqual(roleStart(v, {...o, text: 'finish'}).card_forms, undefined);
+  assert.strictEqual(roleStart(v, {...o, forms: []}).card_forms, undefined, 'a task without a hand-over says nothing');
+});
+
+test('the card forms never push a text out of the first answer: they give way to one line, or to nothing', async () => {
+  const {roleStart} = await lib(), forms = Array.from({length: 7}, (_, i) => ({skill: 'a-skill-with-a-long-name-' + i, absolute: `/g/node_modules/p/skills/another-role/a-skill-with-a-long-name-${i}/ticket.md`})), seen = new Set();
+  for (let length = 500; length <= 26000; length += 250) {
+    const v = await selected([text('skills/qa/x/SKILL.md', length, {layer: 'task'})]), plain = roleStart(v, options({root: '/g'})), a = roleStart(v, options({root: '/g', forms}));
+    assert.deepStrictEqual(a.resources, plain.resources, 'the same texts at ' + length);
+    assert.deepStrictEqual([a.first, a.last], [plain.first, plain.last]);
+    assert.ok(JSON.stringify(a).length <= 24000, String(length));
+    if (typeof a.card_forms === 'string') assert.match(a.card_forms, /: run cmd role qa --text cards$/);
+    seen.add(a.card_forms === undefined ? 'nothing' : typeof a.card_forms);
+    assert.strictEqual(roleStart(v, options({root: '/g', forms, text: 'cards'})).card_forms.files.length, 7, 'always before a hand-over');
+  }
+  assert.ok(seen.has('object') && seen.has('string'), [...seen].join());
+});
+
+test('a card form outside the project is not named', async () => {
+  const {roleStart} = await lib(), v = await selected(), at = absolute => roleStart(v, options({root: '/g', forms: [{skill: 'refine', absolute}]})).card_forms;
+  assert.strictEqual(at('/elsewhere/p/ticket.md'), undefined);
+  assert.strictEqual(at('/g-other/node_modules/p/ticket.md'), undefined, 'a folder whose name only begins like the project');
+  for (const inside of ['/g/node_modules/p/ticket.md', '/g/.cadence/custom/ticket.md']) assert.deepStrictEqual(at(inside).files, ['refine: ' + inside.slice(3)]);
+});
+
+test('a role with further Skills is told to read a start to its end, even if it knows the texts from another start', async () => {
+  const {roleStart} = await lib(), v = await selected([text('skills/qa/plan/SKILL.md', 9000, {layer: 'task'}), text('docs/tasks/plan.md', 12000)]), o = options({command: 'cmd role qa --operation plan', bare: 'cmd role qa', skills: ['record']});
+  const parts = follow(roleStart, v, o), more = parts[0].first; assert.ok(parts.length > 2);
+  assert.match(more, /^Before you go on, even if known, run: cmd role qa --operation plan --from \d+ --of [0-9a-f]{12}$/);
+  assert.strictEqual(parts[0].last, more); assert.ok(parts.every(p => JSON.stringify(p).length <= 24000));
+  // Only there: not in a further part, not without another Skill, not where the role still has to choose its task.
+  for (const other of [...parts.slice(1, -1), roleStart(v, {...o, skills: []})]) assert.match(other.first, /^Before you change anything, run: cmd /);
+  assert.match(roleStart(v, {...o, operations: ['plan']}).first, /^If no task in task_commands fits: before you change anything, run: cmd /);
+  // Where steps of the task are missing, the words that the hook reads stay.
+  const long = roleStart(await selected([text('skills/qa/plan/SKILL.md', 20000, {layer: 'task'}), text('agents/qa/modules/plan.md', 9000, {layer: 'task'})]), o);
+  assert.match(long.last, /^Before anything else, run: cmd role qa --operation plan --from /);
+});

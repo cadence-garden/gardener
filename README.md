@@ -84,7 +84,9 @@ A host shows only the first part of a long command output. The answers an assist
 index. `role` and `conduct --contexts` print what the first step needs: the protections, then whole
 operations. A variant comes with its base procedure, and a Flow with the Skill that the role carries
 out in it. `by_need` names the command for the later moments once (`--text <name>`), then each name
-with its moment, and `last` the command to run next, or before the work is called done. In the other
+with its moment, and `last` the command to run next, or before the work is called done. When the task
+names Skills of other roles, `card_forms` gives the file of each card form, so nobody searches the
+other role's texts for it; where the first answer has no room, `--text cards` has them. In the other
 answers, when something does not fit, the answer starts with `INCOMPLETE`: `read_next` lists the
 commands that print the rest, and `read_files` the long project files to read directly. When the
 texts change in between, the next command says so and names the command to start again with.
