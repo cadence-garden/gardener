@@ -225,8 +225,10 @@ function sendTicket(root){
  const ticket=selectedJson(root,flags.spec),role=recipientRole(root,ticket),c=callerOf(root,role);
  if(c&&!c.ok)return out({...c,requestId:ticket.requestId},1);
  let load=null,planned=null;if(role)try{if(ticket.operation!==undefined)flags.operation=ticket.operation;if(typeof ticket.operation==='string')planned=plannedSkill(root,role,[ticket.operation]);load=firstAction(root,role,ticket.operation);}catch(error){return out({ok:false,status:'returned-unexecuted',requestId:ticket.requestId,error:error.message,responsibility:'sender',writes:[]},1);}
- const r=delegateTask({project:root,ticket,testMode:executionModeState(),...(typeof flags.parent==='string'?{parent:selectedJson(root,flags.parent)}:{})});
- out({...r,...(load&&r.status==='pending-confirmation'?{delegateMarker:r.delegateMarker&&r.delegateMarker+markedOperation(ticket.operation),firstAction:FIRST(load)}:{}),...(r.status==='pending-confirmation'?{limit:limitLine(ticket.limit),...(planned?{planned:plannedNote(planned.id)}:{})}:{}),...(c?.ok?{callerCheck:c.callerCheck}:{})},r.ok?0:1);
+ const r=delegateTask({project:root,ticket,testMode:executionModeState(),
+  ...(flags.parent!==undefined?{parent:selectedJson(root,flags.parent)}:{}),
+  ...(flags['routing-judgment']!==undefined?{routingJudgment:selectedJson(root,flags['routing-judgment'])}:{})});
+ out({...r,...(load&&r.status==='pending-confirmation'?{delegateMarker:r.delegateMarker&&r.delegateMarker+markedOperation(ticket.operation),firstAction:FIRST(load)}:{}),...(r.status==='pending-confirmation'?{limit:limitLine(ticket.limit,ticket.reworkLimit),...(planned?{planned:plannedNote(planned.id)}:{})}:{}),...(c?.ok?{callerCheck:c.callerCheck}:{})},r.ok?0:1);
 }
 function setup(root){
  const deployments=output(root,'.cadence/deployments');

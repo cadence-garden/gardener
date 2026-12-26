@@ -24,18 +24,26 @@ last verified event with its evidence link, open question or blocker, an agreed
 checkpoint, and the callback chain (return route, parent ticket, user-selected
 and internal events). `npm run gardener -- assignment-state --request-id <id>`
 returns it with the next action. "What's the status?" is answered from this record: the last verified
-event, never a guess.
+event, never a guess. `skippedRecords` in a result names damaged records that were left
+out: look up their open cards in the ticket history.
 
 ## Events
 
 The vocabulary is fixed: `queued`, `started`, `blocked`, `result-ready`,
 `cancelled`. `queued` is the queue confirmation itself. Record each later event
 only after it occurred, with `npm run gardener -- assignment-event --spec <event.json>`
-(`{requestId, event: {id, event, requestId, evidence, at, owner?, question?, questionCard?}}`):
+(`{requestId, event: {id, event, requestId, evidence, at, owner?, revision?, question?, questionCard?}}`):
 
 - The event applies only with evidence and the matching request ID. A foreign
   request ID is reported as `request-id-mismatch`; the state does not change.
-- A repeated event ID is `duplicate-ignored`. Events before a queue confirmation
+- A `result-ready` event from your own receiver names the exact `revision` delivered
+  (commit SHA, PR head or immutable evidence URL). Acceptance checks only the latest one,
+  and every later result needs a new event ID and revision. A relayed event carries no
+  `revision` (see Relay).
+- A repeated event ID is `duplicate-ignored`. A `result-ready` event that repeats an ID or
+  revision with other content, or brings back an older revision, is `event-conflict`:
+  keep the recorded result. If the receiver has a new one, record it under a new event ID
+  and revision. Events before a queue confirmation
   are rejected. A closed assignment (`cancelled`, or an accepted disposition from
   verify-and-accept) reports later events as `assignment-closed` without applying
   them, unless a new revision was requested (`request-revision`).
@@ -60,7 +68,10 @@ next action is to wait for the next observed event. Nothing is scheduled.
   request ID, reusing the relayed event ID and evidence, and relays again, until
   the originating Gardener reports it to the user once. Reusing the event ID lets
   every hop recognise a duplicate. Events the user did
-  not select are not notified.
+  not select are not notified. `reportedBy` and `reportedRevision` in a relay name the
+  lower worker and its part: never record them as `owner` or `revision` of your own
+  request ID. Once that request has a revision of its own, a relayed `result-ready` is
+  refused (`event.revision` missing): add none, and wait for your own receiver's delivery.
 - **Blocked decision.** The Gardener that records `blocked` (with its `question`)
   holds the decision first. It answers within its own authority; only otherwise
   does it send the returned `relay` one hop up. That relay is marked

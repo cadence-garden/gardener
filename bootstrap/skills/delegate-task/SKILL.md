@@ -37,6 +37,7 @@ as a consumer-relative JSON file and run
 | `operation` (optional) | The one operation of the recipient's role that the task needs. `delegate-task` puts it into the command that loads the role. An operation that the role does not have returns the ticket unexecuted |
 | `callbacks` (optional) | `{events, route}`; events from `queued`, `started`, `blocked`, `result-ready`, `cancelled` |
 | `requiresAcceptance` (optional) | Adds the internal `result-ready` callback for acceptance |
+| `reworkLimit` (optional) | Correction rounds that acceptance enforces: a whole number from 0, default 3. A ticket with only `limit`, in words, enforces none |
 | `parent` (onward hop) | `{requestId, link}` of the upstream ticket |
 | `preferences` (attached) | `{source, entries[{preference, value, confirmedBy, confirmedAt}]}`: the owner preferences that apply to the receiver. Omit it and `delegate-task` attaches this Gardener's own (`npm run gardener -- preferences`); a malformed value is `invalid` |
 
@@ -69,9 +70,10 @@ Every message to a delegate is a card (Assistant Base communication contract,
    (`Cadence delegate: role=<role> parent=<gardener>`). Its second line is the `firstAction`
    that `delegate-task` returns for an installed role: the command that loads it. Its third
    line is the `limit` that `delegate-task` returns: one attempt for each step, and at most 3
-   rounds of review and correction. For other numbers put `limit` into the ticket, in words;
-   the line then says that. A smaller limit of the project always wins. Then comes a
-   `## Request card` table with From → to, Request, Reply required and Callback. For a helper
+   rounds of review and correction. For other numbers put `limit` into the ticket, in words,
+   and the correction rounds as `reworkLimit`; the line then says that. A smaller limit of
+   the project always wins. Then comes a `## Request card` table with From → to, Request,
+   Reply required and Callback. For a helper
    without a ticket, `npm run gardener -- brief <role> --operation <id>` returns the three
    lines. A message to a session that already works carries them without the marker.
 2. **The Callback.** When a reply is required, attach the Callback

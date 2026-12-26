@@ -29,10 +29,14 @@ A calling Gardener supplies the owner's returned result directly, or
    receiver, or a later owner recorded by an event); a mismatch is returned,
    nothing recorded.
 2. **Identify the revision.** The exact commit SHA, PR head or immutable evidence
-   URL. The disposition applies to that revision only.
+   URL. The disposition applies to that revision only. When the `result-ready` event
+   named a revision, the delivery must name the same one; otherwise `revision-mismatch`
+   returns the expected one and nothing is recorded. For a newer delivery, record its
+   `result-ready` event first, then check it; for an older one, check the expected revision.
 3. **Inspect each original criterion personally** and write the result as `pass`,
    `fail` or `missing` with an evidence link. A pass without an evidence link, and
-   a criterion not checked, count as `missing`.
+   a criterion not checked, count as `missing`. A check outside the ticket decides
+   nothing and is listed under `unknownCriteria`; a criterion given twice is refused.
 4. **CI and reviews complement, never replace.** Green CI or a specialist review
    is recorded beside the criteria; it never turns a criterion into a pass.
 
@@ -50,7 +54,14 @@ evidence links, decision and next owner.
 - **Rework** when evidence is missing or work needs correction: the assignment
   stays open in its tracked state and the specific gaps go to the same owner:
   `npm run gardener -- accept-result` returns a separate `rework` relay (`{to: owner, requestId,
-  correlationId, revision, gaps}`) for the owner, beside the upstream `callback`.
+  correlationId, revision, gaps}`) for the owner, beside the upstream `callback`. The
+  correction needs a new revision, even when only evidence was missing.
+- **Hold** (decision `rework` with `progress.state` `hold`) when the correction rounds are
+  used up (`round-limit`), or the same gaps came back with the same evidence and notes
+  (`repeated-failure`). There is no `rework` relay: send the owner no correction, and
+  report the remaining gaps upstream with the `callback` (the top Gardener reports them to
+  the user). A newer revision is still checked. With `limitEnforced: false` the ticket
+  limits the rounds only in words: compare `progress.used` with them yourself.
 - **Owner decision** (`questionCard` given) when a decision exceeds the
   Gardener's recorded authority. A decision inside it is taken and reported
   under the Senior assistant mindset, with no card. The card is a
@@ -71,7 +82,8 @@ evidence links, decision and next owner.
   same `request_id`. A free-text `escalation` is refused, naming `questionCard`.
 - **Answer.** Record it with `npm run gardener -- accept-answer --spec <answer.json>`
   (`{requestId, revision, answer, humanEscalation?, at}`). The first answer
-  resumes acceptance once, then rerun `accept-result` for that revision. A later
+  resumes acceptance once, then rerun `accept-result` for that revision, or for the
+  newer one if one was delivered meanwhile. A later
   answer is applied through `how_to_undo`, with no second resume. A `red_reason`
   card is answered only with the person's `human_escalation` receipt. If the
   assignment is cancelled while the card is open, the card closes unanswered
@@ -81,7 +93,10 @@ evidence links, decision and next owner.
 
 The same revision redelivered returns `reused` with the saved disposition and
 posts nothing new. A different revision submitted as a replacement is checked
-again against the original criteria and gets a new disposition. An accepted
+again against the original criteria and gets a new disposition. While a question card
+of this acceptance is open, it returns `decision-pending` with the card's `request_id`
+and held `revision`: record the answer for that held revision with `accept-answer`, then
+check the new one. An accepted
 assignment is closed: another revision is reported as `assignment-closed` until
 the caller reopens it with `npm run gardener -- request-revision --spec <request.json>`
 (`{requestId, reason, requestedBy, at}`), which relays the request to the same owner. Earlier

@@ -178,6 +178,11 @@ This is enforced by code, before any model turn:
   evidence, open questions, next step), never the predecessor's transcript. Its ticket
   carries one rule line in `intakeRule`.
 
+**Open work and versions.** While a question to you about a result is open, a new revision of
+that result waits: it is checked after your answer is recorded. Finish or cancel open jobs before
+you go back to version 0.1.23. That version does not refresh the checksum in a job's record, so a
+newer version would refuse a record that 0.1.23 has changed.
+
 **Delegates talk only in cards, and cannot ask you at the tool level.** Assistant Base ships
 Claude Code hooks that enforce this:
 - a delegate's question to the person becomes a Request card to its parent;
