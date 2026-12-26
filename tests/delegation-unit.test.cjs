@@ -5,9 +5,12 @@ const fs=require('node:fs');
 const path=require('node:path');
 const os=require('node:os');
 
+let hasBase=true;try{require.resolve('@cadence-garden/assistant-base/python');}catch{hasBase=false;}
+const needBase=!hasBase&&process.env.CADENCE_REQUIRE_BASE!=='1'&&'Assistant Base not installed';
+
 async function fixture(t){
  const api=await import('../lib/assignment.mjs');
- const {verifyResult}=await import('../lib/acceptance.mjs');
+ const {verifyResult}=needBase?{}:await import('../lib/acceptance.mjs');
  const project=fs.mkdtempSync(path.join(os.tmpdir(),'delegation-'));
  t.after(()=>fs.rmSync(project,{recursive:true,force:true}));
  const requestId='job-1',recipient='writer';
@@ -44,7 +47,7 @@ test('a first-hop task intent is still accepted without an upstream ticket refer
  assert.equal(delegate({parent:{intent:parent.intent}}).status,'pending-confirmation');
 });
 
-test('default delegation records one routing choice without changing the delivered ticket',async t=>{
+test('default delegation records one routing choice without changing the delivered ticket',{skip:needBase},async t=>{
  const {api,project,ticket,delegate,confirm,accept}=await fixture(t);
  const initial=delegate();
  assert.equal(initial.status,'pending-confirmation');
@@ -86,7 +89,7 @@ test('a separate judgment must match the one allowed owner and exact request',as
  assert.equal(delegate().status,'binding-mismatch');
 });
 
-test('changed bound fields stop confirmation, acceptance and replay before writes',async t=>{
+test('changed bound fields stop confirmation, acceptance and replay before writes',{skip:needBase},async t=>{
  const {delegate,confirm,accept}=await fixture(t);
  const file=delegate().record;
  function reject(call,changes){
@@ -117,7 +120,7 @@ test('changed bound fields stop confirmation, acceptance and replay before write
  reject(accept,confirmed);
 });
 
-test('a saved legacy checkpoint remains usable and does not acquire a synthetic trace',async t=>{
+test('a saved legacy checkpoint remains usable and does not acquire a synthetic trace',{skip:needBase},async t=>{
  const {ticket,delegate,confirm,accept}=await fixture(t);
  delete ticket.templateVersion;
  delete ticket.intent;

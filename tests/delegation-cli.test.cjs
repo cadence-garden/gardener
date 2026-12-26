@@ -7,6 +7,9 @@ const os=require('node:os');
 const {spawnSync}=require('node:child_process');
 const {name,version}=require('../package.json');
 
+let hasBase=true;try{require.resolve('@cadence-garden/assistant-base/python');}catch{hasBase=false;}
+const needBase=!hasBase&&process.env.CADENCE_REQUIRE_BASE!=='1'&&'Assistant Base not installed';
+
 async function setup(t){
  const api=await import('../lib/assignment.mjs');
  const project=fs.mkdtempSync(path.join(os.tmpdir(),'delegation-cli-'));
@@ -30,7 +33,7 @@ async function setup(t){
  return {api,project,ticket,requestId,owner,spec,write,run};
 }
 
-test('CLI binds the caller choice through queue, result, acceptance and history replay',async t=>{
+test('CLI binds the caller choice through queue, result, acceptance and history replay',{skip:needBase},async t=>{
  const {api,project,ticket,requestId,owner,spec,write,run}=await setup(t);
  const question=api.routingQuestion(ticket,api.chooseRecipient(project,ticket));
  const choice={requestId,owner,node:question.node,inputDigest:question.inputDigest};
@@ -87,7 +90,7 @@ test('stored and exported checkpoints reject stripped bindings and changed event
  assert.equal(api.rebuildState(legacy).state,'queued');
 });
 
-test('ordinary CLI tickets preserve parent intent and reject a changed approval before recording it',async t=>{
+test('ordinary CLI tickets preserve parent intent and reject a changed approval before recording it',{skip:needBase},async t=>{
  const {project,api,ticket,requestId,owner,write,run}=await setup(t);
  const intent={objective:ticket.outcome,originalReference:{ref:'draft@r1',sha256:'b'.repeat(64)},
   authorityEnvelope:[{item:ticket.authority,source:'draft@r1'}],verificationRequired:ticket.criteria};
@@ -108,7 +111,7 @@ test('ordinary CLI tickets preserve parent intent and reject a changed approval 
  assert.deepEqual(JSON.parse(fs.readFileSync(ready.record,'utf8')),record);
 });
 
-test('CLI reports a reached correction limit to the caller without a new owner relay',async t=>{
+test('CLI reports a reached correction limit to the caller without a new owner relay',{skip:needBase},async t=>{
  const {ticket,requestId,owner,write,run}=await setup(t);
  const spec=write('restricted.json',{...ticket,limit:'Use the local draft only',reworkLimit:1});
  const ready=run('delegate-task','--spec',spec);

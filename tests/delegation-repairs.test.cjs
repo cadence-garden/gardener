@@ -5,9 +5,12 @@ const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
 
+let hasBase=true;try{require.resolve('@cadence-garden/assistant-base/python');}catch{hasBase=false;}
+const needBase=!hasBase&&process.env.CADENCE_REQUIRE_BASE!=='1'&&'Assistant Base not installed';
+
 async function garden(t){
  const api=await import('../lib/assignment.mjs');
- const acceptance=await import('../lib/acceptance.mjs');
+ const acceptance=needBase?{}:await import('../lib/acceptance.mjs');
  const project=fs.mkdtempSync(path.join(os.tmpdir(),'delegation-repairs-'));
  t.after(()=>fs.rmSync(project,{recursive:true,force:true}));
  const at='2026-01-01T00:01:00Z';
@@ -33,7 +36,7 @@ async function garden(t){
  return {api,project,at,prepare,start,event,ask,answer,pass,judge,fail,state};
 }
 
-test('a finding without evidence, or with another note or status, is not a repeated failure',async t=>{
+test('a finding without evidence, or with another note or status, is not a repeated failure',{skip:needBase},async t=>{
  const {start,judge,fail}=await garden(t);
  start('empty');
  for(const revision of ['r1','r2','r3'])assert.equal(judge('empty',revision,[]).rework.to,'writer');
@@ -50,7 +53,7 @@ test('a finding without evidence, or with another note or status, is not a repea
  assert.equal(fail('status','r3').progress.reason,'repeated-failure');
 });
 
-test('a ticket may raise the number of rounds, and a limit in words enforces no number',async t=>{
+test('a ticket may raise the number of rounds, and a limit in words enforces no number',{skip:needBase},async t=>{
  const {start,fail,state}=await garden(t);
  start('five',{reworkLimit:5});
  for(let i=1;i<=5;i++)assert.equal(fail('five','r'+i,{evidence:'report-'+i}).rework.to,'writer');
@@ -75,7 +78,7 @@ test('the acceptance route names the delivered revision when it is known',async 
  assert.equal('revision' in event('plain','e1').acceptance,false);
 });
 
-test('a relayed result neither moves the upper job to the lower worker nor sets its revision',async t=>{
+test('a relayed result neither moves the upper job to the lower worker nor sets its revision',{skip:needBase},async t=>{
  const {start,event,judge,fail,state}=await garden(t);
  const relayed=(id,revision)=>{
   start(id,{recipient:'helper',parent:{requestId:'upper',link:'upper-task'},callbacks:{events:['result-ready'],route:'gardener'}});
@@ -104,7 +107,7 @@ test('a relayed result neither moves the upper job to the lower worker nor sets 
  assert.equal(judge('upper','whole-2').status,'accepted');
 });
 
-test('a check outside the ticket is listed and ignored, and a duplicate is refused by name',async t=>{
+test('a check outside the ticket is listed and ignored, and a duplicate is refused by name',{skip:needBase},async t=>{
  const {start,judge,pass}=await garden(t);
  const file=start('checks'),before=fs.readFileSync(file,'utf8');
  const twice=judge('checks','r1',[pass('correct'),pass('correct'),pass('complete')]);
@@ -156,7 +159,7 @@ for(const [kind,damage] of [
  assert.equal('skippedRecords' in ask('healthy','q2'),false);
 });
 
-test('a newer result after a hold is shown for acceptance, whatever the clock of the worker says',async t=>{
+test('a newer result after a hold is shown for acceptance, whatever the clock of the worker says',{skip:needBase},async t=>{
  const {start,event,fail,state,judge}=await garden(t);
  start('pinned',{reworkLimit:0});
  event('pinned','e1',{revision:'r1'});
@@ -173,7 +176,7 @@ test('a newer result after a hold is shown for acceptance, whatever the clock of
  assert.match(state('plain').next,/^verify and accept/);
 });
 
-test('a job recorded by 0.1.23 stays readable and can be finished',async t=>{
+test('a job recorded by 0.1.23 stays readable and can be finished',{skip:needBase},async t=>{
  const {start,event,judge,fail,state}=await garden(t);
  const file=start('old',{limit:'Two rounds',reworkLimit:9});
  // The shape that 0.1.23 wrote: no trace and no checksums, a result without a revision.
@@ -250,7 +253,7 @@ test('a question answered from a file or the handoff names a damaged record of a
  assert.throws(()=>resolveQuestion({project,requestId:'damaged',question:'q1',at,env:{}}),/damaged/);
 });
 
-test('evidence and notes that are not text are never stored, so later rounds can compare them',async t=>{
+test('evidence and notes that are not text are never stored, so later rounds can compare them',{skip:needBase},async t=>{
  const {api,project,start,fail}=await garden(t);
  for(const [i,value] of [7,{link:'report'},['report'],true].entries()){
   const id='odd-'+i;
@@ -325,7 +328,7 @@ test('a closed answer is not reused while a damaged record may hold a newer one'
  assert.equal(reused.reused.answer.text,'new.md');
 });
 
-test('a question asked after a hold is the next step, and the hold returns with its answer',async t=>{
+test('a question asked after a hold is the next step, and the hold returns with its answer',{skip:needBase},async t=>{
  const {start,event,ask,answer,fail,state}=await garden(t);
  start('job');
  for(const revision of ['r1','r2']){

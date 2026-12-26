@@ -5,11 +5,14 @@ const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
 
+let hasBase=true;try{require.resolve('@cadence-garden/assistant-base/python');}catch{hasBase=false;}
+const needBase=!hasBase&&process.env.CADENCE_REQUIRE_BASE!=='1'&&'Assistant Base not installed';
+
 const pass={criterion:'Ready',status:'pass',evidence:'report'};
 const fail={criterion:'Ready',status:'fail',evidence:'failure'};
 async function fixture(t){
  const api=await import('../lib/assignment.mjs');
- const {verifyResult,answerAcceptanceQuestion,requestRevision}=await import('../lib/acceptance.mjs');
+ const {verifyResult,answerAcceptanceQuestion,requestRevision}=needBase?{}:await import('../lib/acceptance.mjs');
  const project=fs.mkdtempSync(path.join(os.tmpdir(),'result-pin-'));
  t.after(()=>fs.rmSync(project,{recursive:true,force:true}));
  const requestId='report',owner='writer';
@@ -37,7 +40,7 @@ async function fixture(t){
  return {event,accept,snapshot,state,ask,answer,reopen};
 }
 
-test('a late delivery under a new event ID cannot repin a superseded result',async t=>{
+test('a late delivery under a new event ID cannot repin a superseded result',{skip:needBase},async t=>{
  const {event,accept,state,snapshot,reopen}=await fixture(t);
  event();
  assert.equal(event({id:'second',revision:'r2'}).status,'applied');
@@ -54,7 +57,7 @@ test('a late delivery under a new event ID cannot repin a superseded result',asy
  assert.equal(accept([pass],{revision:'r3'}).status,'accepted');
 });
 
-for(const pinned of [false,true])test('a fresh revision cannot bypass an unanswered owner card, pinned='+pinned,async t=>{
+for(const pinned of [false,true])test('a fresh revision cannot bypass an unanswered owner card, pinned='+pinned,{skip:needBase},async t=>{
  const {event,accept,snapshot,ask,answer}=await fixture(t);
  if(pinned)event();
  const held=ask();
@@ -74,7 +77,7 @@ for(const pinned of [false,true])test('a fresh revision cannot bypass an unanswe
  assert.equal(check().status,'accepted');
 });
 
-test('a resolved card cannot resume an older result in a later review cycle',async t=>{
+test('a resolved card cannot resume an older result in a later review cycle',{skip:needBase},async t=>{
  const {accept,ask,answer,reopen,snapshot}=await fixture(t);
  assert.equal(ask().status,'blocked-decision');
  assert.equal(answer('receipt').status,'resumed');
@@ -86,7 +89,7 @@ test('a resolved card cannot resume an older result in a later review cycle',asy
  assert.equal(accept([pass],{revision:'r3'}).status,'accepted');
 });
 
-test('an authorized owner answer can still resume the original pinned check once',async t=>{
+test('an authorized owner answer can still resume the original pinned check once',{skip:needBase},async t=>{
  const {event,accept,ask,answer}=await fixture(t);
  event();
  assert.equal(ask().status,'blocked-decision');
@@ -95,7 +98,7 @@ test('an authorized owner answer can still resume the original pinned check once
  assert.equal(accept().status,'reused');
 });
 
-test('duplicate and conflicting checks cannot credit the first pass or consume a revision',async t=>{
+test('duplicate and conflicting checks cannot credit the first pass or consume a revision',{skip:needBase},async t=>{
  const {accept,snapshot}=await fixture(t);
  const before=snapshot();
  for(const checks of [[pass,fail],[fail,pass],[pass,pass]]){
@@ -109,7 +112,7 @@ test('duplicate and conflicting checks cannot credit the first pass or consume a
  assert.equal(accept([pass,fail]).ok,false);
 });
 
-test('no result event remains valid and missing proof still requests rework',async t=>{
+test('no result event remains valid and missing proof still requests rework',{skip:needBase},async t=>{
  const {accept}=await fixture(t);
  assert.equal(accept([]).status,'rework');
  const missing=accept([{...pass,evidence:' '}],{revision:'r2'});
@@ -119,7 +122,7 @@ test('no result event remains valid and missing proof still requests rework',asy
  assert.equal(accept([pass],{revision:'r4'}).status,'accepted');
 });
 
-test('a pinned result survives replay and cannot be redirected or downgraded',async t=>{
+test('a pinned result survives replay and cannot be redirected or downgraded',{skip:needBase},async t=>{
  const {event,accept,state,snapshot}=await fixture(t);
  assert.equal(event({revision:''}).ok,false);
  assert.equal(event().status,'applied');
@@ -139,7 +142,7 @@ test('a pinned result survives replay and cannot be redirected or downgraded',as
  assert.equal(accept().status,'reused');
 });
 
-test('a new pinned result is required after a pinned miss, while old event replay cannot replace it',async t=>{
+test('a new pinned result is required after a pinned miss, while old event replay cannot replace it',{skip:needBase},async t=>{
  const {event,accept,state}=await fixture(t);
  event();
  assert.equal(accept([fail]).status,'rework');
