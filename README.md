@@ -11,7 +11,7 @@ Gardener is part of [Cadence](https://github.com/cadence-garden).
 Start with Agentic Scrum in one step:
 
 ```
-npx -y @cadence-garden/gardener@0.1.23 prepare --dest my-garden --create --plant 0.1.14 --plant-package @cadence-garden/agentic-scrum --install
+npx -y @cadence-garden/gardener@0.1.24 prepare --dest my-garden --create --plant 0.1.14 --plant-package @cadence-garden/agentic-scrum --install
 cd my-garden
 npx cadence-gardener bootstrap
 npx cadence-gardener doctor
@@ -21,7 +21,7 @@ npx cadence-gardener role product-owner
 Or start with the Gardener alone and add Agentic Scrum later:
 
 ```
-npx -y @cadence-garden/gardener@0.1.23 prepare --dest my-garden --create --install
+npx -y @cadence-garden/gardener@0.1.24 prepare --dest my-garden --create --install
 cd my-garden
 npx cadence-gardener doctor
 npx cadence-gardener add agentic-scrum
@@ -181,7 +181,23 @@ This is enforced by code, before any model turn:
 **Open work and versions.** While a question to you about a result is open, a new revision of
 that result waits: it is checked after your answer is recorded. Finish or cancel open jobs before
 you go back to version 0.1.23. That version does not refresh the checksum in a job's record, so a
-newer version would refuse a record that 0.1.23 has changed.
+newer version would refuse a record that 0.1.23 has changed. After going back, look at your own
+assistants that extend the Gardener role: where `extends.revision` in the `context-map.json` names
+the role of the newer version, set it back to the one of 0.1.23.
+
+The rounds of correction are counted only up to a number: `reworkLimit` in the ticket, or 3 when the
+ticket gives no limit. A limit that stands only in words (`limit`) is not counted.
+
+**A damaged job record** stops its own job; other jobs go on. But until it is repaired, no attention
+mark in the whole project is cleared and no yellow one is set. The answer names the job in
+`skippedRecords`. The way round is to move that job's file out of `.local/gardener/assignments` and
+keep it elsewhere. Its name is a digest of the request ID; this prints it:
+
+```
+node -p "require('node:crypto').createHash('sha256').update('<request ID>').digest('hex').slice(0,24)+'.json'"
+```
+
+When `skippedRecords` already gives a name that ends in `.json`, that is the file.
 
 **Delegates talk only in cards, and cannot ask you at the tool level.** Assistant Base ships
 Claude Code hooks that enforce this:

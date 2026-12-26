@@ -324,3 +324,18 @@ test('a closed answer is not reused while a damaged record may hold a newer one'
  assert.equal(reused.status,'answer-reused');
  assert.equal(reused.reused.answer.text,'new.md');
 });
+
+test('a question asked after a hold is the next step, and the hold returns with its answer',async t=>{
+ const {start,event,ask,answer,fail,state}=await garden(t);
+ start('job');
+ for(const revision of ['r1','r2']){
+  event('job',revision,{revision});
+  fail('job',revision,{note:'Same gap'});
+ }
+ assert.equal(state('job').progress.reason,'repeated-failure');
+ assert.match(state('job').next,/^hold correction/);
+ ask('job','q1');
+ assert.equal(state('job').next,'answer the open question through the caller chain');
+ answer('job','q1');
+ assert.match(state('job').next,/^hold correction/);
+});
