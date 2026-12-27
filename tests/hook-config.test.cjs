@@ -75,9 +75,9 @@ test('hooks config propose: a pending change, its question, withdraw; writer fol
   const p = cli(['hooks', 'config', 'propose', 'writer', '--dir', 'workspaces/publisher-sole']);
   assert.strictEqual(p.state, 'proposed');
   assert.strictEqual(p.reply, `\u0414\u0430 ${p.code}`);
-  assert.match(p.next, /wrap-up box as its ask, with one reply button labelled "\u0414\u0430 [0-9a-f]{4}"/);
-  assert.match(p.next, /in any session/);
-  assert.match(p.question, /^Hook change #[0-9a-f]{4}: set writer folder workspaces\/publisher-sole\. Approve\?/);
+  assert.match(p.next, /wrap-up box as its ask, with one reply button labelled "\u0414\u0430" /);
+  assert.match(p.next, /Show no code\..*another session, name "\u0414\u0430 [0-9a-f]{4}": it counts in any session/);
+  assert.match(p.question, /^Hook change: set writer folder workspaces\/publisher-sole\. Approve\?/);
   assert.strictEqual(cfg().soleWriter, undefined, 'nothing applied before the word');
   assert.deepStrictEqual(cli(['hooks', 'config', 'pending']).pending.map(x => x.code), [p.code]);
   assert.deepStrictEqual(cli(['hooks', 'status']).config.pending.map(x => x.code), [p.code]);

@@ -22,6 +22,17 @@ test('prepare without a plant makes a Gardener-only garden pinned to this Garden
   assert.match(r.next, /cadence-gardener add <extension>/);
 });
 
+test('create-garden keeps the saved questions of the assistants out of the repository, and adds the line once', async () => {
+  const {planGardenFiles} = await import('../lib/garden.mjs');
+  const root = path.dirname(dest());
+  const planned = () => planGardenFiles({dest: root, name: 'Garden', repository: 'example/garden', plantSpec: '0.1.9', plantName: P, gardenerSpec: '0.1.9'}).actions.find(a => a.path === '.gitignore');
+  const count = text => text.split('\n').filter(line => line === '.cadence/questions/').length;
+  assert.strictEqual(count(planned().content), 1);
+  fs.writeFileSync(path.join(root, '.gitignore'), 'mine/\n.cadence/questions/');
+  assert.strictEqual(count(planned().content), 1);
+  assert.match(planned().content, /^mine\/\n/);
+});
+
 test('prepare needs both plant options or neither', async () => {
   const {plan} = await import('../lib/prepare.mjs');
   assert.throws(() => plan({dest: dest(), create: true, plantSpec: '0.1.9'}), /both --plant .* or neither/);

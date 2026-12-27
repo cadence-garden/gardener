@@ -11,7 +11,7 @@ Gardener is part of [Cadence](https://github.com/cadence-garden).
 Start with Agentic Scrum in one step:
 
 ```
-npx -y @cadence-garden/gardener@0.1.27 prepare --dest my-garden --create --plant 0.1.14 --plant-package @cadence-garden/agentic-scrum --install
+npx -y @cadence-garden/gardener@0.1.28 prepare --dest my-garden --create --plant 0.1.15 --plant-package @cadence-garden/agentic-scrum --install
 cd my-garden
 npx cadence-gardener bootstrap
 npx cadence-gardener doctor
@@ -21,7 +21,7 @@ npx cadence-gardener role product-owner
 Or start with the Gardener alone and add Agentic Scrum later:
 
 ```
-npx -y @cadence-garden/gardener@0.1.27 prepare --dest my-garden --create --install
+npx -y @cadence-garden/gardener@0.1.28 prepare --dest my-garden --create --install
 cd my-garden
 npx cadence-gardener doctor
 npx cadence-gardener add agentic-scrum
@@ -239,15 +239,15 @@ npx cadence-gardener hooks config show     # writer, waivers in force, ignored e
 - **Config is yours: approve by one word.** No assistant changes the hook config or the settings
   that register the hooks: Assistant Base's config guard denies it. An assistant proposes the
   change instead, and you approve it with one word in chat, from the phone or the desktop:
-  - the assistant runs `hooks config propose <change>`; it prints one question with a code and the
-    exact change, such as `Hook change #a3f9: set writer folder workspaces/publisher-sole. Approve?`;
-  - the assistant asks you that question in its wrap-up box with a reply button (the Russian "da"
-    and the code), so one tap approves it, from the phone or the desktop; or as the last thing in
+  - the assistant runs `hooks config propose <change>`; it prints one question with the
+    exact change, such as `Hook change: set writer folder workspaces/publisher-sole. Approve?`;
+  - the assistant asks you that question in its wrap-up box with a reply button (the Russian "da"),
+    so one tap approves it, from the phone or the desktop; or as the last thing in
     its message with no other question beside it, and you answer "yes", "ok", "confirmed" or the
-    Russian "da";
-  - with the code ("da a3f9", "approve #a3f9", "confirmed a3f9") your word counts in any session of
-    the garden, even one that never showed the question; a bare word answers only the question
-    right before it;
+    Russian "da". For several changes shown together, "yes to all" approves each of them;
+  - your word answers only the question right before it, and only if you typed it after the question
+    was shown. To answer from another session, ask the assistant for the code of the change: with it
+    ("da a3f9", "approve #a3f9", "confirmed a3f9") your word counts in any session of the garden;
   - Assistant Base applies it only if the host recorded the word as typed by you while the change
     waits: 24 hours, or the hours you set (`set ownerApproval.windowHours 48`, 1 to 168). Each
     proposal gets a new code, so an old reply never approves a later one. If the change expired,
