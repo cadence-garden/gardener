@@ -241,6 +241,11 @@ test('the exec form needs a known version of the host; of two the older one coun
   fs.writeFileSync(path.join(dir, win ? 'claude.cmd' : 'claude'), win ? '@echo 2.1.100 (Claude Code)\r\n' : '#!/bin/sh\necho "2.1.100 (Claude Code)"\n', {mode: 0o755});
   const old = chooseForm({env: withPath(dir), named: '2.1.336'});
   assert.deepStrictEqual([old.form, old.hostVersion], ['shell', '2.1.100']); assert.match(old.from, /the app may bring a version of its own/);
+  // Windows writes the name ComSpec, Git Bash COMSPEC: the older version is found with either.
+  if (win) for (const name of ['ComSpec', 'COMSPEC']) {
+    const copied = {...Object.fromEntries(Object.entries(withPath(dir)).filter(([k]) => k.toUpperCase() !== 'COMSPEC')), [name]: process.env.ComSpec};
+    assert.strictEqual(chooseForm({env: copied, named: '2.1.336'}).hostVersion, '2.1.100', name);
+  }
 });
 
 test('without node, or without the folder of the hooks, the start of a session says that calls are not checked', async t => {
@@ -255,4 +260,10 @@ test('without node, or without the folder of the hooks, the start of a session s
   const gone = says(empty); assert.match(gone.systemMessage, /^Calls in this project are not checked\. PATH leads to no program node/);
   assert.strictEqual(gone.hookSpecificOutput.additionalContext, gone.systemMessage); assert.strictEqual(gone.hookSpecificOutput.hookEventName, 'SessionStart');
   assert.ok(says(bin, empty).systemMessage.includes(`The folder ${folder} with the hooks is not there`));
+  // In a writer folder the entry looks at the hooks of the garden.
+  const h = await load(), g = garden(), writer = path.join(g.root, 'workspaces', 'writer'); fs.mkdirSync(writer, {recursive: true});
+  h.installHookSet({project: writer, packageDir: g.pkg, garden: g.root, layer: 'L', yes: true, ...EXEC});
+  const {command} = settings(writer).hooks.SessionStart[0].hooks[0], there = () => spawnSync(bash, ['-c', command], {cwd: writer, env: {...withPath(bin), CLAUDE_PROJECT_DIR: writer}, encoding: 'utf8'}).stdout;
+  assert.strictEqual(there(), ''); fs.rmSync(path.join(g.pkg, 'hooks'), {recursive: true});
+  assert.match(there(), /The folder \.\.\/\.\.\/node_modules\/demo-pkg\/hooks with the hooks is not there/);
 });

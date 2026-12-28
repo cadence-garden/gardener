@@ -101,8 +101,12 @@ test('hooks config propose: a pending change, its question, withdraw; writer fol
   const inst = cli(['hooks', 'install', '--yes']);
   assert.ok(inst.writerFolders.some(w => w.folder === 'workspaces/publisher-sole' && w.state === 'installed'));
   const ws = JSON.parse(fs.readFileSync(path.join(root, 'workspaces', 'publisher-sole', '.claude', 'settings.json'), 'utf8'));
-  const cmds = Object.values(ws.hooks).flat().flatMap(g => g.hooks.map(h => h.command));
-  assert.ok(cmds.length && cmds.every(c => c.includes('--garden "$CLAUDE_PROJECT_DIR/../.."')), 'writer folder hooks read the garden');
+  // A hook is written in one of two forms, depending on the host of this computer. The entry that says when the
+  // hooks cannot run starts no hook and takes no --garden; it stands beside them unless the shell form was chosen.
+  const written = Object.values(ws.hooks).flat().flatMap(g => g.hooks), isWatch = h => h.command.startsWith(': cadence-hook-watch;');
+  const cmds = written.filter(h => !isWatch(h)).map(h => [h.command, ...(h.args || [])].join(' '));
+  assert.ok(cmds.length && cmds.every(c => /--garden ("\$CLAUDE_PROJECT_DIR\/\.\.\/\.\."|\$\{CLAUDE_PROJECT_DIR\}\/\.\.\/\.\.)$/.test(c)), 'writer folder hooks read the garden');
+  assert.strictEqual(written.filter(isWatch).length, 1);
   assert.ok(cmds.some(c => c.includes('sole-writer.cjs')) && cmds.some(c => c.includes('config-guard.cjs')));
   const st = cli(['hooks', 'status']);
   assert.ok(st.sets.some(s => s.folder === 'workspaces/publisher-sole' && s.state === 'ok'), 'status covers the writer folder');

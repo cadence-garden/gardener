@@ -275,7 +275,8 @@ test('bootstrap with the owner\'s yes registers every hook entry of Assistant Ba
   const set = gardener(garden, ['doctor', '--project', garden]).json.hooks.gardener.find(s => s.set === 'assistant-base');
   assert.deepStrictEqual([set.state, set.entries, set.present], ['ok', hooks.length, hooks.length]);
   const settings = JSON.parse(fs.readFileSync(path.join(garden, '.claude', 'settings.json'), 'utf8')).hooks;
-  for (const h of hooks) assert.ok(settings[h.event].some(g => (g.matcher || undefined) === h.matcher && g.hooks.some(c => c.command.endsWith('/' + h.script + '"'))), h.id + ' is registered');
+  // The script stands in the command or, in the form where the host starts node itself, in its arguments.
+  for (const h of hooks) assert.ok(settings[h.event].some(g => (g.matcher || undefined) === h.matcher && g.hooks.some(c => (c.args?.[0] ?? c.command.replace(/"$/, '')).endsWith('/' + h.script))), h.id + ' is registered');
 });
 
 test('a process package added after the hooks: a helper of one of its roles gets the role command at once', {skip}, () => {

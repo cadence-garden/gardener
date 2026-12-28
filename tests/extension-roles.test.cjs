@@ -67,6 +67,12 @@ test('role: an extension module triggered by a role context loads after the role
   assert.ok(!p.includes('@example/dispatch-ext:modules/dispatch.md'));
 });
 
+test('role: the Senior text comes with a question, also when an open Base module serves the same context', {skip: needBase}, async () => {
+  const root = garden(), senior = r => paths(r).some(p => p.endsWith('/senior-mindset.md'));
+  for (const context of ['question.answer', 'question.escalate', 'decision.take']) assert.ok(senior(await role(root, 'gardener', [context])), context);
+  assert.ok(!senior(await role(root, 'gardener', ['task.delegate'])), 'it stays out of other moments');
+});
+
 test('role: an extension-only context is accepted; without extensions the output is unchanged', {skip: needBase}, async () => {
   const only = await role(garden([DISPATCH]), 'gardener', ['x.route']);
   assert.ok(paths(only).includes('@example/dispatch-ext:modules/dispatch.md'));
