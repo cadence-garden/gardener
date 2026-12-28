@@ -1,10 +1,9 @@
 #!/bin/sh
-# Cadence outflow guard: core.hooksPath points to this folder for every repository on the machine,
-# which would stop each repository's own hooks. This copy, installed under every client-side hook
-# name, runs the repository's own .git/hooks/<name> when there is one, with the same arguments
-# and input, and returns its result. Only pre-push adds the guard.
-name=$(basename "$0")
-dir=$(git rev-parse --git-common-dir 2>/dev/null) || exit 0
-hook="$dir/hooks/$name"
+# Cadence outflow guard: core.hooksPath points to this folder, which would stop the repository's own
+# hooks. This copy, installed under a hook's name, runs the repository's own .git/hooks/<name> when
+# there is one, with the same arguments and input, and returns its result. It starts no other program
+# in an ordinary clone, as git calls it often. Only pre-push adds the guard.
+if [ -d .git ]; then dir=.git; else dir=$(git rev-parse --git-common-dir 2>/dev/null) || exit 0; fi
+hook="$dir/hooks/${0##*/}"
 [ -f "$hook" ] && [ -x "$hook" ] || exit 0
 exec "$hook" "$@"

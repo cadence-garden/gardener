@@ -340,6 +340,7 @@ try{
    if(runtimes.includes('claude')){const u=unattended();r.hooks=check||dryRun?gardenerHooks(root,{action:'plan',form:hookForm()}):gardenerHooks(root,{action:'install',form:hookForm(),yes:flags.yes===true,unattended:u,park:spec=>park(root,u,spec)});}
    if(!check&&!dryRun)refreshRoleCommand(root);
    out(r);}
+  else if(command==='guard'&&positional[0]==='check'){const r=guardCommand(root,{action:'check',check:{cwd:process.cwd(),...(flags.remote?{remote:flags.remote}:{}),...(flags.base?{base:flags.base}:{}),...(flags.head?{head:flags.head}:{}),...(flags.repo?{cwd:flags.repo}:{})}});out(r,r.ok?0:1);}
   else if(command==='hooks'){
    // hooks [status|plan|install|remove] [--yes] [--host-version <version>] [--shell-form|--exec-form]: this layer's Claude Code hook sets.
    // hooks config ...: the person's own changes to the hook config (writer, waivers); see lib/hook-config.mjs.

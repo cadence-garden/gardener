@@ -1,13 +1,46 @@
 #!/bin/sh
-# Cadence outflow guard: installed by `cadence-gardener guard install` (global core.hooksPath).
-# Fails closed: if node or the guard cannot run, the push is blocked (a blocked push is retryable).
-if ! command -v node >/dev/null 2>&1; then
-  # Without node the guard cannot log; write the line here. The garden is three folders up.
-  log="$(dirname "$0")/../../hooks/events.jsonl"
-  mkdir -p "$(dirname "$log")" 2>/dev/null &&
-    printf '{"time":"%s","hook":"outflow-guard","decision":"error-closed","reason":"node not found","remote":"%s"}\n' \
-      "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$log" 2>/dev/null
-  echo "Cadence outflow guard: node was not found, so this push was blocked (fails closed). Put node on PATH and push again." >&2
-  exit 127
+# Cadence outflow guard: installed by `cadence-gardener guard install`. The check is pre-push.cjs; it
+# answers 0 (go on) or 9 (stop). Any other end means that the check itself broke: it runs once more.
+# Then the push waits, as it cannot be taken back, unless ../known-remotes calls the repository private
+# or does not name it; such a push goes on with a warning. Without that file every push waits.
+here=${0%/*}
+refs=
+while IFS= read -r ref; do refs="$refs$ref
+"; done
+reason='node not found'
+if command -v node >/dev/null 2>&1; then
+  for try in 1 2; do
+    printf '%s' "$refs" | node "$here/pre-push.cjs" "$@"
+    rc=$?
+    [ $rc -eq 0 ] && exit 0
+    [ $rc -eq 9 ] && exit 1
+  done
+  reason="the check ended with $rc"
 fi
-exec node "$(dirname "$0")/pre-push.cjs" "$@"
+wait=1
+if [ -f "$here/../known-remotes" ]; then
+  wait=0
+  url=$(printf '%s' "$2" | tr 'A-Z\\' 'a-z/' 2>/dev/null)
+  [ -n "$url" ] || url=$2
+  while read -r word name; do
+    [ -n "$name" ] || continue
+    case "$url" in
+      $name|$name.git|*[/:]$name|*[/:]$name.git) case "$word" in in) [ $wait -eq 2 ] || wait=1 ;; private) wait=2 ;; esac ;;
+    esac
+  done < "$here/../known-remotes"
+fi
+[ $wait -eq 1 ] && decision=error-closed || decision=error-open
+# The garden is three folders up.
+log="$here/../../hooks/events.jsonl"
+mkdir -p "$here/../../hooks" 2>/dev/null &&
+  printf '{"time":"%s","hook":"outflow-guard","decision":"%s","reason":"%s","remote":"%s"}\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$decision" "$reason" "$1" >> "$log" 2>/dev/null
+if [ $wait -eq 1 ]; then
+  echo "Cadence outflow guard could not check this push ($reason). This repository is not known to be private, and a push to a public one cannot be taken back, so nothing was sent. Put node on PATH, then push again; go on with other work meanwhile." >&2
+  exit 1
+fi
+echo "Cadence outflow guard: the push goes on unchecked ($reason)." >&2
+dir=$(git rev-parse --git-common-dir 2>/dev/null) || exit 0
+hook="$dir/hooks/pre-push"
+[ -f "$hook" ] && [ -x "$hook" ] || exit 0
+printf '%s' "$refs" | "$hook" "$@"
