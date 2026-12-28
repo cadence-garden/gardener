@@ -11,7 +11,7 @@ Gardener is part of [Cadence](https://github.com/cadence-garden).
 Start with Agentic Scrum in one step:
 
 ```
-npx -y @cadence-garden/gardener@0.1.28 prepare --dest my-garden --create --plant 0.1.15 --plant-package @cadence-garden/agentic-scrum --install
+npx -y @cadence-garden/gardener@0.1.29 prepare --dest my-garden --create --plant 0.1.16 --plant-package @cadence-garden/agentic-scrum --install
 cd my-garden
 npx cadence-gardener bootstrap
 npx cadence-gardener doctor
@@ -21,7 +21,7 @@ npx cadence-gardener role product-owner
 Or start with the Gardener alone and add Agentic Scrum later:
 
 ```
-npx -y @cadence-garden/gardener@0.1.28 prepare --dest my-garden --create --install
+npx -y @cadence-garden/gardener@0.1.29 prepare --dest my-garden --create --install
 cd my-garden
 npx cadence-gardener doctor
 npx cadence-gardener add agentic-scrum
@@ -217,11 +217,41 @@ Gardener) in the garden's `.claude/settings.json`, only with your consent:
 ```
 npx cadence-gardener hooks install          # shows exactly what it would register
 npx cadence-gardener hooks install --yes    # registers it
+npx cadence-gardener hooks install --host-version 2.1.336 --yes   # the version of Claude Code that you use
+npx cadence-gardener hooks install --shell-form --yes             # start the hooks through a shell
 npx cadence-gardener hooks status           # present, intact and current?
 npx cadence-gardener hooks remove --yes
 npx cadence-gardener hooks config show     # writer, waivers in force, ignored entries
 ```
 
+- **How a hook starts.** From version 2.1.139 on, Claude Code can start `node` itself instead of
+  through a shell, which takes about half the time. The hooks are written in this "exec form" only when
+  the version is known to have it: from `--host-version`, or else from `claude --version` in the
+  terminal. The app may bring a version of its own; if you use it, give its version. If both are there,
+  the older one counts. Otherwise the hooks start through a shell, which works everywhere.
+  `--shell-form` chooses that for good, until `--exec-form`.
+- **`node` on PATH.** Both forms need the program `node` on PATH, and without it **calls are not
+  checked**. One entry of its own says so at every start of a session; `hooks status` and `doctor` say
+  it too, and also when `node` leads to Volta, which makes each hook slower. The chosen shell form has
+  no such entry.
+- **Whose an entry is.** `hooks install` and `hooks remove` take out only what `hooks install` wrote: the
+  entries of the installed version, in either form, and those in `.cadence/hooks/installed.json`, so
+  also those of an older version. An entry that starts one of these scripts in another way stays, and
+  the answer and `hooks status` name it. The settings of a folder are written once, as a whole.
+  If `identity`, `configGuard` or `roleCommand` in `.cadence/hooks/config.json` has another value, the
+  question and the answer show the old and the new one; the install writes the new one.
+- **Before you go back to an older Gardener package,** run `hooks install --shell-form --yes`: an older
+  package does not recognise the exec form.
+- **Known limits.**
+  - A hook that cannot start, breaks or runs out of time lets the call pass; watch for the note of a
+    failed hook. The host's log of a hook that ran out of time may show the exec form.
+  - On Windows without Git Bash the entry for a missing `node` may not speak. The app keeps the PATH
+    of its own start, so restart it after a change of Node.js. Then look at `hooks status`.
+  - An entry of your own with the same event, matcher and start as ours cannot be told apart from ours.
+    An entry that stays and is named may run a check twice; take it out if you do not need it.
+  - Not tried with Claude Code itself: the window of the app, the interactive terminal, `node` as a
+    `.cmd` file, Volta first on PATH, entries with `if`, and events other than `PreToolUse`. Look at
+    `hooks status` after the installation. If a hook does not start, use `--shell-form`.
 - **Bootstrap.** `bootstrap --runtimes claude` shows the same plan. With `--yes` it registers
   the hooks; in an unattended run it parks the question.
 - **Your settings.** Your own entries in `.claude/settings.json` are kept.

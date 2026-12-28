@@ -114,11 +114,12 @@ test('conduct: a context only a Gardener role declares loads the role module (no
   assert.throws(() => loadInstalledContext(garden(), {profile: 'contextual', contexts: ['nothing.declares-this']}), /Unknown contextual operation/);
 });
 
-test('conduct: without a role context the catalog and revision are unchanged', {skip: needBase}, async () => {
+test('conduct: the catalog holds a role module only for a context that one serves', {skip: needBase}, async () => {
   const {loadInstalledContext} = await import('../lib/registry.mjs');
   const {gardenerModules} = await import('../lib/contextual-conduct.mjs');
-  const c = loadInstalledContext(garden(), {profile: 'contextual', contexts: ['task.delegate']});
-  assert.deepStrictEqual(c.gardenerContext.catalog.map(m => m.id), gardenerModules.map(m => m.id));
+  const ids = contexts => loadInstalledContext(garden(), {profile: 'contextual', contexts}).gardenerContext.catalog.map(m => m.id), shared = gardenerModules.map(m => m.id);
+  assert.deepStrictEqual(ids(['work.resume']), shared, 'no role module serves it: as before');
+  assert.deepStrictEqual(ids(['task.delegate']), [...shared, 'gardener.delegate-task', 'gardener.usage-guard'], 'the own modules for it come too');
 });
 
 test('conduct: the extension module for a role context loads after the role module', {skip: needBase}, async () => {
@@ -137,13 +138,18 @@ test('conduct without an extension: unavailable carries the reason and the instr
   assert.match(c.gardenerContext.unavailableReason['assistant.dispatch'], /^no installed extension serves assistant\.dispatch; report this capability as unavailable to the requester; do not hand the work to a role that is not installed$/);
 });
 
-test('selectGardenerContext: role modules serve only contexts no core or shared module serves', async () => {
+test('selectGardenerContext: modules of other roles serve only contexts no core or shared module serves; the own ones always come', async () => {
   const {selectGardenerContext} = await import('../lib/contextual-conduct.mjs');
   const roleModules = [{id: 'r.one', triggers: ['task.delegate', 'only.role'], extends: [], requires: [], shared: [], resources: ['a.md']}];
   assert.ok(!selectGardenerContext(['task.delegate'], [], [], {roleModules}).modules.some(m => m.id === 'r.one'));
   assert.ok(!selectGardenerContext(['only.role'], [{id: 's', triggers: ['only.role']}], [], {roleModules}).modules.some(m => m.id === 'r.one'));
   assert.ok(selectGardenerContext(['only.role'], [], [], {roleModules}).modules.some(m => m.id === 'r.one'));
   assert.deepStrictEqual(selectGardenerContext(['only.role'], []).shared, ['only.role'], 'no role modules: as before');
+  const own = roleModules.map(m => ({...m, role: 'gardener'})), other = roleModules.map(m => ({...m, id: 'gardener.like', role: 'interpreter'}));
+  for (const [context, shared] of [['task.delegate', []], ['only.role', [{id: 's', triggers: ['only.role']}]]]) {
+    assert.ok(selectGardenerContext([context], shared, [], {roleModules: own}).modules.some(m => m.id === 'r.one'), context);
+    assert.ok(!selectGardenerContext([context], shared, [], {roleModules: other}).modules.some(m => m.id === 'gardener.like'), 'the role decides, not the name');
+  }
 });
 
 test('delegate-context in a Gardener-only garden resolves the Gardener role with its extensions', {skip: needBase}, async () => {

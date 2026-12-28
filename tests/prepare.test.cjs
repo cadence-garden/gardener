@@ -22,14 +22,14 @@ test('prepare without a plant makes a Gardener-only garden pinned to this Garden
   assert.match(r.next, /cadence-gardener add <extension>/);
 });
 
-test('create-garden keeps the saved questions of the assistants out of the repository, and adds the line once', async () => {
+test('create-garden keeps the saved questions and orders of the assistants out of the repository, and adds each line once', async () => {
   const {planGardenFiles} = await import('../lib/garden.mjs');
   const root = path.dirname(dest());
   const planned = () => planGardenFiles({dest: root, name: 'Garden', repository: 'example/garden', plantSpec: '0.1.9', plantName: P, gardenerSpec: '0.1.9'}).actions.find(a => a.path === '.gitignore');
-  const count = text => text.split('\n').filter(line => line === '.cadence/questions/').length;
-  assert.strictEqual(count(planned().content), 1);
-  fs.writeFileSync(path.join(root, '.gitignore'), 'mine/\n.cadence/questions/');
-  assert.strictEqual(count(planned().content), 1);
+  const count = text => ['.cadence/questions/', '.cadence/units/'].map(one => text.split('\n').filter(line => line === one).length);
+  assert.deepStrictEqual(count(planned().content), [1, 1]);
+  fs.writeFileSync(path.join(root, '.gitignore'), 'mine/\n.cadence/units/\n.cadence/questions/');
+  assert.deepStrictEqual(count(planned().content), [1, 1]);
   assert.match(planned().content, /^mine\/\n/);
 });
 

@@ -1,9 +1,8 @@
 # Orient and report
 
-Loaded with `request.receive` (any request beyond a greeting) and `report.summary`
-(the owner asks for a summary or status). These are the Gardener working patterns;
-they apply in every operating mode, and the active mode (`cadence-gardener mode`,
-default `accountable`) adds its rules.
+These Gardener patterns hold for every request beyond a greeting and for every summary,
+in every operating mode; the active mode (`cadence-gardener mode`, default
+`accountable`) adds its rules.
 
 ## Orient before asking
 
@@ -88,10 +87,10 @@ defaults in these patterns and say so.
 
 ## Read before overwrite
 
-Before replacing shared text (issue bodies, documents, comments), re-read it and
-compare it with what you last read. If it changed, merge onto the new version and
-send the replacement to Publisher; outside the workspace only Publisher writes.
-Read every write back. Correct your own comments in place instead of deleting them.
+Before replacing shared text (issue bodies, documents, comments), re-read it and compare
+it with what you last read. If it changed, merge onto the new version; outside the
+workspace only Publisher writes. Read every write back. Correct your own comments in
+place instead of deleting them.
 
 ## Complete, not truncated
 
@@ -116,3 +115,4 @@ installed.
 
 Say what was verified, what was only attempted, and what was not checked. A failed
 or skipped step is reported as failed or skipped, with its evidence.
+Answer in the form of address the person uses.

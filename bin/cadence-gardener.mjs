@@ -11,7 +11,7 @@ import {createGarden,spawnNpm} from '../lib/garden.mjs';
 import {bootstrap,discover,children,delegate,modeReceipt} from '../lib/project.mjs';
 import {projectMode} from '../lib/plant-package.mjs';
 import {loadSkills,roleOperations,loadTaskContext,loadInstalledContext,loadDelegateContext,projectAdditions,forOperations,missingRules} from '../lib/registry.mjs';
-import {notLoaded,sameOperation} from '../lib/contextual-conduct.mjs';
+import {notLoaded,OWN_ROLE,sameOperation} from '../lib/contextual-conduct.mjs';
 import {route,extensionIntent} from '../lib/route.mjs';
 import {outputPreflight} from '../lib/output-preflight.mjs';
 import {previewWorkspaceImport,applyWorkspaceImport} from '../lib/workspace-import.mjs';
@@ -32,6 +32,7 @@ import {BOUNDARIES,ROUTE,activeRules,conductIndex,fullCatalog} from '../lib/cond
 import {answerLimit,readable,textsFirst} from '../lib/readable.mjs';
 import {boundaryText,helperText,ownRules,roleStart,rulesText} from '../lib/role-start.mjs';
 import {conductStart,groupContexts,momentContexts} from '../lib/conduct-start.mjs';
+import {usageAtStart} from '../lib/usage-guard.mjs';
 import {addExtension,catalog as extensionCatalog} from '../lib/add-extension.mjs';
 import {bridgeStatus,preflight,runBridge,PENDING_ACTION,PENDING_FILE,OLD_GARDENER,NEW_GARDENER} from '../lib/bridge.mjs';
 import {plantState,plantDrift} from '../lib/plant-state.mjs';
@@ -50,11 +51,13 @@ import {showUsageGuard,configureUsageGuard,checkUsage,parseRemaining} from '../l
 function extensionList(dir){try{return installedExtensions(projectRoot(dir)).extensions.flatMap(e=>e.commands).join(', ')||'none installed';}catch{return 'none installed';}}
 const [command,...rest]=process.argv.slice(2),flags={},positional=[];
 // Flags that never take a value, so `route --unattended "plan the sprint"` keeps the request.
-const BOOLEAN_FLAGS=new Set(['unattended','yes','replace','add','clear','clear-dirs','full']);
+const BOOLEAN_FLAGS=new Set(['shell-form','exec-form','unattended','yes','replace','add','clear','clear-dirs','full']);
 for(let i=0;i<rest.length;i++){const a=rest[i];if(a.startsWith('--')){const key=a.slice(2),next=rest[i+1];if(next===undefined||next.startsWith('--')||BOOLEAN_FLAGS.has(key))flags[key]=true;else{flags[key]=next;i++;}}else positional.push(a);}
 const out=(value,code=0)=>{process.stdout.write(JSON.stringify(value)+'\n');process.exitCode=code;};
 // The command that was run, without the flags that choose one part of its answer.
 const sameCommand=(root,without=[])=>{const args=process.argv.slice(2);for(const flag of ['--from','--of','--text',...without]){const at=args.indexOf(flag);if(at>=0)args.splice(at,2);}return commandPrefix(root)+args.map(a=>/^[\w./,:@=-]+$/.test(a)?a:JSON.stringify(a)).join(' ');};
+// How the hooks start (lib/hook-start.mjs).
+const hookForm=()=>({shell:flags['shell-form']===true,exec:flags['exec-form']===true,hostVersion:flags['host-version']??null});
 const partFlags=()=>({...(flags.from!==undefined?{from:/^\d+$/.test(flags.from)?Number(flags.from):NaN}:{}),...(flags.of!==undefined?{of:String(flags.of)}:{})});
 // An answer an assistant reads: within the size a host shows, or with its first lines naming what
 // is missing and how to read it (lib/readable.mjs). --full prints it whole, for a program.
@@ -334,15 +337,15 @@ try{
    const r=bootstrap({project:root,runtimes,check,dryRun});
    // Claude Code hooks of this layer's packages: registered only with the owner's consent (--yes);
    // otherwise the exact plan is shown, or parked in an unattended run.
-   if(runtimes.includes('claude')){const u=unattended();r.hooks=check||dryRun?gardenerHooks(root,{action:'plan'}):gardenerHooks(root,{action:'install',yes:flags.yes===true,unattended:u,park:spec=>park(root,u,spec)});}
+   if(runtimes.includes('claude')){const u=unattended();r.hooks=check||dryRun?gardenerHooks(root,{action:'plan',form:hookForm()}):gardenerHooks(root,{action:'install',form:hookForm(),yes:flags.yes===true,unattended:u,park:spec=>park(root,u,spec)});}
    if(!check&&!dryRun)refreshRoleCommand(root);
    out(r);}
   else if(command==='hooks'){
-   // hooks [status|plan|install|remove] [--yes]: this layer's Claude Code hook sets.
+   // hooks [status|plan|install|remove] [--yes] [--host-version <version>] [--shell-form|--exec-form]: this layer's Claude Code hook sets.
    // hooks config ...: the person's own changes to the hook config (writer, waivers); see lib/hook-config.mjs.
    const action=positional[0]||'status';if(!['status','plan','install','remove','config'].includes(action))throw Error('hooks takes status, plan, install, remove or config');
    if(action==='config'){const r=hookConfig(root,packageDir,{args:positional.slice(1),flags});out(r,r.ok?0:1);}
-   else{const u=unattended();out(gardenerHooks(root,{action,yes:flags.yes===true,unattended:u,park:spec=>park(root,u,spec)}));}}
+   else{const u=unattended();out(gardenerHooks(root,{action,form:hookForm(),yes:flags.yes===true,unattended:u,park:spec=>park(root,u,spec)}));}}
   else if(command==='guard'){const r=guardCommand(root,{action:positional[0]||'status',yes:flags.yes===true,replace:flags.replace===true});out(r,r.ok?0:1);}
   // Identity first, then one line per active mode (test, unattended), the boundaries and the route command; the full mode rules follow, before any module or status.
   // The hard boundaries and the route command follow within the first part of the output; the
@@ -355,7 +358,7 @@ try{
    if(flags.text!==undefined)flags.contexts=(groupContexts(String(flags.text))??['request.receive']).join(',');
    const u=unattended(),x=executionModeState({root,unattended:u.active}),c=loadInstalledContext(root,contextFlags());
    if(flags.catalog!==undefined)return read(root,{ok:true,boundaries:BOUNDARIES,catalog:fullCatalog(c,flags.catalog)},{key:'catalog'});
-   const bare=flags.contexts===undefined,missing=bare?[]:notLoaded(contextFlags().contexts,c.contextProfile.catalog,c.contextProfile.selected||[],(c.roleCatalog||[]).map(r=>r.id));
+   const bare=flags.contexts===undefined,missing=bare?[]:notLoaded(contextFlags().contexts,c.contextProfile.catalog,c.contextProfile.selected||[],(c.roleCatalog||[]).map(r=>r.id),c.gardenerContext.catalog.filter(m=>m.role===OWN_ROLE&&c.gardenerContext.selected.includes(m.id)));
    const value={identity:IDENTITY,...missingRules(root),...projectAssistants(root),...(x.active||u.active?{active_rules:activeRules(x,u)}:{}),boundaries:BOUNDARIES,route:ROUTE,...(x.active?{execution_mode:x}:{}),...(u.active?{unattended:u}:{}),...(bare?{next:CONDUCT_NEXT}:{...(missing.length?{not_loaded:missing}:{}),loaded:conductLoaded(c)}),ok:true,mode:modeReceipt(root,projectMode(root)),operatingMode:operatingMode(root),...(u.active?{}:{unattended:u}),...conductIndex(c),...(printOnly?{}:{update_check:checkDaily(root,{timeZone:typeof flags.timezone==='string'?flags.timezone:undefined})}),bridge:bridgeStatus(root)};
    const testing=asTest||x.active,notice=testNotice(root,{testing,command:`${sameCommand(root,['--contexts'])} --contexts ${[...(contextFlags().contexts??['request.receive','work.start']),TEST_TRIGGER].join(',')}`});
    if(bare){const {identity,active_rules,boundaries,route,execution_mode,...rest}=value;return read(root,{identity,...(active_rules?{active_rules}:{}),...(notice.test?notice:{}),boundaries,route,...(execution_mode?{execution_mode}:{}),...(rest.unattended?.active?{unattended:rest.unattended}:{}),...(notice.test_mode?notice:{}),...rest},{pointers:bare});}
@@ -368,7 +371,7 @@ try{
    const started=mine.length?new Set(texts(['request.receive','work.start']).map(x=>x.absolute)):null,own=[...(flags.text==='preferences'?[rulesText(root)]:[]),...(started?texts(mine).filter(x=>!started.has(x.absolute)):[])];
    const r=conductStart({...value,resources:value.resources.filter(t=>!isTestText(t))},{head:{identity:{identity,...(active_rules?{active_rules}:{}),...(notice.test?notice:{})},rest:{...missingRules(root),boundaries,route,...projectAssistants(root),...(execution_mode?{execution_mode}:{}),...(notice.test_mode?notice:{}),...(u.active?{unattended:night}:{}),...(mode.fallback||mode.active!=='accountable'?{operatingMode:mode}:{}),...(not_loaded?{not_loaded}:{}),...(gone?.length?{gardenerContext:{unavailable:gone,unavailableReason:c.gardenerContext.unavailableReason}}:{}),...(gardenerOnly?{gardenerOnly}:{}),...(bridge?.next?{bridge}:{})}},
     once:{...(update_check?.prompt?{update_check}:update_check?.state==='check-unavailable'?{update_check:`Today's update check could not finish, so it is unknown whether a newer version exists. Say so briefly and go on. To try again when the person wants it, run: ${commandPrefix(root)}updates --check`}:{})},
-    asked:sameOperation(contextFlags().contexts,[...c.gardenerContext.catalog,...c.contextProfile.catalog]),boundary:boundaryText(root),own,rules:new Set(projectAdditions(root).map(a=>a.path).filter(p=>p!=='AGENTS.md')),keep:records?['finish']:[],...(asTest?{run:`${sameCommand(root,['--contexts'])} --contexts ${TEST_TRIGGER}`,index:`${sameCommand(root,['--contexts'])} --contexts ${TEST_TRIGGER} --catalog`}:{run:sameCommand(root,['--contexts'])}),command:sameCommand(root),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
+    asked:sameOperation(contextFlags().contexts,[...c.gardenerContext.catalog,...c.contextProfile.catalog]),boundary:boundaryText(root),own,usage:usageAtStart(root),rules:new Set(projectAdditions(root).map(a=>a.path).filter(p=>p!=='AGENTS.md')),keep:records?['finish']:[],...(asTest?{run:`${sameCommand(root,['--contexts'])} --contexts ${TEST_TRIGGER}`,index:`${sameCommand(root,['--contexts'])} --contexts ${TEST_TRIGGER} --catalog`}:{run:sameCommand(root,['--contexts'])}),command:sameCommand(root),root,limit:answerLimit(),...partFlags(),...(flags.text!==undefined?{text:String(flags.text)}:{})});
    return out(r,r.ok?0:1);
   })();
   // Migration: move this garden to @cadence-garden/gardener (lib/bridge.mjs).

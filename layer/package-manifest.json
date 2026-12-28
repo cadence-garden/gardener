@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "name": "@cadence-garden/gardener",
-  "version": "0.1.28",
+  "version": "0.1.29",
   "entrypoints": {},
   "baseline": [],
   "ordinaryContext": [],
@@ -75,7 +75,7 @@
     {
       "path": "agents/gardener/modules/orient-and-report.md",
       "owner": "@cadence-garden/gardener",
-      "sha256": "4e4c1eedd4694e7dafa9370fa75bb5c0d8e60bd38c214a4efa1f2582e4cb5a22"
+      "sha256": "53bd49991c3321e5d9c62d88b8f9020dca81838019f996b0119c7217235be56d"
     },
     {
       "path": "agents/gardener/modules/plant.md",
@@ -85,7 +85,7 @@
     {
       "path": "agents/gardener/modules/question-card.md",
       "owner": "@cadence-garden/gardener",
-      "sha256": "69fbfc8e4886483555ce0344b82cd912acb3b3c32d880977327b75d6172d2599"
+      "sha256": "a31dd412de61477d1d3dc691cabbeeed97b592c327485808b0033b0bef5e180e"
     },
     {
       "path": "agents/gardener/modules/track-delegated-task.md",
@@ -125,7 +125,7 @@
     {
       "path": "layers/gardener.context-map.json",
       "owner": "@cadence-garden/gardener",
-      "sha256": "c6469129a4344f20384daecf638a7289bb1a4652f58f2c5c28aa3add763ccbd1"
+      "sha256": "29bb2b4c054c63d0894817cccf4e9f49d917c25f21809760a13e4c783d5a5d54"
     },
     {
       "path": "layers/interpreter.context-map.json",
